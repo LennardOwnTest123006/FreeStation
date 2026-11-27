@@ -1,0 +1,19 @@
+{
+  "id": "neon-snake",
+  "title": { "en": "Neon Snake", "de": "Neon-Schlange" },
+  "description": {
+    "en": "Eat the glowing orbs, grow longer, don't crash. Pure arcade.",
+    "de": "Sammle die leuchtenden Kugeln, werde länger, crashe nicht. Reines Arcade."
+  },
+  "version": "1.0.0",
+  "author": "FreeStation",
+  "entry": "index.html",
+  "free": true,
+  "price": 0,
+  "license": "MIT",
+  "assetsLicense": "MIT",
+  "ageRating": 0,
+  "languages": ["all"],
+  "tags": ["arcade", "classic"],
+  "controls": ["keyboard", "gamepad"]
+}

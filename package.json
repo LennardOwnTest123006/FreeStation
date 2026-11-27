@@ -1,0 +1,44 @@
+{
+  "name": "freestation",
+  "productName": "FreeStation",
+  "version": "0.1.0",
+  "description": "FreeStation: die Gratis-Spielekonsole als Windows-App. Nur kostenlose Spiele, alle Sprachen, Vollbild.",
+  "main": "src/main/main.js",
+  "author": "FreeStation",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/*.test.js\"",
+    "validate": "node tools/fs-publish.js validate",
+    "publish-game": "node tools/fs-publish.js pack",
+    "dist": "electron-builder --win nsis portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "app.freestation.console",
+    "productName": "FreeStation",
+    "copyright": "FreeStation",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": [
+      "src/**/*",
+      "games/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": ["nsis", "portable"],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "FreeStation"
+    }
+  }
+}

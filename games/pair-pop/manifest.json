@@ -1,0 +1,19 @@
+{
+  "id": "pair-pop",
+  "title": { "en": "Pair Pop", "de": "Paar-Pop" },
+  "description": {
+    "en": "Find all matching pairs with as few moves as you can.",
+    "de": "Finde alle passenden Paare mit möglichst wenigen Zügen."
+  },
+  "version": "1.0.0",
+  "author": "FreeStation",
+  "entry": "index.html",
+  "free": true,
+  "price": 0,
+  "license": "MIT",
+  "assetsLicense": "MIT",
+  "ageRating": 0,
+  "languages": ["all"],
+  "tags": ["puzzle", "memory"],
+  "controls": ["keyboard", "gamepad"]
+}

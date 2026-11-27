@@ -1,0 +1,57 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { locales, resolveLang, t, isRtl } = require('../src/shared/locales');
+
+test('mindestens 40 Sprachen sind vorhanden', () => { assert.ok(Object.keys(locales).length >= 40, String(Object.keys(locales).length)); });
+
+test('jede Sprache hat alle Schlüssel und keine leeren Texte', () => {
+  const keys = Object.keys(locales.en);
+  for (const [code, l] of Object.entries(locales)) {
+    for (const k of keys) assert.ok(typeof l[k] === 'string' && l[k].trim(), `${code}: "${k}" fehlt oder ist leer`);
+    for (const k of Object.keys(l)) assert.ok(keys.includes(k), `${code}: unbekannter Schlüssel "${k}"`);
+  }
+});
+
+test('übersetzte Sprachen sind wirklich übersetzt (nicht nur Englisch kopiert)', () => {
+  for (const [code, l] of Object.entries(locales)) {
+    if (code === 'en') continue;
+    assert.notEqual(l.tagline, locales.en.tagline, code + ' tagline ist Englisch');
+    assert.notEqual(l.library, locales.en.library, code + ' library ist Englisch');
+  }
+});
+
+test('Sprachcodes werden passend aufgelöst', () => {
+  assert.equal(resolveLang('de-AT'), 'de');
+  assert.equal(resolveLang('zh-Hant-TW'), 'zh-TW');
+  assert.equal(resolveLang('zh'), 'zh-CN');
+  assert.equal(resolveLang('no'), 'nb');
+  assert.equal(resolveLang('tl'), 'fil');
+  assert.equal(resolveLang('xx'), 'en');
+  assert.equal(resolveLang(''), 'en');
+});
+
+test('fehlende Schlüssel fallen auf Englisch zurück', () => {
+  assert.equal(t('de', 'library'), 'Bibliothek');
+  assert.equal(t('xx', 'library'), 'Library');
+  assert.equal(t('de', 'gibtEsNicht'), 'gibtEsNicht');
+});
+
+test('Rechts-nach-links-Sprachen sind markiert', () => {
+  for (const c of ['ar', 'he', 'fa', 'ur']) assert.equal(isRtl(c), true, c);
+  assert.equal(isRtl('de'), false);
+});
+
+test('das SDK in jedem Spiel ist identisch mit sdk/fs-sdk.js', () => {
+  const master = fs.readFileSync(path.join(__dirname, '..', 'sdk', 'fs-sdk.js'), 'utf8');
+  const root = path.join(__dirname, '..', 'games');
+  for (const g of fs.readdirSync(root)) assert.equal(fs.readFileSync(path.join(root, g, 'fs-sdk.js'), 'utf8'), master, g);
+});
+
+test('das Logo in der App ist identisch mit logo.svg', () => {
+  const a = fs.readFileSync(path.join(__dirname, '..', 'logo.svg'), 'utf8');
+  const b = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'logo.svg'), 'utf8');
+  assert.equal(a, b);
+});

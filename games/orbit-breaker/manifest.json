@@ -1,0 +1,19 @@
+{
+  "id": "orbit-breaker",
+  "title": { "en": "Orbit Breaker", "de": "Orbit-Brecher" },
+  "description": {
+    "en": "Bounce the orb, smash every brick, keep it in play.",
+    "de": "Lenke die Kugel, zerschlage alle Steine, lass sie nicht fallen."
+  },
+  "version": "1.0.0",
+  "author": "FreeStation",
+  "entry": "index.html",
+  "free": true,
+  "price": 0,
+  "license": "MIT",
+  "assetsLicense": "MIT",
+  "ageRating": 0,
+  "languages": ["all"],
+  "tags": ["arcade", "breakout"],
+  "controls": ["keyboard", "gamepad"]
+}
