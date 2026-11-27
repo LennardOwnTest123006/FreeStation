@@ -1,0 +1,191 @@
+<title>FreeStation Mindmap</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* Layout: Mindmap als Strahlenbild ab 900px, darunter Karten. Dunkel, weil Konsole. */
+  :root {
+    --bg: #0f0a1a;
+    --panel: #1a1230;
+    --line: #3a2a63;
+    --fg: #f3eeff;
+    --muted: #b3a7d6;
+    --orange: #ff8a1f;
+    --purple: #8b5cf6;
+    --green: #3ddc84;
+    --display: "Unbounded", "Trebuchet MS", system-ui, sans-serif;
+    --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--body);
+    font-size: 16px;
+    line-height: 1.55;
+    margin: 0;
+    padding-block: 28px 64px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 40px; }
+  header { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  header img, header svg.logo { width: 96px; height: 96px; flex: none; }
+  h1 { font-family: var(--display); font-weight: 700; font-size: clamp(1.8rem, 5vw, 3rem); margin: 0; letter-spacing: -0.02em; text-wrap: balance; }
+  h1 .o { color: var(--orange); } h1 .p { color: var(--purple); } h1 .g { color: var(--green); }
+  header p { margin: 4px 0 0; color: var(--muted); max-width: 52ch; }
+  h2 { font-family: var(--display); font-weight: 500; font-size: 1.15rem; margin: 0 0 16px; text-wrap: balance; }
+  .map { display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 12px; }
+  .map svg { width: 100%; height: auto; display: block; }
+  .map text { font-family: var(--body); fill: var(--fg); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; min-width: 0; border-top: 4px solid var(--c); }
+  .card h3 { font-family: var(--display); font-weight: 500; font-size: 0.95rem; margin: 0 0 10px; color: var(--c); }
+  .card ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 0.93rem; }
+  .card li::marker { color: var(--c); }
+  .ask { background: var(--panel); border: 1px dashed var(--orange); border-radius: 14px; padding: 18px; }
+  .ask ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+  .go { font-family: var(--display); color: var(--green); }
+  @media (min-width: 900px) { .map { display: block; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <svg class="logo" viewBox="0 0 512 512" role="img" aria-label="FreeStation Logo">
+      <defs>
+        <linearGradient id="lbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2A1456"/><stop offset="1" stop-color="#120A24"/></linearGradient>
+        <linearGradient id="lo" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FF8A1F"/><stop offset="1" stop-color="#FFB347"/></linearGradient>
+        <linearGradient id="lp" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7C3AED"/><stop offset="1" stop-color="#A78BFA"/></linearGradient>
+        <linearGradient id="lg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#22C55E"/><stop offset="1" stop-color="#6EF0A6"/></linearGradient>
+      </defs>
+      <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#lbg)"/>
+      <rect x="16" y="16" width="480" height="480" rx="112" fill="none" stroke="#8B5CF6" stroke-opacity=".45" stroke-width="4"/>
+      <rect x="136" y="120" width="52" height="272" rx="26" fill="url(#lg)"/>
+      <rect x="136" y="120" width="240" height="52" rx="26" fill="url(#lo)"/>
+      <rect x="136" y="214" width="176" height="52" rx="26" fill="url(#lp)"/>
+      <circle cx="372" cy="372" r="64" fill="#120A24" stroke="#F3EEFF" stroke-width="14"/>
+      <path d="M358 346 L358 398 L400 372 Z" fill="#3DDC84" stroke="#3DDC84" stroke-width="8" stroke-linejoin="round"/>
+    </svg>
+    <div>
+      <h1><span class="o">Free</span><span class="p">Sta</span><span class="g">tion</span></h1>
+      <p>Die Spielekonsole als Windows-App. Nur Gratis-Spiele, alle Sprachen, Vollbild, ohne Betriebssystemwechsel.</p>
+    </div>
+  </header>
+
+  <section class="map" aria-label="Mindmap">
+    <svg id="mm" viewBox="-120 0 1640 860" role="img" aria-label="FreeStation Mindmap"></svg>
+  </section>
+
+  <section>
+    <h2>Alle Zweige im Detail</h2>
+    <div class="grid" id="cards"></div>
+  </section>
+
+  <section class="ask">
+    <h2>Was ich von dir brauche, wenn du „los“ sagst</h2>
+    <ol>
+      <li>Technik-Basis: Electron (schnell fertig, Gamepad inklusive) oder Tauri (kleiner, Rust). Ich empfehle Electron.</li>
+      <li>Erste Spiele: nur Browser-Spiele (HTML5), oder auch fertige Windows-Programme?</li>
+      <li>Wer darf Spiele hochladen: nur du, oder jeder mit Konto?</li>
+      <li>Sprachen zum Start: ich empfehle die 40 größten, dann Schritt für Schritt mehr.</li>
+    </ol>
+    <p>Bis dahin passiert nichts. Sag <span class="go">los</span>, dann baue ich Phase 1.</p>
+  </section>
+</div>
+
+<script>
+  var DATA = [
+    { id: "marke", side: "L", color: "#ff8a1f", title: "Marke & Design", items: [
+      "Logo: F aus drei Balken in Orange, Lila, Grün",
+      "Eigener Look, keine Sony-Assets",
+      "Farben: Orange, Lila, Grün auf Dunkel",
+      "Name auf Markenkonflikte prüfen" ] },
+    { id: "app", side: "L", color: "#8b5cf6", title: "Windows-App", items: [
+      "Installer (.exe) mit Desktop-Verknüpfung",
+      "Startet als App im Vollbild (F11 / Esc)",
+      "Läuft auf dem Windows-Desktop, kein OS-Wechsel",
+      "Controller-Bedienung wie auf der Konsole" ] },
+    { id: "spiele", side: "L", color: "#3ddc84", title: "Spiele (nur gratis)", items: [
+      "Bibliothek mit Kacheln und Kategorien",
+      "Start per Klick im selben Fenster",
+      "Spielstände und Favoriten pro Konto",
+      "Zuerst Browser-Spiele (HTML5), später mehr" ] },
+    { id: "sprachen", side: "L", color: "#ff8a1f", title: "Alle Sprachen", items: [
+      "Oberfläche komplett übersetzbar (i18n)",
+      "Start mit den 40 größten, dann mehr",
+      "Rechts-nach-links (Arabisch, Hebräisch)",
+      "Alle Schriften über Noto-Schriftarten" ] },
+    { id: "publish", side: "R", color: "#8b5cf6", title: "Publishing", items: [
+      "Entwickler laden Spiele hoch",
+      "Pflicht: Spiel ist 0 € ohne Kauf-Inhalte",
+      "Prüfung: Lizenz, Virenscan, Altersangabe",
+      "Spiel-Seite mit Bildern, Beschreibung, Sprachen" ] },
+    { id: "regeln", side: "R", color: "#3ddc84", title: "Regeln & Recht", items: [
+      "Kein Bezahlen im Spiel, keine Paywall",
+      "Werbung: Entscheidung offen",
+      "Urheberrecht und Jugendschutz",
+      "Melde-Knopf und Entfernen von Spielen" ] },
+    { id: "technik", side: "R", color: "#ff8a1f", title: "Technik", items: [
+      "App: Electron oder Tauri",
+      "Oberfläche: HTML, CSS, JavaScript",
+      "Server: Spieleliste, Konten, Uploads",
+      "Updates automatisch im Hintergrund" ] },
+    { id: "plan", side: "R", color: "#8b5cf6", title: "Fahrplan", items: [
+      "Phase 0: Mindmap und Logo (jetzt)",
+      "Phase 1: App-Gerüst im Vollbild",
+      "Phase 2: Spiele-Bibliothek, Phase 3: Publishing",
+      "Phase 4: Sprachen, Phase 5: Release" ] }
+  ];
+
+  var NS = "http://www.w3.org/2000/svg";
+  function el(name, attrs, parent) {
+    var n = document.createElementNS(NS, name);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  var svg = document.getElementById("mm");
+  var CX = 700, CY = 430;
+  var ys = [110, 330, 550, 770];
+  var li = 0, ri = 0;
+
+  DATA.forEach(function (b) {
+    var left = b.side === "L";
+    var i = left ? li++ : ri++;
+    var bx = left ? 440 : 960, by = ys[i] - 20;
+    var dir = left ? -1 : 1;
+    el("path", { d: "M" + CX + "," + CY + " C" + (CX + dir * 120) + "," + CY + " " + (bx - dir * 120) + "," + by + " " + bx + "," + by,
+      fill: "none", stroke: b.color, "stroke-width": 5, "stroke-linecap": "round", opacity: 0.85 }, svg);
+    b.items.forEach(function (t, j) {
+      var lx = bx + dir * 80, ly = by + (j - 1.5) * 44;
+      el("path", { d: "M" + bx + "," + by + " C" + (bx + dir * 40) + "," + by + " " + (lx - dir * 30) + "," + ly + " " + lx + "," + ly,
+        fill: "none", stroke: b.color, "stroke-width": 2, opacity: 0.55 }, svg);
+      el("circle", { cx: lx, cy: ly, r: 5, fill: b.color }, svg);
+      var tx = el("text", { x: lx + dir * 14, y: ly + 5, "font-size": 16, "text-anchor": left ? "end" : "start" }, svg);
+      tx.textContent = t;
+    });
+    el("rect", { x: bx - 90, y: by - 22, width: 180, height: 44, rx: 22, fill: "#1a1230", stroke: b.color, "stroke-width": 3 }, svg);
+    var bt = el("text", { x: bx, y: by + 6, "font-size": 18, "font-weight": 600, "text-anchor": "middle" }, svg);
+    bt.textContent = b.title;
+  });
+
+  /* Mitte */
+  el("circle", { cx: CX, cy: CY, r: 84, fill: "#2a1456", stroke: "#8b5cf6", "stroke-width": 4 }, svg);
+  el("rect", { x: CX - 34, y: CY - 52, width: 16, height: 84, rx: 8, fill: "#3ddc84" }, svg);
+  el("rect", { x: CX - 34, y: CY - 52, width: 74, height: 16, rx: 8, fill: "#ff8a1f" }, svg);
+  el("rect", { x: CX - 34, y: CY - 22, width: 54, height: 16, rx: 8, fill: "#8b5cf6" }, svg);
+  var ct = el("text", { x: CX, y: CY + 66, "font-size": 15, "font-weight": 600, "text-anchor": "middle" }, svg);
+  ct.textContent = "FreeStation";
+
+  /* Karten */
+  var cards = document.getElementById("cards");
+  DATA.forEach(function (b) {
+    var c = document.createElement("article");
+    c.className = "card";
+    c.style.setProperty("--c", b.color);
+    var h = document.createElement("h3"); h.textContent = b.title; c.appendChild(h);
+    var ul = document.createElement("ul");
+    b.items.forEach(function (t) { var li2 = document.createElement("li"); li2.textContent = t; ul.appendChild(li2); });
+    c.appendChild(ul); cards.appendChild(c);
+  });
+</script>
