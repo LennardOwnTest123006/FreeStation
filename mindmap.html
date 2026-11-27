@@ -54,6 +54,7 @@
   .sizes img { border-radius: 0; }
   .ask { background: var(--panel); border: 1px dashed var(--orange); border-radius: 14px; padding: 18px; }
   .ask ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+  code { background: var(--bg); padding: 2px 6px; border-radius: 6px; }
   .go { font-family: var(--display); color: var(--green); }
   @media (min-width: 900px) { .map { display: block; } }
 </style>
@@ -96,14 +97,14 @@
   </section>
 
   <section class="ask">
-    <h2>Was ich von dir brauche, wenn du „los“ sagst</h2>
+    <h2>Gebaut: das hast du bekommen</h2>
     <ol>
-      <li>Technik-Basis: Electron (schnell fertig, Gamepad inklusive) oder Tauri (kleiner, Rust). Ich empfehle Electron.</li>
-      <li>Erste Spiele: nur Browser-Spiele (HTML5), oder auch fertige Windows-Programme?</li>
-      <li>Wer darf Spiele hochladen: nur du, oder jeder mit Konto?</li>
-      <li>Sprachen zum Start: ich empfehle die 40 größten, dann Schritt für Schritt mehr.</li>
+      <li>Electron-App im Vollbild mit Menü, Gamepad-Steuerung und Startklang (Code im Projekt, Start mit <code>npm start</code>).</li>
+      <li>3 eigene Gratis-Spiele: Neon Snake, Orbit Breaker, Pair Pop.</li>
+      <li>Prüfung: nur Gratis-Spiele kommen rein (Preis 0, freie Lizenz, keine Werbung, kein Internet).</li>
+      <li>44 Sprachen, auch Rechts-nach-links. Windows-Installer baut GitHub automatisch.</li>
     </ol>
-    <p>Bis dahin passiert nichts. Sag <span class="go">los</span>, dann baue ich Phase 1.</p>
+    <p>Als Nächstes: <span class="go">Online-Store</span> mit Konten und Uploads, echten Windows-Installer testen, Übersetzungen prüfen lassen.</p>
   </section>
 </div>
 
@@ -123,10 +124,10 @@
       "Bibliothek mit Kacheln und Kategorien",
       "Start per Klick im selben Fenster",
       "Spielstände und Favoriten pro Konto",
-      "Zuerst Browser-Spiele (HTML5), später mehr" ] },
+      "Browser-Spiele (HTML5), 3 liegen bei" ] },
     { id: "sprachen", side: "L", color: "#ff8a1f", title: "Alle Sprachen", items: [
       "Oberfläche komplett übersetzbar (i18n)",
-      "Start mit den 40 größten, dann mehr",
+      "44 Sprachen fertig, mehr geht jederzeit",
       "Rechts-nach-links (Arabisch, Hebräisch)",
       "Alle Schriften über Noto-Schriftarten" ] },
     { id: "publish", side: "R", color: "#8b5cf6", title: "Publishing", items: [
@@ -136,19 +137,19 @@
       "Spiel-Seite mit Bildern, Beschreibung, Sprachen" ] },
     { id: "regeln", side: "R", color: "#3ddc84", title: "Regeln & Recht", items: [
       "Kein Bezahlen im Spiel, keine Paywall",
-      "Werbung: Entscheidung offen",
+      "Werbung: verboten (entschieden)",
       "Urheberrecht und Jugendschutz",
       "Melde-Knopf und Entfernen von Spielen" ] },
     { id: "technik", side: "R", color: "#ff8a1f", title: "Technik", items: [
-      "App: Electron oder Tauri",
+      "App: Electron (entschieden)",
       "Oberfläche: HTML, CSS, JavaScript",
       "Server: Spieleliste, Konten, Uploads",
       "Updates automatisch im Hintergrund" ] },
     { id: "plan", side: "R", color: "#8b5cf6", title: "Fahrplan", items: [
       "Phase 0: Mindmap und FS-Logo (fertig)",
-      "Phase 1: App-Gerüst im Vollbild",
-      "Phase 2: Spiele-Bibliothek, Phase 3: Publishing",
-      "Phase 4: Sprachen, Phase 5: Release" ] }
+      "Phase 1: App im Vollbild (fertig)",
+      "Phase 2+3: Bibliothek, Prüfung (fertig)",
+      "Phase 4: 44 Sprachen (fertig), 5: Store online" ] }
   ];
 
   var NS = "http://www.w3.org/2000/svg";
