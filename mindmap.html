@@ -1,4 +1,4 @@
-<title>FreeStation Mindmap</title>
+<title>FreeStation FS Mindmap</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -30,8 +30,9 @@
   }
   .wrap { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 40px; }
   header { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
-  header img, header svg.logo { width: 96px; height: 96px; flex: none; }
+  header .logo { width: 104px; height: 104px; flex: none; filter: drop-shadow(0 10px 30px rgba(139,92,246,.45)); }
   h1 { font-family: var(--display); font-weight: 700; font-size: clamp(1.8rem, 5vw, 3rem); margin: 0; letter-spacing: -0.02em; text-wrap: balance; }
+  .eyebrow { font-family: var(--display); font-size: .75rem; letter-spacing: .22em; text-transform: uppercase; color: var(--green); margin: 0 0 6px; }
   h1 .o { color: var(--orange); } h1 .p { color: var(--purple); } h1 .g { color: var(--green); }
   header p { margin: 4px 0 0; color: var(--muted); max-width: 52ch; }
   h2 { font-family: var(--display); font-weight: 500; font-size: 1.15rem; margin: 0 0 16px; text-wrap: balance; }
@@ -43,6 +44,14 @@
   .card h3 { font-family: var(--display); font-weight: 500; font-size: 0.95rem; margin: 0 0 10px; color: var(--c); }
   .card ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 0.93rem; }
   .card li::marker { color: var(--c); }
+  .logos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  .lf { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 14px; align-items: center; min-width: 0; }
+  .lf img { border-radius: 24px; max-width: 100%; height: auto; }
+  .lf.main { border-color: var(--purple); }
+  .lf figcaption { font-size: .9rem; color: var(--muted); text-align: center; }
+  .lf figcaption b { display: block; color: var(--fg); font-family: var(--display); font-weight: 500; font-size: .85rem; margin-bottom: 4px; }
+  .sizes { display: flex; align-items: end; gap: 18px; min-height: 220px; }
+  .sizes img { border-radius: 0; }
   .ask { background: var(--panel); border: 1px dashed var(--orange); border-radius: 14px; padding: 18px; }
   .ask ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
   .go { font-family: var(--display); color: var(--green); }
@@ -51,26 +60,31 @@
 
 <div class="wrap">
   <header>
-    <svg class="logo" viewBox="0 0 512 512" role="img" aria-label="FreeStation Logo">
-      <defs>
-        <linearGradient id="lbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2A1456"/><stop offset="1" stop-color="#120A24"/></linearGradient>
-        <linearGradient id="lo" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FF8A1F"/><stop offset="1" stop-color="#FFB347"/></linearGradient>
-        <linearGradient id="lp" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7C3AED"/><stop offset="1" stop-color="#A78BFA"/></linearGradient>
-        <linearGradient id="lg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#22C55E"/><stop offset="1" stop-color="#6EF0A6"/></linearGradient>
-      </defs>
-      <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#lbg)"/>
-      <rect x="16" y="16" width="480" height="480" rx="112" fill="none" stroke="#8B5CF6" stroke-opacity=".45" stroke-width="4"/>
-      <rect x="136" y="120" width="52" height="272" rx="26" fill="url(#lg)"/>
-      <rect x="136" y="120" width="240" height="52" rx="26" fill="url(#lo)"/>
-      <rect x="136" y="214" width="176" height="52" rx="26" fill="url(#lp)"/>
-      <circle cx="372" cy="372" r="64" fill="#120A24" stroke="#F3EEFF" stroke-width="14"/>
-      <path d="M358 346 L358 398 L400 372 Z" fill="#3DDC84" stroke="#3DDC84" stroke-width="8" stroke-linejoin="round"/>
-    </svg>
+    <img class="logo" src="logo.svg" alt="FreeStation FS Logo" width="96" height="96">
     <div>
+      <p class="eyebrow">FS · Free Play System</p>
       <h1><span class="o">Free</span><span class="p">Sta</span><span class="g">tion</span></h1>
       <p>Die Spielekonsole als Windows-App. Nur Gratis-Spiele, alle Sprachen, Vollbild, ohne Betriebssystemwechsel.</p>
     </div>
   </header>
+
+  <section>
+    <h2>Logo</h2>
+    <div class="logos">
+      <figure class="lf main">
+        <img src="logo.svg" alt="FS Vektor-Logo" width="220" height="220">
+        <figcaption><b>Vektor-Logo (Hauptlogo)</b>F in Orange mit grünem Balken, S in Lila. Gestochen scharf in jeder Größe, fürs App-Icon und den Installer.</figcaption>
+      </figure>
+      <figure class="lf">
+        <div class="sizes"><img src="logo.svg" alt="" width="64" height="64"><img src="logo.svg" alt="" width="40" height="40"><img src="logo.svg" alt="" width="24" height="24"></div>
+        <figcaption><b>Klein getestet</b>So sieht es in der Taskleiste und auf dem Desktop aus.</figcaption>
+      </figure>
+      <figure class="lf">
+        <img src="brand/ki-konzept-canva.png" alt="KI-Konzept aus Canva" width="220" height="220">
+        <figcaption><b>KI-Konzept (Canva)</b>3D-Look als Ideenquelle. Ein Buchstabe steht, einer liegt: Das ist zu nah am PlayStation-Logo, deshalb nicht als echtes Logo nutzen.</figcaption>
+      </figure>
+    </div>
+  </section>
 
   <section class="map" aria-label="Mindmap">
     <svg id="mm" viewBox="-120 0 1640 860" role="img" aria-label="FreeStation Mindmap"></svg>
@@ -96,7 +110,7 @@
 <script>
   var DATA = [
     { id: "marke", side: "L", color: "#ff8a1f", title: "Marke & Design", items: [
-      "Logo: F aus drei Balken in Orange, Lila, Grün",
+      "Logo: FS-Monogramm in Orange, Lila, Grün",
       "Eigener Look, keine Sony-Assets",
       "Farben: Orange, Lila, Grün auf Dunkel",
       "Name auf Markenkonflikte prüfen" ] },
@@ -131,7 +145,7 @@
       "Server: Spieleliste, Konten, Uploads",
       "Updates automatisch im Hintergrund" ] },
     { id: "plan", side: "R", color: "#8b5cf6", title: "Fahrplan", items: [
-      "Phase 0: Mindmap und Logo (jetzt)",
+      "Phase 0: Mindmap und FS-Logo (fertig)",
       "Phase 1: App-Gerüst im Vollbild",
       "Phase 2: Spiele-Bibliothek, Phase 3: Publishing",
       "Phase 4: Sprachen, Phase 5: Release" ] }
@@ -171,9 +185,7 @@
 
   /* Mitte */
   el("circle", { cx: CX, cy: CY, r: 84, fill: "#2a1456", stroke: "#8b5cf6", "stroke-width": 4 }, svg);
-  el("rect", { x: CX - 34, y: CY - 52, width: 16, height: 84, rx: 8, fill: "#3ddc84" }, svg);
-  el("rect", { x: CX - 34, y: CY - 52, width: 74, height: 16, rx: 8, fill: "#ff8a1f" }, svg);
-  el("rect", { x: CX - 34, y: CY - 22, width: 54, height: 16, rx: 8, fill: "#8b5cf6" }, svg);
+  el("image", { href: "logo.svg", x: CX - 56, y: CY - 66, width: 112, height: 112 }, svg);
   var ct = el("text", { x: CX, y: CY + 66, "font-size": 15, "font-weight": 600, "text-anchor": "middle" }, svg);
   ct.textContent = "FreeStation";
 
