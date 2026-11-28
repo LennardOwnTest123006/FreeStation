@@ -5,7 +5,7 @@
   const S = {
     settings: {}, lang: 'en', systemLang: 'en', locales: {}, gameKeys: [], games: [], apps: [], version: '', platform: '',
     page: 'home', tab: 'games', sel: { games: 1, media: 0, pc: 0 }, focus: null, groupMem: {}, inGame: null, started: false,
-    setCat: 'language', gpu: null, webgpu: '', tutStep: 0, filter: {}, pcGames: [], lastInput: 'mouse', offline: false, osk: null,
+    setCat: 'language', gpu: null, webgpu: '', tutStep: 0, setupStep: -1, filter: {}, pcGames: [], lastInput: 'mouse', offline: false, osk: null,
   };
 
   /* ---------- Symbole (eigene, einfache Zeichnungen) ---------- */
@@ -117,7 +117,7 @@
   function activate() { ensureFocus(); if (S.focus && S.focus._act) { sfx.ok(); S.focus._act(); } }
   function back() {
     if (!$('osk').hidden) { closeOsk(); return; }
-    if (!$('tutorial').hidden) { closeTutorial(); return; }
+    if (!$('tutorial').hidden) { if (S.setupStep >= 0) closeSetup(); else closeTutorial(); return; }
     if (!$('quick').hidden) { closeQuick(); return; }
     if (!$('dialog').hidden) { if (!S.dialogLocked) closeDialog(); return; }
     if (S.inApp && S.barMode) { exitBar(); return; }
@@ -522,6 +522,7 @@
       body.appendChild(optRow(t('locate'), '…', () => locateApp()));
       body.appendChild(optRow('github.com/chiaki-ng/chiaki-ng', '↗', () => window.fsapi.openWebsite(a.id)));
     } else if (c === 'tutorial') {
+      body.appendChild(optRow('📺 ' + gtext('setup').title, '▶', () => openSetup()));
       body.appendChild(optRow(t('tutorial'), '▶', () => openTutorial()));
       body.appendChild(el('p', 'note', t('guides')));
       GUIDE_IDS.forEach((g) => body.appendChild(optRow(guideTitle(g), '›', () => openGuide(g))));
@@ -741,8 +742,54 @@
     S.focus = null; ensureFocus();
   }
   function closeTutorial() {
+    const first = !S.settings.tutorialDone;
     $('tutorial').hidden = true; $('tutorial').textContent = ''; S.focus = null;
     saveSettings({ tutorialDone: true }); ensureFocus(); sfx.ok();
+    if (first) setTimeout(openSetup, 300); // nach der Einführung: Konsolen-Einrichtung anbieten
+  }
+
+  /* ---------- Konsolen-Einrichtung: Fernseher, Controller, Ton, Netzwerk, Fernbedienung (wie bei einer Konsole) ---------- */
+  let setupTimer = null;
+  function closeSetup() { clearInterval(setupTimer); $('tutorial').hidden = true; $('tutorial').textContent = ''; S.focus = null; S.setupStep = -1; ensureFocus(); sfx.back(); }
+  function openSetup() { S.setupStep = 0; $('tutorial').hidden = false; renderSetup(); }
+  async function renderSetup() {
+    clearInterval(setupTimer);
+    const steps = gtext('setup').steps, i = S.setupStep, st = steps[i];
+    const box = $('tutorial'); box.textContent = '';
+    const card = el('div', 'tut setup');
+    card.appendChild(el('div', 'step', (i + 1) + ' / ' + steps.length));
+    card.appendChild(el('h2', '', st.h)); card.appendChild(el('p', '', st.p));
+    const live = el('div', 'setup-live'); card.appendChild(live);
+    const acts = el('div', 'dlg-row'); card.appendChild(acts);
+    const A = (label, fn, ghost) => { const b = btn('btn small' + (ghost ? ' ghost' : ''), label, fn, 'tut'); acts.appendChild(b); return b; };
+    if (i === 1) { // Fernseher
+      [['external', t('onlyTv')], ['clone', t('duplicate')], ['extend', t('extend')]].forEach(([m, l]) => A(l, () => window.fsapi.project(m), true));
+      A('📡 ' + t('castOpen'), () => window.fsapi.openSettings('cast'), true);
+      const ds = await window.fsapi.displays(); live.textContent = '🖥 ' + ds.length + ' ' + t('screen') + (ds.length > 1 ? ' · ' + ds.map((d) => d.width + '×' + d.height).join(' · ') : '');
+    } else if (i === 2) { // Controller (live)
+      A('🔵 Bluetooth', () => window.fsapi.openSettings('bluetooth'), true);
+      const upd = () => { const p = firstPad(); const pressed = p ? p.buttons.map((b, k) => b.pressed ? k : -1).filter((k) => k >= 0) : []; live.textContent = p ? '🎮 ' + padName(p) + ' ✓' + (pressed.length ? '  ·  ' + t('select') + ' #' + pressed.join(',') : '') : '🎮 ' + t('noController'); live.classList.toggle('ok', !!p); };
+      upd(); setupTimer = setInterval(upd, 250);
+    } else if (i === 3) { // Ton
+      A('🔊 ' + t('testVibration').replace(/.*/, 'Test'), () => { sfx.ok(); setTimeout(() => sfx.open(), 250); rumble(0.6, 0.6, 200); }, true);
+      A('Windows · ' + t('sound'), () => window.fsapi.openSettings('sound'), true);
+      const upd = () => { live.textContent = '🔊 ' + (S.autoSink ? '🎮 ' + S.autoSink : t('systemDefault')); }; upd(); setupTimer = setInterval(upd, 800);
+    } else if (i === 4) { // Netzwerk
+      A('📶 ' + t('network'), () => { closeSetup(); S.setCat = 'network'; showPage('settings'); }, true);
+      const s = await window.fsapi.wifiStatus(); live.textContent = s && s.ssid ? '✓ ' + t('connected') + ': ' + s.ssid : (navigator.onLine ? '✓ ' + t('online') : '✕ ' + t('offline'));
+    } else if (i === 5) { // Fernbedienung
+      const ri = await window.fsapi.remoteInfo();
+      const tg = A(ri.on ? t('remoteOff') : t('phoneRemote'), async () => { await window.fsapi.remoteToggle(!ri.on); renderSetup(); }, ri.on);
+      if (ri.on) live.textContent = (ri.urls[0] || 'http://<PC>:' + ri.port) + '   ' + t('remoteCode') + ' ' + ri.code.replace(/(\d{3})(\d{3})/, '$1 $2');
+    } else if (i === 6) { // Fertig
+      A('📺 ' + t('tvBig') + (S.settings.tvMode ? ' ✓' : ''), async () => { await saveSettings({ tvMode: !S.settings.tvMode }); applyTv(); renderSetup(); }, true);
+      A(t('overscan') + ' ' + (S.settings.overscan || 0) + ' %', async () => { await saveSettings({ overscan: ((S.settings.overscan || 0) + 2) % 8 }); applyTv(); renderSetup(); }, true);
+    }
+    const foot = el('div', 'foot'); const dots = el('div', 'dots'); steps.forEach((_, k) => dots.appendChild(el('i', k === i ? 'on' : ''))); foot.appendChild(dots);
+    if (i > 0) foot.appendChild(btn('btn ghost', t('back'), () => { S.setupStep--; renderSetup(); }, 'tut'));
+    const last = i === steps.length - 1;
+    const nx = btn('btn', last ? t('play') : t('next'), () => { if (last) closeSetup(); else { S.setupStep++; renderSetup(); } }, 'tut'); nx.dataset.default = '1'; foot.appendChild(nx);
+    card.appendChild(foot); box.appendChild(card); S.focus = null; ensureFocus();
   }
 
   /* ---------- Hinweise, Uhr, Meldungen ---------- */

@@ -5,6 +5,15 @@
  */
 module.exports = {
   en: {
+    setup: { title: 'Console setup (TV + controller)', steps: [
+      { h: 'Welcome', p: 'This guide sets up FreeStation like a game console: TV, controller, sound, network and phone remote. It takes about two minutes. Use the D-pad and A, or the mouse.' },
+      { h: '1 · Connect the TV', p: 'HDMI: plug an HDMI cable into PC and TV and pick that HDMI input on the TV. Wireless: press Windows + K, pick your TV, and enter the PIN the TV shows (the TV must support Miracast / screen mirroring). Then choose how the picture is shown:' },
+      { h: '2 · Connect a controller', p: 'USB: plug it in with a cable. Bluetooth: hold PS + Create (PlayStation), the pair button (Xbox) or the sync button (Switch) until the light flashes, then add it in Windows Bluetooth settings. FreeStation shows it here as soon as it is connected. Press any button to test it.' },
+      { h: '3 · Sound', p: 'With a USB cable the PlayStation controller speaker is used automatically; otherwise the normal speakers (the TV over HDMI). You can choose the output in Settings → Sound. Press the test button:' },
+      { h: '4 · Network', p: 'Games and the store need internet. Pick your Wi-Fi in Settings → Network (the on-screen keyboard opens by itself for the password). Status:' },
+      { h: '5 · Phone as remote', p: 'Optional: use your phone as a remote control (D-pad, OK, Back, Home, text). Switch it on, open the address on your phone (same Wi-Fi) and type the code.' },
+      { h: '6 · Done', p: 'TV mode makes everything bigger. If the picture is cut off at the edges, set the border (overscan). Quick menu: PS / Guide button, F1 or Home. Have fun!' },
+    ] },
     pad: { title: 'Controller', steps: [
       'Connect a controller with a USB cable or Bluetooth (Xbox, PlayStation, Switch Pro and most others work).',
       'Left stick or D-pad: move. A / ✕: select. B / ○: back.',
@@ -65,6 +74,15 @@ module.exports = {
     ] },
   },
   de: {
+    setup: { title: 'Konsolen-Einrichtung (TV + Controller)', steps: [
+      { h: 'Willkommen', p: 'Diese Anleitung richtet FreeStation wie eine Spielkonsole ein: Fernseher, Controller, Ton, Netzwerk und Handy-Fernbedienung. Das dauert etwa zwei Minuten. Bedienung mit Steuerkreuz und A oder mit der Maus.' },
+      { h: '1 · Fernseher verbinden', p: 'HDMI: HDMI-Kabel in PC und Fernseher stecken und am Fernseher den HDMI-Eingang wählen. Kabellos: Windows + K drücken, den Fernseher wählen und den PIN eingeben, den der Fernseher zeigt (der Fernseher muss Miracast / Bildschirmspiegelung können). Dann wählen, wie das Bild gezeigt wird:' },
+      { h: '2 · Controller verbinden', p: 'USB: per Kabel anstecken. Bluetooth: PS + Create (PlayStation), Koppeln-Taste (Xbox) oder Sync-Taste (Switch) halten, bis das Licht blinkt, dann in den Windows-Bluetooth-Einstellungen hinzufügen. FreeStation zeigt ihn hier, sobald er verbunden ist. Zum Testen eine Taste drücken.' },
+      { h: '3 · Ton', p: 'Mit USB-Kabel nutzt FreeStation automatisch den Lautsprecher des PlayStation-Controllers, sonst die normalen Lautsprecher (per HDMI der Fernseher). Die Ausgabe ist unter Einstellungen → Ton wählbar. Teste mit dem Knopf:' },
+      { h: '4 · Netzwerk', p: 'Spiele und der Store brauchen Internet. WLAN unter Einstellungen → Netzwerk wählen (die Bildschirmtastatur öffnet sich fürs Passwort von selbst). Status:' },
+      { h: '5 · Handy als Fernbedienung', p: 'Optional: das Handy als Fernbedienung nutzen (Steuerkreuz, OK, Zurück, Home, Text). Einschalten, die Adresse am Handy öffnen (gleiches WLAN) und den Code eingeben.' },
+      { h: '6 · Fertig', p: 'Der TV-Modus macht alles größer. Wenn das Bild an den Rändern abgeschnitten ist, den Rand (Overscan) einstellen. Schnellmenü: PS- / Guide-Taste, F1 oder Pos1. Viel Spaß!' },
+    ] },
     pad: { title: 'Controller', steps: [
       'Controller per USB-Kabel oder Bluetooth verbinden (Xbox, PlayStation, Switch Pro und die meisten anderen gehen).',
       'Linker Stick oder Steuerkreuz: bewegen. A / ✕: auswählen. B / ○: zurück.',
