@@ -1,0 +1,8 @@
+{
+  "appId": "app.freestation.mobile",
+  "appName": "FreeStation",
+  "webDir": "www",
+  "backgroundColor": "#0b0b0f",
+  "android": { "allowMixedContent": false, "captureInput": true, "webContentsDebuggingEnabled": false },
+  "server": { "androidScheme": "https" }
+}

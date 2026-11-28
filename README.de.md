@@ -8,25 +8,25 @@ Die Gratis-Spielekonsole als Windows-App. Oberfläche in Schwarz, Grau und Weiß
 mit kleinen Akzenten in Orange, Lila und Grün.
 
 - **Nur Gratis-Spiele.** Jedes Spiel wird geprüft: Preis 0, freie Lizenz, keine Werbung, keine Käufe, kein Tracking, kein Internet.
-- **Läuft als App auf dem Windows-Desktop** (kein Betriebssystem-Wechsel), startet im **Vollbild**. Spiele laufen **direkt im Fenster**.
-- **GPU-Grafik mit WebGPU** für 2D, 2.5D und 3D (kein WebGL). WebGPU nutzt je nach PC Vulkan oder Direct3D 12.
-- **44 Sprachen** plus **System-Standard** (folgt Windows automatisch, auch ohne Neustart), auch Rechts-nach-links (Arabisch, Hebräisch, Persisch, Urdu).
-- **Steuerung** per Controller, Tastatur oder Maus. **Einführung** beim ersten Start.
-- **Uhr** nach Windows-Zeitzone und -Format (24 h oder 12 h), umschaltbar unter Anzeige & Grafik. Großes Datum und Uhrzeit im Schnellmenü.
-- **Controller:** Erkennt Controller automatisch (USB oder Bluetooth) mit Meldung oben rechts. Die Seite **Einstellungen → Controller** hat einen Live-Tastentest
-  und einen Vibrationstest. Die Tasten-Symbole passen sich an (A/B oder ✕/○).
-- **Vibration:** Alle Spiele vibrieren bei Treffern, Punkten und Sprüngen. Die Stärke ist einstellbar (schwach, mittel, stark), dazu kommt auf Wunsch ein leichtes Vibrieren in den Menüs.
-- **Erfolge und Spielzeit:** Jedes Spiel hat Erfolge mit Popup beim Freischalten und Fortschritt auf dem Startbildschirm.
-  Die Spiele-Reihe ist nach „zuletzt gespielt“ sortiert.
-- **Store (Supabase):** Spiele herunterladen und aktualisieren, mit Prüfsummen- und Gratis-Prüfung. Entwickler reichen Spiele mit
-  einem Befehl ein, du gibst sie frei. Siehe [docs/STORE.md](docs/STORE.md).
+  Ein Spiel ist vorinstalliert (Hop Isle), 9 Spiele gibt es im Store, auch Open-Source-Klassiker (2048, Block Fall, Hextris).
+- **Windows und Android.** Am PC als App im Vollbild (kein Betriebssystem-Wechsel), am Handy als App mit Touch-Steuerung.
+- **Offline:** ohne Internet ist der Store ausgeblendet, installierte Spiele laufen weiter.
+- **PC-Spiele:** Steam, Epic und Minecraft Launcher werden automatisch gefunden. Eigene `.exe` hinzufügen oder einen ganzen Spiele-Ordner vom Laptop / USB-Stick übernehmen.
+- **Virenscan:** jedes geladene oder hinzugefügte Spiel wird vorher mit Microsoft Defender geprüft. Scanner können sich irren (Fehlalarm), deshalb warnt FreeStation und du entscheidest.
+- **Steuerung** per Controller, Tastatur, Maus oder Touch. **Einführung** mit Auswahl der Steuerung (automatisch erkannt).
+  **Bildschirmtastatur** (QWERTZ/QWERTY/AZERTY wie das System) öffnet sich bei Textfeldern automatisch, wenn du mit Controller spielst.
+- **Controller:** Vibration direkt im Spiel (Stärke einstellbar), Ton-Ausgabe auf den PlayStation-Controller umschaltbar (per USB), Anleitung zum Koppeln per Bluetooth.
+- **Fernseher:** HDMI-Bildmodus (nur TV, duplizieren, erweitern), kabellos (Miracast / Windows + K), TV-Modus mit größerer Schrift und Overscan-Rand.
+- **Netzwerk:** WLAN suchen und mit Passwort verbinden.
+- **Konto ohne E-Mail** (Benutzername, Name, Passwort) mit **Wiederherstellungscode** (16 Zeichen, einmal angezeigt, gilt einmal, danach neuer Code) für „Passwort vergessen“.
+  **Cloud-Speicher** automatisch, **Ranglisten**, **wer ist online**. Pro Spiel: Vibration, Online, Auto-Speichern an/aus.
+- **Store (Supabase)** mit Filtern (Handy, nur PC, Touch, Controller, Tastatur & Maus). Siehe [docs/STORE.md](docs/STORE.md).
 - **Updates:** FreeStation aktualisiert sich selbst (signiert, mit automatischem Zurückfallen). Siehe [docs/RELEASE.md](docs/RELEASE.md).
-- **Konto ohne E-Mail** (Benutzername, Name, Passwort), **Cloud-Speicher** für alle Spiele (automatisch), **Ranglisten** und
-  **wer ist online**. Pro Spiel: Vibration, Online, Auto-Speichern an/aus.
-- **Medien:** YouTube (TV-Oberfläche, Controller), Twitch und ein Browser direkt in FreeStation. Netflix, Disney+, Prime Video
-  und Spotify brauchen Kopierschutz (Widevine-DRM), den Electron nicht hat, und öffnen deshalb im normalen Browser.
-- **3D-Startbildschirm:** schwebende Würfel mit WebGPU im Hintergrund, ruhige Linienwellen, weiche Übergänge.
-- **Medien:** startet [chiaki-ng](https://github.com/chiaki-ng/chiaki-ng) (PS4/PS5 Remote Play), wenn es installiert ist.
+- **Medien:** nur noch **YouTube** (TV-Oberfläche, mit Controller). **chiaki-ng** (PS4/PS5 Remote Play) wird mit dem Windows-Setup mitgeliefert.
+- **44 Sprachen** plus System-Standard, Englisch als Rückfall. **WebGPU**-Grafik für 2D, 2.5D und 3D.
+- **Android:** virtueller Controller und **Desktop-Modus** für Nur-PC-Spiele (hochkant, unten Tastatur + Touchpad oder Controller).
+- **Konsolen-Modus:** mit Windows starten, Anleitung für Shell Launcher / Kiosk in [docs/OS.md](docs/OS.md).
+- **Impressum, Datenschutz, Danksagungen:** in der App unter Einstellungen → Über und in [LEGAL.md](LEGAL.md).
 
 ## Starten
 
@@ -51,7 +51,14 @@ Automatisch auf GitHub: Jeder Push baut den Installer (Actions → „Windows-In
 Ein Tag `v0.4.0` macht daraus ein Release mit Download.
 
 Da der Installer nicht digital signiert ist, zeigt Windows SmartScreen beim ersten Start „Der Computer wurde durch Windows geschützt“.
-Dann auf **Weitere Informationen → Trotzdem ausführen** klicken.
+Dann auf **Weitere Informationen → Trotzdem ausführen** klicken. Manche Virenscanner melden unsignierte Installer fälschlich (Fehlalarm).
+Nur vom offiziellen Release laden; Fehlalarme kann man dem Hersteller melden (Microsoft: https://www.microsoft.com/wdsi/filesubmission).
+Das Setup beendet keine Programme mehr hart (kein `taskkill`), das vermeidet einen häufigen Fehlalarm.
+
+### Android-App (FreeStation-Mobile.apk / .aab)
+
+GitHub Actions baut bei jedem Push die APK (direkt installierbar) und die AAB (Google Play). Für eine signierte AAB die Secrets
+`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` und `ANDROID_KEY_ALIAS` anlegen. Lokal: `cd mobile && npm install && npm run android:init`.
 
 ## Bedienung
 
@@ -60,7 +67,7 @@ Dann auf **Weitere Informationen → Trotzdem ausführen** klicken.
 | Bewegen | Pfeiltasten | Steuerkreuz / linker Stick | zeigen |
 | Auswählen / Spielen | Enter | A | klicken |
 | Zurück | Esc | B | ‹-Knopf |
-| Spiele / Medien | Bild hoch / runter | L1 / R1 | Reiter klicken |
+| Spiele / PC / YouTube | Bild hoch / runter | L1 / R1 | Reiter klicken |
 | Schnellmenü (auch im Spiel) | F1 oder Pos1 | Guide-Taste oder Start | Profilbild |
 | Spiel verlassen | Esc halten | Select + Start halten | Schnellmenü → Spiel beenden |
 | Vollbild | F11 | | |

@@ -60,9 +60,10 @@ jobs:
           target_commitish: ${{ github.sha }}
           make_latest: true
           body: |
-            FreeStation: the free game console for Windows.
-            Download: **FreeStation-Setup.zip** (unzip, then run FreeStation-Setup.exe).
-            FreeStation installs the newest version by itself on first start.
+            FreeStation: the free game console for Windows and Android.
+            Windows: **FreeStation-Setup.zip** (unzip, then run FreeStation-Setup.exe). FreeStation installs the newest version by itself on first start.
+            Android: **FreeStation-Mobile.apk** (install directly; allow "unknown apps") or **FreeStation-Mobile.aab** (Google Play).
+            Every new game is checked by the virus scanner (Microsoft Defender). Scanners can be wrong: if Windows warns about the setup itself, see README → Antivirus.
           files: |
             dist/FreeStation-Setup.exe
             dist/FreeStation-Setup.zip

@@ -4,27 +4,54 @@
 
 <img src="logo.svg" width="96" align="right" alt="FreeStation FS logo">
 
-The free game console for Windows. A black, grey and white console-style home screen with small orange, purple and green accents.
+The free game console for **Windows** and **Android**. A black, grey and white console-style home screen with small orange, purple and green accents.
 
 ## Download
 
-Get **FreeStation-Setup.zip** from the [latest release](../../releases/latest), unzip it and run **FreeStation-Setup.exe**.
-The setup shows no version number: FreeStation installs the newest version by itself on first start and keeps itself up to date.
-
-Windows SmartScreen may warn because the setup is not code-signed. Click **More info → Run anyway**.
+- **Windows:** get **FreeStation-Setup.zip** from the [latest release](../../releases/latest), unzip it and run **FreeStation-Setup.exe**.
+  The setup shows no version number: FreeStation installs the newest version by itself on first start and keeps itself up to date.
+- **Android:** **FreeStation-Mobile.apk** from the same release (allow "install unknown apps"). **FreeStation-Mobile.aab** is for Google Play.
 
 ## Features
 
-- **Free games only.** Every game is checked: price 0, free license, no ads, no purchases, no tracking, no internet.
-- **Runs as a desktop app** (no OS switch), starts fullscreen. Games play right inside the window.
-- **WebGPU graphics** (Vulkan or Direct3D 12, no WebGL) for 2D, 2.5D and 3D.
-- **44 languages.** The language follows Windows by default and falls back to **English** if yours is not available. Right-to-left languages are supported.
-- **Controller, keyboard or mouse**, a first-run tutorial and a quick menu (F1) that pauses the game.
-- **Vibration, achievements, play time**, per-game options (vibration, online, auto-save).
-- **Account without email** (username, name, password), **automatic cloud saves**, leaderboards and who is online.
-- **Store** with downloads and updates; developers submit games, admins approve them.
-- **Self-updates**: newest version is installed during startup, signed and with automatic rollback.
-- **Media:** YouTube (TV interface), Twitch and a browser inside FreeStation. Netflix, Disney+, Prime Video and Spotify need DRM and open in your normal browser. [chiaki-ng](https://github.com/chiaki-ng/chiaki-ng) (PS4/PS5 Remote Play) is launched as a separate program.
+- **Free games only.** Every store game is checked: price 0, free license, no ads, no purchases, no tracking, no internet.
+  One game is preinstalled (Hop Isle); 9 games are in the store, including open-source classics (2048, Block Fall, Hextris).
+- **Offline:** without internet the store is hidden and installed games keep working.
+- **PC games:** Steam, Epic and Minecraft Launcher are found automatically. Add your own `.exe` or copy a whole game folder from a laptop or USB stick.
+- **Virus scan:** every downloaded or added game is checked with Microsoft Defender first. Scanners can be wrong (false alarm),
+  so FreeStation warns and lets you decide.
+- **Controller, keyboard, mouse or touch.** A tutorial where you pick your controls (auto-detected), an **on-screen keyboard**
+  (QWERTZ/QWERTY/AZERTY like your system) that opens by itself for text fields when you use a controller.
+- **Controller vibration and sound:** vibration inside games, strength setting; sound output can be switched to a PlayStation controller (USB).
+- **TV:** HDMI picture modes (only TV, duplicate, extend), wireless display (Miracast / Windows + K), TV mode with bigger text and an overscan border.
+- **Network:** Wi-Fi search and connect with password, Bluetooth controller pairing guide.
+- **Account without email** (username, name, password) with a **one-time recovery code** for "forgot password",
+  **automatic cloud saves**, leaderboards and who is online.
+- **Store** with downloads, updates and filters (mobile, PC only, touch, controller, keyboard & mouse).
+- **YouTube** (TV interface, controller-friendly). **chiaki-ng** (PS4/PS5 Remote Play) is shipped with the Windows setup.
+- **44 languages**, system language by default, English as fallback.
+- **Self-updates** (signed, automatic rollback), **WebGPU** graphics for 2D, 2.5D and 3D.
+- **Android:** the same interface with touch controls, a virtual controller and a desktop mode for PC-only games
+  (portrait, keyboard + touchpad in the lower half).
+
+## Controls
+
+| Action | Keyboard | Controller | Mouse / touch |
+|---|---|---|---|
+| Move | Arrow keys | D-pad / left stick | point / swipe |
+| Select / play | Enter | A | click / tap |
+| Back | Esc | B | ‹ button / Android back |
+| Games / PC / YouTube | Page up / down | L1 / R1 | tap the tab |
+| Quick menu (also in games) | F1 or Home | Guide / PS or Start | ☰ |
+| Leave a game | hold Esc | hold Select + Start | ✕ |
+| Fullscreen | F11 | | |
+
+## Antivirus warnings
+
+The Windows setup is not code-signed, so SmartScreen may warn: click **More info → Run anyway**. Some antivirus programs flag
+unsigned installers by mistake (false positive). Download only from the official release, and if your scanner complains,
+you can report the file as a false positive to the vendor (e.g. Microsoft: https://www.microsoft.com/wdsi/filesubmission).
+The setup no longer force-closes running programs (no `taskkill`), which avoids a common false alarm.
 
 ## Build from source
 
@@ -32,43 +59,23 @@ Windows SmartScreen may warn because the setup is not code-signed. Click **More 
 npm install
 npm start          # run the app (F11 toggles fullscreen)
 npm test           # automated tests
-npm run validate   # check all games in games/
-npm run dist       # dist/FreeStation-Setup.exe and dist/FreeStation-Setup.zip (Windows, Linux or macOS)
+npm run validate   # check all games
+npm run dist       # dist/FreeStation-Setup.exe and dist/FreeStation-Setup.zip
+cd mobile && npm install && npm run android:init && cd android && ./gradlew assembleDebug   # Android APK
 ```
 
-## Controls
+GitHub Actions builds the Windows setup and the Android APK/AAB on every push. A commit message with `[release]` publishes a GitHub release.
 
-| Action | Keyboard | Controller | Mouse |
-|---|---|---|---|
-| Move | Arrow keys | D-pad / left stick | point |
-| Select / play | Enter | A | click |
-| Back | Esc | B | ‹ button |
-| Games / Media | Page up / down | L1 / R1 | click the tab |
-| Quick menu (also in games) | F1 or Home | Guide or Start | profile picture |
-| Leave a game | hold Esc | hold Select + Start | quick menu → Quit game |
-| Fullscreen | F11 | | |
-
-## For developers
+## Docs
 
 - Publishing games: [docs/PUBLISHING.md](docs/PUBLISHING.md)
 - Store, accounts, cloud saves: [docs/STORE.md](docs/STORE.md)
 - Releasing FreeStation updates: [docs/RELEASE.md](docs/RELEASE.md)
-
-The full German documentation is in [README.de.md](README.de.md).
-
-## Layout
-
-```
-src/main/        Electron main process (fullscreen, sandbox, store, accounts, updates, media)
-src/renderer/    UI (home, library, store, settings, quick menu, tutorial)
-src/shared/      game validation, translations (44 languages), zip, store config
-games/           bundled free games · store-games/  store-only games
-sdk/             fs-sdk.js and fs-gpu.js for game developers
-supabase/        server function (accounts, cloud saves, leaderboards)
-tools/           fs-publish.js, release.js, build-installer.js
-```
+- FreeStation as a console (OS mode, kiosk): [docs/OS.md](docs/OS.md)
+- Legal notice, privacy and credits: [LEGAL.md](LEGAL.md)
 
 ## Notes
 
-- Name and logo are original. No Sony or Microsoft logos, icons, fonts or images are used. Check the name "FreeStation" for trademark conflicts before a public launch.
+- Name and logo are original. No Sony or Microsoft logos, icons, fonts or images are used. FreeStation cannot be installed on a PlayStation or Xbox.
 - Translations were written by an AI and should be reviewed by native speakers.
+- Legal notice: Lennard Pahl, lenny.to.p@proton.me (postal address: see LEGAL.md, placeholders must be filled in before a public launch).

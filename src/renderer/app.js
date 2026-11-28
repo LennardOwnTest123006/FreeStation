@@ -542,7 +542,7 @@
     const strings = {}; S.gameKeys.forEach((k) => { strings[k] = t(k); });
     const own = gameLangOwn(g), fallback = (g.locales || []).includes('en') ? 'en' : '';
     const entry = g.entry.split('/').map(encodeURIComponent).join('/');
-    const url = 'fsgame://' + g.id + '/' + entry + '?lang=' + encodeURIComponent(S.lang) + '&gl=' + own + '&gf=' + fallback +
+    const url = (g.base || 'fsgame://' + g.id + '/') + entry + '?lang=' + encodeURIComponent(S.lang) + '&gl=' + own + '&gf=' + fallback +
       '&pad=' + padKind(firstPad()) + '&vib=' + (S.settings.vibration && gameOpt(g.id, 'vibration') !== false ? (STRENGTH[S.settings.vibStrength] || 0.75) : 0) +
       '&vol=' + (S.settings.sound === false ? 0 : (S.settings.volume != null ? S.settings.volume : 0.8)) + '&sink=' + encodeURIComponent(S.settings.audioOut || '') + '&t=' + encodeURIComponent(JSON.stringify(strings)) + '&s=' + encodeURIComponent(JSON.stringify((S.settings.saves || {})[g.id] || {}));
     closeQuick(true);
@@ -552,10 +552,11 @@
     setTimeout(() => { if (S.inGame === g) { $('game').hidden = false; $('launch').hidden = true; $('frame').focus(); } }, g.icon ? 850 : 0);
     $('gameHint').textContent = t('tutHome') + '  ·  ' + t('hintExit');
     $('gameBar').classList.add('show'); clearTimeout(barTimer); barTimer = setTimeout(() => $('gameBar').classList.remove('show'), 4200);
+    mobileStart(g);
   }
   function quitGame() {
     if (!S.inGame) return;
-    const g = S.inGame; S.inGame = null; $('frame').src = 'about:blank'; $('game').hidden = true; $('launch').hidden = true; window.fsapi.gameOpen(false);
+    const g = S.inGame; S.inGame = null; mobileStop(); $('frame').src = 'about:blank'; $('game').hidden = true; $('launch').hidden = true; window.fsapi.gameOpen(false);
     window.fsapi.played(g.id, Date.now() - (S.gameStart || Date.now())).then((st) => { if (st) S.settings.stats = st; if (S.page === 'home' && !S.inGame) { S.sel.games = 1; renderHome(); S.focus = null; ensureFocus(); } });
     closeQuick(true); window.focus(); sfx.back(); S.focus = null; ensureFocus();
   }
@@ -1245,6 +1246,111 @@
     const want = S.settings.audioOut || '';
     try { if (!want) { await ac.setSinkId(''); return; } const d = (await listOutputs()).find((x) => x.label === want); if (d) await ac.setSinkId(d.deviceId); } catch (e) { /* Gerät weg: Standard bleibt */ }
   }
+
+
+  /* ---------- Handy / Touch: virtueller Controller und Desktop-Modus ----------
+   * Spiele mit Touch-Steuerung: direkt antippen (Controller-Knopf blendet bei Bedarf einen Pad ein).
+   * Spiele für Handy ohne Touch: virtueller Controller unten.
+   * Nur-PC-Spiele: Hochformat, oben das Spiel, unten Tastatur (QWERTZ/QWERTY wie das System) mit Touchpad oder ein Controller. */
+  function isTouchDevice() { return S.platform === 'android' || S.platform === 'ios' || (S.settings.inputMode || 'auto') === 'touch' || (S.lastInput === 'touch' && (S.settings.inputMode || 'auto') === 'auto'); }
+  const M = { mode: null, vpad: { x: 0, y: 0, a: false, b: false, start: false }, cur: { x: 0.5, y: 0.5 } };
+  function toGame(msg) { try { $('frame').contentWindow.postMessage(msg, '*'); } catch (e) { /* Spiel lädt noch */ } }
+  function sendPad() { toGame({ type: 'fs-vpad', pad: Object.assign({}, M.vpad) }); }
+  function holdBtn(label, cls, down, up) {
+    const b = el('button', 'mk ' + (cls || ''), label); b.type = 'button';
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); down(); if (navigator.vibrate) navigator.vibrate(8); });
+    const end = (e) => { if (!b.classList.contains('on')) return; b.classList.remove('on'); up(); };
+    b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end); b.addEventListener('lostpointercapture', end);
+    return b;
+  }
+  function keyBtn(label, key, cls) { return holdBtn(label, cls, () => toGame({ type: 'fs-key', key, down: true }), () => toGame({ type: 'fs-key', key, down: false })); }
+  function padPanel() {
+    const p = el('div', 'm-pad');
+    const dpad = el('div', 'm-dpad');
+    [['▲', 'u', 0, -1], ['◀', 'l', -1, 0], ['▶', 'r', 1, 0], ['▼', 'd', 0, 1]].forEach(([s, c, dx, dy]) => dpad.appendChild(holdBtn(s, 'd-' + c,
+      () => { if (dx) M.vpad.x = dx; if (dy) M.vpad.y = dy; sendPad(); }, () => { if (dx && M.vpad.x === dx) M.vpad.x = 0; if (dy && M.vpad.y === dy) M.vpad.y = 0; sendPad(); })));
+    p.appendChild(dpad);
+    const mid = el('div', 'm-mid');
+    mid.appendChild(holdBtn('☰', 'small', () => {}, () => toggleQuick()));
+    mid.appendChild(holdBtn('START', 'small', () => { M.vpad.start = true; sendPad(); }, () => { M.vpad.start = false; sendPad(); }));
+    p.appendChild(mid);
+    const abxy = el('div', 'm-abxy');
+    abxy.appendChild(keyBtn('Y', 'y', 'b-y'));
+    abxy.appendChild(keyBtn('X', 'x', 'b-x'));
+    abxy.appendChild(holdBtn('B', 'b-b', () => { M.vpad.b = true; sendPad(); }, () => { M.vpad.b = false; sendPad(); }));
+    abxy.appendChild(holdBtn('A', 'b-a', () => { M.vpad.a = true; sendPad(); }, () => { M.vpad.a = false; sendPad(); }));
+    p.appendChild(abxy);
+    return p;
+  }
+  function kbPanel() {
+    const p = el('div', 'm-kb');
+    let shift = false;
+    const rows = OSK_ROWS[oskLayout()];
+    const keys = el('div', 'm-keys');
+    const draw = () => {
+      keys.textContent = '';
+      rows.forEach((r) => { const line = el('div', 'm-row'); [...r].forEach((ch) => { const c = shift ? ch.toUpperCase() : ch; line.appendChild(keyBtn(c, c)); }); keys.appendChild(line); });
+      const last = el('div', 'm-row');
+      last.appendChild(keyBtn('Esc', 'Escape', 'w')); last.appendChild(holdBtn('⇧', 'w' + (shift ? ' sel' : ''), () => toGame({ type: 'fs-key', key: 'Shift', down: true }), () => { toGame({ type: 'fs-key', key: 'Shift', down: false }); shift = !shift; draw(); }));
+      last.appendChild(keyBtn(t('space'), ' ', 'space')); last.appendChild(keyBtn('⌫', 'Backspace', 'w')); last.appendChild(keyBtn('⏎', 'Enter', 'w'));
+      keys.appendChild(last);
+    };
+    draw(); p.appendChild(keys);
+    // Touchpad: Finger bewegt den Mauszeiger, kurz tippen = Klick. Daneben Pfeiltasten.
+    const side = el('div', 'm-side');
+    const pad = el('div', 'm-touchpad', t('touchpad'));
+    let last = null, moved = 0, downAt = 0;
+    pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pad.setPointerCapture(e.pointerId); last = { x: e.clientX, y: e.clientY }; moved = 0; downAt = Date.now(); });
+    pad.addEventListener('pointermove', (e) => {
+      if (!last) return; const r = $('frame').getBoundingClientRect();
+      const dx = (e.clientX - last.x) * 1.6 / r.width, dy = (e.clientY - last.y) * 1.6 / r.height; last = { x: e.clientX, y: e.clientY }; moved += Math.abs(dx) + Math.abs(dy);
+      M.cur.x = Math.max(0, Math.min(1, M.cur.x + dx)); M.cur.y = Math.max(0, Math.min(1, M.cur.y + dy)); showCursor();
+      toGame({ type: 'fs-pointer', kind: 'pointermove', x: M.cur.x, y: M.cur.y });
+    });
+    pad.addEventListener('pointerup', () => { if (last && moved < 0.01 && Date.now() - downAt < 300) clickCursor(); last = null; });
+    side.appendChild(pad);
+    const btns = el('div', 'm-mouse');
+    btns.appendChild(holdBtn(t('select'), 'w', () => toGame({ type: 'fs-pointer', kind: 'pointerdown', x: M.cur.x, y: M.cur.y }), () => toGame({ type: 'fs-pointer', kind: 'pointerup', x: M.cur.x, y: M.cur.y })));
+    const arrows = el('div', 'm-arrows');
+    [['▲', 'ArrowUp', 'au'], ['◀', 'ArrowLeft', 'al'], ['▼', 'ArrowDown', 'ad'], ['▶', 'ArrowRight', 'ar']].forEach(([s, k, c]) => arrows.appendChild(keyBtn(s, k, c)));
+    btns.appendChild(arrows); side.appendChild(btns);
+    p.appendChild(side);
+    return p;
+  }
+  function showCursor() {
+    let c = $('mCursor'); if (!c) { c = el('div', 'm-cursor'); c.id = 'mCursor'; $('game').appendChild(c); }
+    const r = $('frame').getBoundingClientRect();
+    c.style.left = (r.left + M.cur.x * r.width) + 'px'; c.style.top = (r.top + M.cur.y * r.height) + 'px'; c.hidden = false;
+  }
+  function clickCursor() { toGame({ type: 'fs-pointer', kind: 'pointerdown', x: M.cur.x, y: M.cur.y }); setTimeout(() => toGame({ type: 'fs-pointer', kind: 'pointerup', x: M.cur.x, y: M.cur.y }), 40); }
+  function setMobileMode(mode) {
+    M.mode = mode;
+    const g = S.inGame; const box = $('mobilePanel'); box.textContent = '';
+    const touchOk = g && (g.controls || []).includes('touch');
+    const desktopOnly = g && !(g.platforms || ['desktop']).includes('mobile');
+    $('game').classList.toggle('split', mode === 'kb' || (mode === 'pad' && desktopOnly));
+    $('game').classList.toggle('padover', mode === 'pad' && !desktopOnly);
+    if (window.fsapi.setOrientation) window.fsapi.setOrientation(desktopOnly ? 'portrait' : 'any');
+    const tabs = el('div', 'm-tabs');
+    const tab = (id, label) => { const b = el('button', 'm-tab' + (mode === id ? ' sel' : ''), label); b.type = 'button'; b.addEventListener('click', () => setMobileMode(id)); tabs.appendChild(b); };
+    if (touchOk) tab('touch', '👆 Touch');
+    tab('pad', '🎮 ' + t('vpad'));
+    tab('kb', '⌨ ' + t('keyboard'));
+    const x = el('button', 'm-tab exit', '✕'); x.type = 'button'; x.addEventListener('click', () => quitGame()); tabs.appendChild(x);
+    if (mode === 'touch') { box.appendChild(tabs); box.classList.add('mini'); const c = $('mCursor'); if (c) c.hidden = true; return; }
+    box.classList.remove('mini');
+    box.appendChild(tabs);
+    box.appendChild(mode === 'kb' ? kbPanel() : padPanel());
+    if (mode === 'kb') showCursor(); else { const c = $('mCursor'); if (c) c.hidden = true; }
+  }
+  function mobileStart(g) {
+    const box = $('mobilePanel');
+    if (!isTouchDevice()) { box.hidden = true; $('game').classList.remove('split', 'padover'); return; }
+    box.hidden = false; M.vpad = { x: 0, y: 0, a: false, b: false, start: false }; M.cur = { x: 0.5, y: 0.5 };
+    const touchOk = (g.controls || []).includes('touch'), desktopOnly = !(g.platforms || ['desktop']).includes('mobile');
+    setMobileMode(touchOk && !desktopOnly ? 'touch' : desktopOnly && (g.controls || []).some((c) => c === 'keyboard' || c === 'mouse') && !(g.controls || []).includes('gamepad') ? 'kb' : 'pad');
+  }
+  function mobileStop() { $('mobilePanel').hidden = true; $('mobilePanel').textContent = ''; $('game').classList.remove('split', 'padover'); const c = $('mCursor'); if (c) c.remove(); if (window.fsapi.setOrientation) window.fsapi.setOrientation('any'); }
 
   /* ---------- Updates für FreeStation ---------- */
   function showUpdateButton(v) {

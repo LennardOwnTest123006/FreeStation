@@ -11,3 +11,8 @@ dist-games/
 # chiaki-ng wird im CI heruntergeladen (nur die README bleibt im Repo)
 vendor/chiaki-ng/*
 !vendor/chiaki-ng/README.txt
+
+# Android-App: wird im CI erzeugt
+mobile/www/
+mobile/android/
+mobile/node_modules/

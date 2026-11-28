@@ -1,0 +1,2 @@
+// Für Store-Spiele am Handy: dieselbe Sperre (kein Internet) wie bei mitgelieferten Spielen.
+window.FS_GAME_META = '<meta http-equiv="Content-Security-Policy" content="default-src \'self\' data: blob:; script-src \'self\' \'unsafe-inline\' \'wasm-unsafe-eval\'; style-src \'self\' \'unsafe-inline\'; img-src \'self\' data: blob:; media-src \'self\' data: blob:; font-src \'self\' data:; connect-src \'self\' data: blob:; frame-src \'none\'; form-action \'none\'">';

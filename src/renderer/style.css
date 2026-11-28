@@ -366,3 +366,58 @@ img { -webkit-user-drag: none; }
 .tut-mode.focused { background: #fff; color: #0b0b0f; transform: scale(1.04); } .tut-mode.focused small, .tut-mode.focused svg { color: #333; }
 .tut-auto { font-size: 54px; height: 80px; display: grid; place-items: center; }
 @media (max-width: 760px) { .tut-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Handy: Touch-Steuerung unter / über dem Spiel */
+#mobilePanel { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; flex-direction: column; gap: 6px; padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); background: rgba(14, 14, 18, .96); touch-action: none; user-select: none; }
+#mobilePanel.mini { background: transparent; left: auto; padding: 8px; }
+#mobilePanel.mini .m-tab:not(.sel):not(.exit) { display: none; }
+#game.split #frame { height: 50%; }
+#game.split #mobilePanel { top: 50%; }
+#game.padover #mobilePanel { background: transparent; pointer-events: none; }
+#game.padover #mobilePanel > * { pointer-events: auto; }
+.m-tabs { display: flex; gap: 6px; justify-content: flex-end; }
+.m-tab { height: 34px; padding: 0 12px; border-radius: 999px; background: rgba(255, 255, 255, .12); color: #fff; font-size: 14px; font-weight: 600; }
+.m-tab.sel { background: var(--orange); color: #111; } .m-tab.exit { background: rgba(255, 80, 80, .3); }
+.mk { min-width: 44px; height: 46px; border-radius: 10px; background: rgba(255, 255, 255, .14); color: #fff; font-size: 18px; font-weight: 700; touch-action: none; }
+.mk.on, .mk.sel { background: #fff; color: #111; }
+.m-pad { display: flex; align-items: center; justify-content: space-between; flex: 1; padding: 4px 10px; }
+.m-dpad { display: grid; grid-template-areas: '. u .' 'l . r' '. d .'; grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(3, 58px); gap: 4px; }
+.m-dpad .mk { width: 58px; height: 58px; border-radius: 14px; }
+.m-dpad .d-u { grid-area: u; } .m-dpad .d-l { grid-area: l; } .m-dpad .d-r { grid-area: r; } .m-dpad .d-d { grid-area: d; }
+.m-mid { display: flex; flex-direction: column; gap: 10px; } .m-mid .mk { font-size: 13px; padding: 0 12px; }
+.m-abxy { display: grid; grid-template-areas: '. y .' 'x . b' '. a .'; grid-template-columns: repeat(3, 60px); grid-template-rows: repeat(3, 60px); gap: 4px; }
+.m-abxy .mk { width: 60px; height: 60px; border-radius: 50%; }
+.b-y { grid-area: y; color: #3ddc84; } .b-x { grid-area: x; color: #8b5cf6; } .b-b { grid-area: b; color: #ff6a6a; } .b-a { grid-area: a; color: #ff8a1f; }
+.m-kb { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+.m-keys { display: flex; flex-direction: column; gap: 5px; }
+.m-row { display: flex; gap: 4px; justify-content: center; }
+.m-row .mk { flex: 1; min-width: 0; max-width: 48px; height: 44px; font-size: 17px; padding: 0; }
+.m-row .mk.w { max-width: 64px; flex: 1.4; font-size: 14px; } .m-row .mk.space { max-width: 220px; flex: 4; font-size: 13px; }
+.m-side { display: flex; gap: 8px; flex: 1; min-height: 90px; }
+.m-touchpad { flex: 1; border-radius: 14px; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .12); display: grid; place-items: center; color: rgba(255, 255, 255, .35); font-size: 13px; touch-action: none; }
+.m-mouse { display: flex; flex-direction: column; gap: 6px; width: 150px; }
+.m-mouse > .mk { width: 100%; font-size: 13px; }
+.m-arrows { display: grid; grid-template-areas: '. au .' 'al ad ar'; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.m-arrows .au { grid-area: au; } .m-arrows .al { grid-area: al; } .m-arrows .ad { grid-area: ad; } .m-arrows .ar { grid-area: ar; }
+.m-cursor { position: absolute; z-index: 6; width: 18px; height: 18px; margin: -2px 0 0 -2px; pointer-events: none; border-left: 3px solid #fff; border-top: 3px solid #fff; transform: skewX(-12deg); filter: drop-shadow(0 0 3px #000); }
+
+/* Handy hochkant / schmale Bildschirme */
+@media (max-width: 760px) {
+  .page { padding: 16px 16px calc(46px + env(safe-area-inset-bottom)); }
+  .top { height: 48px; } .tabs { gap: 20px; } .tab { font-size: 20px; } .clock { display: none; }
+  .shelf { gap: 10px; margin-top: 10px; flex: none; height: 104px; }
+  .tile .art { width: 72px; height: 72px; } .tile.sel .art { width: 90px; height: 90px; } .tile.sel .label { display: none; }
+  .info { margin-top: 12px; } .info .name { font-size: 34px; } .info .logo { max-height: 64px; max-width: 80vw; }
+  .actions { gap: 10px; } .btn { height: 46px; padding: 0 22px; font-size: 17px; }
+  .cards { grid-template-columns: 1fr; gap: 10px; margin-top: 14px; overflow-y: auto; min-height: 0; flex: 1; }
+  .cards .card:nth-child(n+3) { display: none; }
+  .hints { display: none; }
+  .set-wrap { grid-template-columns: 1fr; grid-template-rows: auto 1fr; gap: 12px; }
+  .set-nav { flex-direction: row; overflow-x: auto; gap: 6px; } .set-nav .set-item { flex: none; }
+  .lib-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .dlg { padding: 20px; } .code-big { font-size: 22px; padding: 12px; }
+  .m-dpad { grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(3, 48px); } .m-dpad .mk { width: 48px; height: 48px; }
+  .m-abxy { grid-template-columns: repeat(3, 50px); grid-template-rows: repeat(3, 50px); } .m-abxy .mk { width: 50px; height: 50px; }
+  .m-pad { padding: 4px 2px; } .m-mid .mk { padding: 0 8px; font-size: 12px; }
+  .m-tab { padding: 0 9px; font-size: 13px; }
+}
