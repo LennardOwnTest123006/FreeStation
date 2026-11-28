@@ -26,6 +26,9 @@ jobs:
       - name: Android-Projekt erzeugen (Oberfläche, Symbole, Startbild)
         working-directory: mobile
         run: npm run android:init
+      - name: Standard-Vektorsymbol entfernen (sonst bleibt das blaue Capacitor-X)
+        working-directory: mobile
+        run: rm -f android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml
       - name: Version und Hochformat/Querformat setzen
         working-directory: mobile
         run: |

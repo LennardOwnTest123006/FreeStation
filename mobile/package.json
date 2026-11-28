@@ -1,6 +1,6 @@
 {
   "name": "freestation-mobile",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "private": true,
   "description": "FreeStation für Android (Capacitor). Baut aus src/renderer eine Android-App (APK und AAB).",
   "scripts": {
