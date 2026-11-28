@@ -1,4 +1,4 @@
-/* FreeStation SDK v2: kopiere diese Datei in dein Spiel: <script src="fs-sdk.js"></script>
+/* FreeStation SDK v3: kopiere diese Datei in dein Spiel: <script src="fs-sdk.js"></script>
  *
  * Sprache:
  *   FS.lang            Sprache, die der Spieler in FreeStation gewählt hat (z. B. "de", "ja", "ar")
@@ -20,7 +20,15 @@
  *             Beim nächsten Start steht er in FS.saved.state. null = nichts fortzusetzen.
  *             FreeStation sichert alle Spielstände lokal und, wenn angemeldet, in der Cloud.
  * Tasten:     FS.glyph('a') / FS.glyph('b') passend zum Controller (A/B, ✕/○), FS.keys('Enter') -> "Enter / ✕"
- * Spiele laufen offline in einer Sandbox: kein Internet, kein localStorage.
+ * Ton:        FS.sound('hit' | 'coin' | 'jump' | 'win' | 'lose' | 'click' | 'step')  kurze Effekte ohne Dateien.
+ *             FreeStation beachtet Ton an/aus und die Lautstärke.
+ * Touch und Bildschirm-Steuerung: FreeStation (Handy, Desktop-Modus, virtueller Controller) schickt Tasten
+ *             als echte keydown/keyup-Ereignisse und Zeiger als pointerdown/pointermove/pointerup an dein Spiel.
+ *             Dein Spiel muss dafür nichts tun. FS.pad() enthält auch den virtuellen Controller.
+ * Controller für Tastatur-Spiele: FS.mapPad({ left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', a: ' ', b: 'Escape', start: 'Enter' })
+ *             übersetzt Controller-Tasten in Tastatur-Tasten (für Spiele, die nur Tastatur können).
+ * Speicher:   localStorage und document.cookie funktionieren auch in der Sandbox: FreeStation speichert sie für dein Spiel.
+ * Spiele laufen offline in einer Sandbox: kein Internet.
  */
 (function () {
   var q = new URLSearchParams(location.search);
@@ -33,6 +41,62 @@
     return fetch('locales/' + code + '.json').then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; });
   }
   var prev = {}, awarded = {}, pauseEl = null, autosaveFn = null, autosaveTimer = null, lastState = '';
+  var vib = Math.max(0, Math.min(1, parseFloat(q.get('vib') || '0.75'))), vol = Math.max(0, Math.min(1, parseFloat(q.get('vol') || '0.8')));
+  var vpad = { x: 0, y: 0, a: false, b: false, start: false }; // virtueller Controller (Touch)
+  var ac = null;
+  function tone(f, when, dur, type, v) {
+    if (!vol) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      var o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + (when || 0);
+      o.type = type || 'square'; o.frequency.setValueAtTime(f[0], t0); if (f[1]) o.frequency.exponentialRampToValueAtTime(f[1], t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, (v || 0.06) * vol), t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0 + dur + 0.05);
+    } catch (e) { /* ohne Ton */ }
+  }
+  var SOUNDS = {
+    click: function () { tone([900], 0, 0.04, 'square', 0.03); },
+    step: function () { tone([420, 520], 0, 0.06, 'triangle', 0.04); },
+    coin: function () { tone([988], 0, 0.07, 'square', 0.05); tone([1319], 0.07, 0.14, 'square', 0.05); },
+    jump: function () { tone([300, 700], 0, 0.16, 'square', 0.05); },
+    hit: function () { tone([180, 60], 0, 0.22, 'sawtooth', 0.07); },
+    lose: function () { tone([440, 110], 0, 0.6, 'triangle', 0.08); },
+    win: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone([f], i * 0.1, 0.25, 'square', 0.05); }); },
+  };
+  // localStorage- und Cookie-Ersatz: in der Sandbox gesperrt, viele Web-Spiele brauchen sie aber.
+  var ls = saved.ls && typeof saved.ls === 'object' ? saved.ls : {}, lsTimer = null;
+  function lsSave() { clearTimeout(lsTimer); lsTimer = setTimeout(function () { FS.save({ ls: ls }); }, 400); }
+  var lsShim = {
+    getItem: function (k) { return Object.prototype.hasOwnProperty.call(ls, k) ? ls[k] : null; },
+    setItem: function (k, v) { ls[String(k)] = String(v); lsSave(); },
+    removeItem: function (k) { delete ls[String(k)]; lsSave(); },
+    clear: function () { ls = {}; lsSave(); },
+    key: function (i) { return Object.keys(ls)[i] || null; },
+    get length() { return Object.keys(ls).length; },
+  };
+  try { window.localStorage.getItem('fs'); } catch (e) { try { Object.defineProperty(window, 'localStorage', { value: lsShim, configurable: true }); } catch (e2) { /* nicht möglich */ } }
+  try { void document.cookie; } catch (e) {
+    var jar = {};
+    try {
+      Object.defineProperty(document, 'cookie', { configurable: true,
+        get: function () { return Object.keys(jar).map(function (k) { return k + '=' + jar[k]; }).join('; '); },
+        set: function (v) { var kv = String(v).split(';')[0], i = kv.indexOf('='); if (i > 0) jar[kv.slice(0, i).trim()] = kv.slice(i + 1).trim(); } });
+    } catch (e2) { /* nicht möglich */ }
+  }
+  function fireKey(type, key) {
+    var code = key.length === 1 ? 'Key' + key.toUpperCase() : key;
+    var target = document.activeElement && document.activeElement !== document.body ? document.activeElement : window;
+    target.dispatchEvent(new KeyboardEvent(type, { key: key, code: code === 'Key ' ? 'Space' : code, bubbles: true, cancelable: true }));
+  }
+  function firePointer(type, x, y) {
+    var el = document.elementFromPoint(x, y) || document.body;
+    var opts = { clientX: x, clientY: y, bubbles: true, cancelable: true, pointerId: 1, pointerType: 'touch', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 };
+    el.dispatchEvent(new PointerEvent(type, opts));
+    var m = type === 'pointerdown' ? 'mousedown' : type === 'pointerup' ? 'mouseup' : 'mousemove';
+    el.dispatchEvent(new MouseEvent(m, opts));
+    if (type === 'pointerup') el.dispatchEvent(new MouseEvent('click', opts));
+  }
   function runAutosave() {
     if (!autosaveFn) return;
     var st = null; try { st = autosaveFn(); } catch (e) { return; }
@@ -62,7 +126,32 @@
       autosaveFn = fn;
       if (!autosaveTimer) autosaveTimer = setInterval(runAutosave, 15000);
     },
-    rumble: function (strong, weak, ms) { try { parent.postMessage({ type: 'fs-rumble', strong: +strong || 0, weak: +weak || 0, ms: +ms || 100 }, '*'); } catch (e) {} },
+    sound: function (name) { if (SOUNDS[name]) SOUNDS[name](); },
+    mapPad: function (map) {
+      var down = {}, last = {};
+      (function loop() {
+        var pads = navigator.getGamepads ? navigator.getGamepads() : [], p = null;
+        for (var i = 0; i < pads.length; i++) if (pads[i] && pads[i].connected) { p = pads[i]; break; }
+        var b = function (n) { return !!(p && p.buttons[n] && p.buttons[n].pressed); };
+        var ax = p ? p.axes[0] || 0 : 0, ay = p ? p.axes[1] || 0 : 0;
+        var st = { left: b(14) || ax < -0.5 || vpad.x < 0, right: b(15) || ax > 0.5 || vpad.x > 0, up: b(12) || ay < -0.5 || vpad.y < 0, down: b(13) || ay > 0.5 || vpad.y > 0,
+          a: b(0) || vpad.a, b: b(1) || vpad.b, x: b(2), y: b(3), start: b(9) || vpad.start };
+        if (!FS.paused) for (var k in map) { var on = !!st[k]; if (on !== !!down[k]) { down[k] = on; fireKey(on ? 'keydown' : 'keyup', map[k]); last[k] = performance.now(); }
+          else if (on && /left|right|up|down/.test(k) && performance.now() - last[k] > 160) { fireKey('keydown', map[k]); last[k] = performance.now(); } }
+        requestAnimationFrame(loop);
+      })();
+    },
+    rumble: function (strong, weak, ms) {
+      var done = false;
+      if (vib > 0) {
+        var pads = navigator.getGamepads ? navigator.getGamepads() : [];
+        for (var i = 0; i < pads.length; i++) {
+          var p = pads[i]; if (!p || !p.connected || !p.vibrationActuator) continue;
+          try { p.vibrationActuator.playEffect('dual-rumble', { startDelay: 0, duration: Math.max(10, Math.min(+ms || 100, 2000)), strongMagnitude: Math.min(1, (+strong || 0) * vib), weakMagnitude: Math.min(1, (+weak || 0) * vib) }).catch(function () {}); done = true; } catch (e) {}
+        }
+      }
+      try { parent.postMessage({ type: 'fs-rumble', strong: +strong || 0, weak: +weak || 0, ms: +ms || 100, handled: done }, '*'); } catch (e) {}
+    },
     award: function (id) { if (awarded[id]) return; awarded[id] = true; try { parent.postMessage({ type: 'fs-award', id: String(id) }, '*'); } catch (e) {} },
     pad: function () {
       var r = { x: 0, y: 0, a: false, b: false, start: false };
@@ -76,6 +165,7 @@
         r.a = bt(0); r.b = bt(1); r.start = bt(9);
         break;
       }
+      if (vpad.x) r.x = vpad.x; if (vpad.y) r.y = vpad.y; r.a = r.a || vpad.a; r.b = r.b || vpad.b; r.start = r.start || vpad.start;
       r.aPressed = r.a && !prev.a; r.bPressed = r.b && !prev.b; r.startPressed = r.start && !prev.start;
       r.xPressed = r.x !== 0 && r.x !== prev.x ? r.x : 0; r.yPressed = r.y !== 0 && r.y !== prev.y ? r.y : 0;
       prev = { a: r.a, b: r.b, start: r.start, x: r.x, y: r.y };
@@ -84,6 +174,9 @@
   };
   window.addEventListener('message', function (ev) {
     if (ev.source !== parent || !ev.data) return;
+    if (ev.data.type === 'fs-key' && typeof ev.data.key === 'string') { fireKey(ev.data.down ? 'keydown' : 'keyup', ev.data.key); return; }
+    if (ev.data.type === 'fs-pointer') { firePointer(ev.data.kind, innerWidth * ev.data.x, innerHeight * ev.data.y); return; }
+    if (ev.data.type === 'fs-vpad' && ev.data.pad) { vpad = ev.data.pad; return; }
     if (ev.data.type === 'fs-pause' || ev.data.type === 'fs-resume') {
       FS.paused = ev.data.type === 'fs-pause';
       if (FS.paused) runAutosave();

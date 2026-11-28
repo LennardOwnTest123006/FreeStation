@@ -17,7 +17,7 @@ const LICENSES = [
 const AGE_RATINGS = [0, 6, 12, 16, 18];
 const ALLOWED_EXT = new Set([
   '.html', '.htm', '.css', '.js', '.mjs', '.json', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg',
-  '.mp3', '.ogg', '.wav', '.woff', '.woff2', '.ttf', '.otf', '.txt', '.md', '.wasm', '.ico', '.wgsl',
+  '.mp3', '.ogg', '.wav', '.woff', '.woff2', '.ttf', '.otf', '.txt', '.md', '.wasm', '.ico', '.wgsl', '.eot',
 ]);
 const FORBIDDEN_EXT = new Set([
   '.exe', '.dll', '.bat', '.cmd', '.msi', '.ps1', '.sh', '.scr', '.com', '.jar', '.vbs', '.lnk', '.apk',
@@ -109,6 +109,10 @@ function validateGame(dir) {
       });
     }
   }
+
+  // --- Plattformen und Steuerung (für Filter im Store und in der Bibliothek) ---
+  if (manifest.platforms !== undefined && (!Array.isArray(manifest.platforms) || !manifest.platforms.length || manifest.platforms.some((x) => !['desktop', 'mobile'].includes(x)))) errors.push('platforms: nur "desktop" und/oder "mobile"');
+  if (manifest.controls !== undefined && (!Array.isArray(manifest.controls) || manifest.controls.some((x) => !['gamepad', 'keyboard', 'mouse', 'touch'].includes(x)))) errors.push('controls: nur gamepad, keyboard, mouse, touch');
 
   // --- Grafik ---
   if (manifest.graphics === undefined) warnings.push('graphics fehlt: gib an, z. B. { "api": "webgpu", "dimensions": "3d" }');

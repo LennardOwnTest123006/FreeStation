@@ -5,7 +5,7 @@
     "en": "A 3D runner at full speed. Switch lanes, jump the bars, grab the green cubes.",
     "de": "Ein 3D-Runner mit Vollgas. Wechsle die Spur, spring über Balken, sammle grüne Würfel."
   },
-  "version": "3.0.0",
+  "version": "3.1.0",
   "author": "FreeStation",
   "entry": "index.html",
   "free": true,
@@ -33,7 +33,8 @@
   "controls": [
     "gamepad",
     "keyboard",
-    "mouse"
+    "mouse",
+    "touch"
   ],
   "achievements": [
     {
@@ -73,5 +74,9 @@
   "features": [
     "vibration",
     "achievements"
+  ],
+  "platforms": [
+    "desktop",
+    "mobile"
   ]
 }

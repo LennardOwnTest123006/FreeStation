@@ -32,16 +32,16 @@
     var delta = cur[ax] - top[ax], over = top[size] - Math.abs(delta);
     if (over <= 0) {
       debris.push({ x: cur.x, y: cur.y, z: cur.z, w: cur.w, d: cur.d, c: cur.c, vy: 0, r: 0 });
-      state = 'over'; FS.rumble(1, 0.8, 380);
+      state = 'over'; FS.rumble(1, 0.8, 380); FS.sound('lose');
       var score = stack.length - 1; if (score > best) { best = score; FS.save({ best: best }); }
       showMsg(FS.t('gameOver'), FS.t('score') + ': ' + score, [FS.keys('Enter')]); return;
     }
     if (Math.abs(delta) < 0.12) {
-      cur[ax] = top[ax]; streak++; flash = 1; FS.rumble(0.3, 0.9, 120);
+      cur[ax] = top[ax]; streak++; flash = 1; FS.rumble(0.3, 0.9, 120); FS.sound('win');
       if (streak >= 5) FS.award('perfect-5');
       if (streak >= 3) { cur[size] = Math.min(cur[size] + 0.15, 3); }
     } else {
-      streak = 0; FS.rumble(0.15, 0.35, 60);
+      streak = 0; FS.rumble(0.15, 0.35, 60); FS.sound('step');
       var cut = Math.abs(delta) * (delta > 0 ? 1 : -1);
       var piece = { x: cur.x, z: cur.z, w: cur.w, d: cur.d, y: cur.y, c: cur.c, vy: 0, r: 0 };
       piece[size] = Math.abs(delta); piece[ax] = cur[ax] + (over / 2) * Math.sign(cut); // abgeschnittene Kante

@@ -1,0 +1,68 @@
+{
+  "author": "Gabriele Cirulli (FreeStation port)",
+  "entry": "index.html",
+  "free": true,
+  "price": 0,
+  "ageRating": 0,
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "logo": "logo.svg",
+  "languages": [
+    "en"
+  ],
+  "features": [
+    "vibration",
+    "achievements",
+    "open-source"
+  ],
+  "title": "2048",
+  "license": "MIT",
+  "assetsLicense": "MIT",
+  "description": {
+    "en": "Slide the tiles and merge equal numbers until you reach 2048. Open source classic.",
+    "de": "Schiebe die Kacheln und verbinde gleiche Zahlen, bis du 2048 erreichst. Open-Source-Klassiker."
+  },
+  "graphics": {
+    "api": "dom",
+    "dimensions": "2d"
+  },
+  "controls": [
+    "gamepad",
+    "keyboard",
+    "touch"
+  ],
+  "platforms": [
+    "desktop",
+    "mobile"
+  ],
+  "tags": [
+    "puzzle",
+    "open-source"
+  ],
+  "id": "tile-2048",
+  "version": "1.0.0",
+  "achievements": [
+    {
+      "id": "first-game",
+      "name": {
+        "en": "First game",
+        "de": "Erstes Spiel"
+      }
+    },
+    {
+      "id": "score-1000",
+      "name": {
+        "en": "1000 points",
+        "de": "1000 Punkte"
+      }
+    },
+    {
+      "id": "tile-2048",
+      "name": {
+        "en": "2048!",
+        "de": "2048!"
+      }
+    }
+  ],
+  "source": "https://github.com/gabrielecirulli/2048"
+}

@@ -5,7 +5,7 @@
     "en": "Eat the glowing orbs, grow longer, never hit the wall. Pure arcade in neon green.",
     "de": "Sammle die leuchtenden Kugeln, werde länger und triff nie die Wand. Arcade pur in Neongrün."
   },
-  "version": "3.0.0",
+  "version": "3.1.0",
   "author": "FreeStation",
   "entry": "index.html",
   "free": true,
@@ -70,5 +70,9 @@
   "features": [
     "vibration",
     "achievements"
+  ],
+  "platforms": [
+    "desktop",
+    "mobile"
   ]
 }
