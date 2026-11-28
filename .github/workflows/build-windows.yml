@@ -47,9 +47,9 @@ jobs:
           target_commitish: ${{ github.sha }}
           make_latest: true
           body: |
-            FreeStation – die Gratis-Spielekonsole für Windows.
-            Download: **FreeStation-Setup.zip** (entpacken, FreeStation-Setup.exe starten).
-            FreeStation installiert beim ersten Start automatisch die neueste Version.
+            FreeStation: the free game console for Windows.
+            Download: **FreeStation-Setup.zip** (unzip, then run FreeStation-Setup.exe).
+            FreeStation installs the newest version by itself on first start.
           files: |
             dist/FreeStation-Setup.exe
             dist/FreeStation-Setup.zip
