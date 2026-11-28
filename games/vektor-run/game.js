@@ -17,7 +17,7 @@
   function score() { return Math.floor(dist) + orbs * 50; }
   function title() {
     showMsg(state === 'over' ? FS.t('gameOver') : 'Vektor Run', state === 'over' ? FS.t('score') + ': ' + score() : FS.t('start'),
-      ['← →  ' + FS.t('lane'), '↑ / ␣ / A  ' + FS.t('jump'), 'Enter / A']);
+      ['← →  ' + FS.t('lane'), '↑ / ␣ / ' + FS.glyph('a') + '  ' + FS.t('jump'), FS.keys('Enter')]);
   }
   function left() { if (state === 'play' && lane > 0) lane--; }
   function right() { if (state === 'play' && lane < 2) lane++; }

@@ -21,7 +21,7 @@
     if (next.length < 3) next.push({ x: x, y: y });
   }
   function begin() { if (state !== 'play') { reset(); state = 'play'; hideMsg(); } }
-  function title() { showMsg(state === 'over' ? FS.t('gameOver') : 'Neon Snake', FS.t('start'), ['← ↑ → ↓', 'Enter / A']); }
+  function title() { showMsg(state === 'over' ? FS.t('gameOver') : 'Neon Snake', FS.t('start'), ['← ↑ → ↓', FS.keys('Enter')]); }
   addEventListener('keydown', function (e) {
     var k = e.key;
     if (k === 'ArrowLeft' || k === 'a') turn(-1, 0); else if (k === 'ArrowRight' || k === 'd') turn(1, 0);

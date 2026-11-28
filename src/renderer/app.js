@@ -414,7 +414,7 @@
     const own = gameLangOwn(g), fallback = (g.locales || []).includes('en') ? 'en' : '';
     const entry = g.entry.split('/').map(encodeURIComponent).join('/');
     const url = 'fsgame://' + g.id + '/' + entry + '?lang=' + encodeURIComponent(S.lang) + '&gl=' + own + '&gf=' + fallback +
-      '&t=' + encodeURIComponent(JSON.stringify(strings)) + '&s=' + encodeURIComponent(JSON.stringify((S.settings.saves || {})[g.id] || {}));
+      '&pad=' + padKind(firstPad()) + '&t=' + encodeURIComponent(JSON.stringify(strings)) + '&s=' + encodeURIComponent(JSON.stringify((S.settings.saves || {})[g.id] || {}));
     closeQuick(true);
     S.inGame = g; S.gameStart = Date.now(); $('game').classList.remove('dim');
     $('frame').src = url; window.fsapi.gameOpen(true); sfx.open(); rumble(0.2, 0.4, 120);

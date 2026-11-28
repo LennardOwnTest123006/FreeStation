@@ -16,6 +16,7 @@
  * Vibration:  FS.rumble(stark, schwach, ms)  z. B. FS.rumble(1, 0.6, 300) bei einem Treffer. Werte 0..1.
  *             FreeStation beachtet die Einstellung des Spielers (aus, schwach, mittel, stark).
  * Erfolge:    FS.award('id') schaltet einen Erfolg frei, der in manifest.json unter "achievements" steht.
+ * Tasten:     FS.glyph('a') / FS.glyph('b') passend zum Controller (A/B, ✕/○), FS.keys('Enter') -> "Enter / ✕"
  * Spiele laufen offline in einer Sandbox: kein Internet, kein localStorage.
  */
 (function () {
@@ -45,6 +46,8 @@
     ready: function (fn) { if (isReady) fn(); else readyFns.push(fn); },
     save: function (o) { for (var k in o) saved[k] = o[k]; try { parent.postMessage({ type: 'fs-save', data: o }, '*'); } catch (e) {} },
     onPause: function (fn) { pauseFns.push(fn); },
+    glyph: function (b) { var k = q.get('pad') || 'xbox'; if (k === 'ps') return b === 'a' ? '✕' : '○'; if (k === 'nin') return b === 'a' ? 'B' : 'A'; return b === 'a' ? 'A' : 'B'; },
+    keys: function (key, b) { return key + ' / ' + FS.glyph(b || 'a'); },
     rumble: function (strong, weak, ms) { try { parent.postMessage({ type: 'fs-rumble', strong: +strong || 0, weak: +weak || 0, ms: +ms || 100 }, '*'); } catch (e) {} },
     award: function (id) { if (awarded[id]) return; awarded[id] = true; try { parent.postMessage({ type: 'fs-award', id: String(id) }, '*'); } catch (e) {} },
     pad: function () {

@@ -20,7 +20,7 @@
     tiles[0].on = true; enemyTimer = 1.2;
   }
   function newGame() { level = 1; lives = 3; score = 0; makeLevel(); state = 'play'; hideMsg(); }
-  function title() { showMsg(state === 'over' ? FS.t('gameOver') : 'Hop Isle', state === 'over' ? FS.t('score') + ': ' + score : FS.t('start'), ['↖ ↗ ↘ ↙  = ← ↑ → ↓', 'Enter / A']); }
+  function title() { showMsg(state === 'over' ? FS.t('gameOver') : 'Hop Isle', state === 'over' ? FS.t('score') + ': ' + score : FS.t('start'), ['↖ ↗ ↘ ↙  = ← ↑ → ↓', FS.keys('Enter')]); }
   function tile(x, z) { return tiles[z * N + x]; }
   function hop(dx, dz) {
     if (state !== 'play' || FS.paused || pl.t < 1) return;

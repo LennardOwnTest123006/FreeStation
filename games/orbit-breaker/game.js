@@ -24,7 +24,7 @@
   function newGame() { score = 0; lives = 3; level = 1; build(); serve(); state = 'play'; hideMsg(); }
   function launch() { balls.forEach(function (b) { if (b.stuck) { var sp = 430 + level * 25; b.vx = (Math.random() - .5) * sp * .6; b.vy = -Math.sqrt(sp * sp - b.vx * b.vx); b.stuck = false; } }); }
   function action() { if (state !== 'play') newGame(); else launch(); }
-  function title() { showMsg(state === 'over' ? FS.t('gameOver') : 'Orbit Breaker', FS.t('start'), ['← →', 'Enter / A']); }
+  function title() { showMsg(state === 'over' ? FS.t('gameOver') : 'Orbit Breaker', FS.t('start'), ['← →', FS.keys('Enter')]); }
   addEventListener('keydown', function (e) { keys[e.key] = true; if (e.key === 'Enter' || e.key === ' ') action(); if (e.key.indexOf('Arrow') === 0 || e.key === ' ') e.preventDefault(); });
   addEventListener('keyup', function (e) { keys[e.key] = false; });
   var mouseX = null;

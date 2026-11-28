@@ -21,7 +21,7 @@
     open = []; moves = 0; found = 0; cursor = 0; lock = false;
   }
   function newGame() { setup(); state = 'play'; hideMsg(); }
-  function title() { showMsg(state === 'win' ? FS.t('win') : 'Pair Pop', state === 'win' ? FS.t('moves') + ': ' + moves : FS.t('start'), ['← ↑ → ↓', 'Enter / A']); }
+  function title() { showMsg(state === 'win' ? FS.t('win') : 'Pair Pop', state === 'win' ? FS.t('moves') + ': ' + moves : FS.t('start'), ['← ↑ → ↓', FS.keys('Enter')]); }
   function flip(i) {
     if (state !== 'play' || lock || FS.paused) return; var c = cards[i]; if (c.open || c.done) return;
     c.open = true; open.push(i); FS.rumble(0, 0.12, 25);
