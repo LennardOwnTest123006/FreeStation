@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' fsgame: data:; frame-src fsgame:; connect-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' fsgame: data: https://fpuwmdlqhrsqmjzewywe.supabase.co; frame-src fsgame:; connect-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FreeStation</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <!-- Hintergrund: Banner des gewählten Spiels, weich überblendet -->
-  <div id="bg" aria-hidden="true"><div class="hero-img" id="bgA"></div><div class="hero-img" id="bgB"></div><div class="shade"></div><canvas id="waves"></canvas></div>
+  <div id="bg" aria-hidden="true"><canvas id="gl3d"></canvas><div class="hero-img" id="bgA"></div><div class="hero-img" id="bgB"></div><div class="shade"></div><canvas id="waves"></canvas></div>
 
   <div id="boot" aria-hidden="true">
     <img src="assets/logo.svg" alt="" width="132" height="132">
@@ -22,6 +22,7 @@
       <header class="top">
         <nav class="tabs" id="tabs"></nav>
         <div class="status">
+          <button class="update-btn f" id="btnUpdate" type="button" hidden><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 0 1 7.7 5.8l1.9-.6A10 10 0 0 0 4 6.1V3H2v7h7V8H5.5A8 8 0 0 1 12 4zm7 10v2h3.5A8 8 0 0 1 4.3 14.2l-1.9.6A10 10 0 0 0 20 17.9V21h2v-7z" fill="currentColor"/></svg><span id="btnUpdateText"></span></button>
           <button class="icon-btn f" id="btnSettings" type="button" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zm8.3 4.6-.1-2.4 2-1.6-2-3.4-2.4.9a8 8 0 0 0-2-1.2L15.4 3h-3.9l-.4 2.5a8 8 0 0 0-2 1.2l-2.4-1-2 3.5 2 1.6a8 8 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-.9a8 8 0 0 0 2 1.2l.4 2.5h3.9l.4-2.5a8 8 0 0 0 2-1.2l2.4.9 2-3.4z" fill="currentColor"/></svg></button>
           <button class="avatar f" id="btnQuick" type="button" aria-label="Quick menu"><img src="assets/logo.svg" alt="" width="40" height="40"><i class="dot" id="padDot"></i></button>
           <span class="clock" id="clock"></span>
@@ -40,6 +41,11 @@
     <section id="settings" class="page" hidden>
       <header class="page-head"><button class="back f" type="button" data-back>‹</button><h1 id="setTitle"></h1></header>
       <div class="set-wrap"><nav class="set-nav" id="setNav"></nav><div class="set-body" id="setBody"></div></div>
+    </section>
+
+    <section id="store" class="page" hidden>
+      <header class="page-head"><button class="back f" type="button" data-back>‹</button><h1 id="storeTitle"></h1><span class="head-sub" id="storeSub"></span><span class="head-gap"></span><button class="btn small f" type="button" id="storePublish"></button></header>
+      <div class="lib-grid" id="storeGrid"></div>
     </section>
 
     <section id="publish" class="page" hidden>
@@ -67,6 +73,7 @@
   <!-- Meldungen oben rechts (Controller, Erfolge, Spiele) -->
   <div id="notes" aria-live="polite"></div>
   <div id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="assets/fs-gpu.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

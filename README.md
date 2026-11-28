@@ -16,6 +16,10 @@ mit kleinen Akzenten in Orange, Lila und Grün.
 - **Vibration:** Alle Spiele vibrieren bei Treffern, Punkten und Sprüngen. Die Stärke ist einstellbar (schwach, mittel, stark), dazu kommt auf Wunsch ein leichtes Vibrieren in den Menüs.
 - **Erfolge und Spielzeit:** Jedes Spiel hat Erfolge mit Popup beim Freischalten und Fortschritt auf dem Startbildschirm.
   Die Spiele-Reihe ist nach „zuletzt gespielt“ sortiert.
+- **Store (Supabase):** Spiele herunterladen und aktualisieren, mit Prüfsummen- und Gratis-Prüfung. Entwickler reichen Spiele mit
+  einem Befehl ein, du gibst sie frei. Siehe [docs/STORE.md](docs/STORE.md).
+- **Updates:** FreeStation aktualisiert sich selbst (signiert, mit automatischem Zurückfallen). Siehe [docs/RELEASE.md](docs/RELEASE.md).
+- **3D-Startbildschirm:** schwebende Würfel mit WebGPU im Hintergrund, ruhige Linienwellen, weiche Übergänge.
 - **Medien:** startet [chiaki-ng](https://github.com/chiaki-ng/chiaki-ng) (PS4/PS5 Remote Play), wenn es installiert ist.
 
 ## Starten
@@ -23,7 +27,7 @@ mit kleinen Akzenten in Orange, Lila und Grün.
 ```bash
 npm install
 npm start          # App im Vollbild (F11 = Vollbild an/aus)
-npm test           # 35 Tests
+npm test           # 41 Tests
 npm run validate   # alle Spiele in games/ prüfen
 ```
 
@@ -91,8 +95,9 @@ src/main/        Electron-Hauptprozess (Vollbild, Grafik-Schalter, Spiele-Sandbo
 src/renderer/    Oberfläche (Startbildschirm, Bibliothek, Einstellungen, Schnellmenü, Einführung)
 src/shared/      Spiele-Prüfung und Übersetzungen
 games/           5 mitgelieferte Gratis-Spiele (2D: Neon Snake, Orbit Breaker, Pair Pop · 2.5D: Hop Isle · 3D: Vektor Run)
+store-games/     Spiele nur im Store (Prism Stack, 3D)
 sdk/             fs-sdk.js (Sprache, Speichern, Controller, Pause) und fs-gpu.js (WebGPU 2D/3D)
-tools/           fs-publish.js (prüfen und .fsgame-Paket bauen)
+tools/           fs-publish.js (prüfen, packen, hochladen, freigeben), release.js (signierte Updates), build-installer.js
 ```
 
 ## Stand und Grenzen
@@ -100,7 +105,6 @@ tools/           fs-publish.js (prüfen und .fsgame-Paket bauen)
 - Getestet unter Linux mit Xvfb und WebGPU über SwiftShader (Software-Vulkan): Start, Einführung, Startbildschirm, alle 5 Spiele,
   Schnellmenü mit Pause, Esc-Halten zum Verlassen, Bibliothek, Einstellungen, Arabisch (rechts nach links), Hinzufügen und Ablehnen von Spielen.
 - **Nicht getestet:** der echte Windows-Installer, ein echter Controller, echte Grafikkarten, chiaki-ng auf einem PC mit PlayStation.
-- Es gibt noch **keinen Online-Store**. Spiele kommen als Ordner in die App.
 - Die Übersetzungen stammen von einer KI und sollten von Muttersprachlern geprüft werden.
 - Aussehen und Aufbau orientieren sich an Konsolen-Oberflächen. Es werden keine Logos, Symbole, Schriften oder Bilder von Sony oder Microsoft verwendet.
   Vor einer Veröffentlichung den Namen „FreeStation“ auf Markenkonflikte prüfen.

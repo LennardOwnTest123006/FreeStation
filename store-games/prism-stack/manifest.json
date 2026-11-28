@@ -1,0 +1,75 @@
+{
+  "id": "prism-stack",
+  "title": "Prism Stack",
+  "description": {
+    "en": "Drop sliding blocks into a perfect tower. Miss and the edge falls away. Land five perfect drops in a row to grow again.",
+    "de": "Lass gleitende Blöcke zu einem perfekten Turm fallen. Daneben, und die Kante fällt ab. Fünf perfekte Treffer am Stück lassen ihn wieder wachsen."
+  },
+  "version": "1.0.0",
+  "author": "FreeStation",
+  "entry": "index.html",
+  "free": true,
+  "price": 0,
+  "license": "MIT",
+  "assetsLicense": "MIT",
+  "ageRating": 0,
+  "graphics": {
+    "api": "webgpu",
+    "dimensions": "3d"
+  },
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "logo": "logo.svg",
+  "languages": [
+    "en",
+    "de"
+  ],
+  "tags": [
+    "arcade",
+    "3d"
+  ],
+  "controls": [
+    "gamepad",
+    "keyboard",
+    "mouse"
+  ],
+  "features": [
+    "vibration",
+    "achievements"
+  ],
+  "achievements": [
+    {
+      "id": "stack-10",
+      "name": {
+        "en": "Ten floors",
+        "de": "Zehn Etagen"
+      },
+      "description": {
+        "en": "Stack 10 blocks.",
+        "de": "Staple 10 Blöcke."
+      }
+    },
+    {
+      "id": "stack-25",
+      "name": {
+        "en": "Skyline",
+        "de": "Skyline"
+      },
+      "description": {
+        "en": "Stack 25 blocks.",
+        "de": "Staple 25 Blöcke."
+      }
+    },
+    {
+      "id": "perfect-5",
+      "name": {
+        "en": "Perfect five",
+        "de": "Perfekte Fünf"
+      },
+      "description": {
+        "en": "Five perfect drops in a row.",
+        "de": "Fünf perfekte Treffer am Stück."
+      }
+    }
+  ]
+}

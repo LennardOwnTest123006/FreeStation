@@ -3,3 +3,7 @@ dist/
 *.log
 .DS_Store
 dist-games/
+
+# Geheim: niemals einchecken
+*.pem
+!build/*.pub.pem

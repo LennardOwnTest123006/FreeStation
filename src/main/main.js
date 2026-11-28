@@ -5,6 +5,11 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { validateGame } = require('../shared/validate-game');
 const { locales, resolveLang, GAME_KEYS } = require('../shared/locales');
+const semver = require('../shared/semver');
+const store = require('./store');
+const updater = require('./updater');
+// Version dieses App-Pakets (nach einem Update die neue Version, nicht die installierte).
+const VERSION = require('../../package.json').version;
 
 // Eigener Datenordner für Tests (FS_USER_DATA), sonst der normale Windows-Ordner (%APPDATA%\FreeStation).
 if (process.env.FS_USER_DATA) app.setPath('userData', process.env.FS_USER_DATA);
@@ -16,7 +21,7 @@ const CHIAKI_URL = 'https://github.com/chiaki-ng/chiaki-ng';
 
 /* ---------- Einstellungen ---------- */
 const DEFAULTS = { lang: 'system', sound: true, fullscreen: true, renderer: 'auto', highPerf: true, tutorialDone: false, chiakiPath: '',
-  vibration: true, vibStrength: 'medium', uiHaptics: true, clock: 'system', saves: {}, achievements: {}, stats: {} };
+  vibration: true, vibStrength: 'medium', uiHaptics: true, clock: 'system', autoUpdate: true, saves: {}, achievements: {}, stats: {} };
 function readSettings() {
   try { return Object.assign({}, DEFAULTS, JSON.parse(fs.readFileSync(settingsFile(), 'utf8'))); }
   catch (e) { return Object.assign({}, DEFAULTS); }
@@ -33,7 +38,26 @@ function systemLang() {
   return resolveLang(app.getLocale());
 }
 // Regionales Format (Uhrzeit, Datum) aus den Windows-Einstellungen, z. B. de-DE = 24 Stunden.
-function systemLocale() { try { return app.getSystemLocale() || app.getLocale(); } catch (e) { return app.getLocale(); } }
+function systemLocale() {
+  let l = '';
+  try { l = app.getSystemLocale(); } catch (e) { /* ältere Electron-Version */ }
+  try { if (l && Intl.DateTimeFormat.supportedLocalesOf([l]).length) return l; } catch (e) { /* ungültiger Code wie "C" */ }
+  return app.getLocale();
+}
+const updatesDir = () => path.join(app.getPath('userData'), 'updates');
+let updateReady = null;
+async function downloadUpdate() {
+  try {
+    const r = await updater.download(VERSION, updatesDir(), (p) => { if (win && !win.isDestroyed()) win.webContents.send('fs:update-progress', p); });
+    if (r.ok) { updateReady = r.version; if (win && !win.isDestroyed()) win.webContents.send('fs:update-ready', r.version); }
+    return r;
+  } catch (e) { return { ok: false, error: e.message }; }
+}
+async function autoUpdate() {
+  if (!readSettings().autoUpdate || updateReady) return;
+  try { const c = await updater.check(VERSION); if (c.available) await downloadUpdate(); } catch (e) { /* offline: später erneut */ }
+  setTimeout(autoUpdate, 6 * 3600 * 1000);
+}
 function effectiveLang(s) { return s.lang === 'system' || !locales[s.lang] ? systemLang() : s.lang; }
 
 /* ---------- Grafik: vor dem Start setzen ---------- */
@@ -89,7 +113,8 @@ function scanGames() {
       const dir = path.join(root, e.name);
       const r = validateGame(dir);
       if (!r.ok) { console.warn('Spiel übersprungen (' + e.name + '):', r.errors.join('; ')); continue; }
-      if (found.has(r.manifest.id)) continue; // mitgeliefertes Spiel hat Vorrang
+      const prev = found.get(r.manifest.id);
+      if (prev && !semver.gt(r.manifest.version, prev.manifest.version)) continue; // neuere Version gewinnt (Store-Update vor mitgeliefert)
       found.set(r.manifest.id, { dir, manifest: r.manifest, source });
     }
   }
@@ -155,7 +180,7 @@ function createWindow() {
     },
   });
   Menu.setApplicationMenu(null);
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); setTimeout(autoUpdate, 6000); });
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -184,13 +209,13 @@ function setupIpc() {
   ipcMain.handle('fs:boot', () => {
     const s = readSettings();
     return { settings: s, lang: effectiveLang(s), systemLang: systemLang(), systemLocale: systemLocale(), locales, gameKeys: GAME_KEYS,
-      games: gameList(), apps: appList(), fullscreen: win ? win.isFullScreen() : false, version: app.getVersion(), platform: process.platform };
+      games: gameList(), apps: appList(), fullscreen: win ? win.isFullScreen() : false, version: VERSION, platform: process.platform, storeUrl: require('../shared/store-config').url };
   });
   ipcMain.handle('fs:set-settings', (_e, patch) => {
     const s = readSettings();
     if (patch && typeof patch === 'object') {
       if (typeof patch.lang === 'string' && (patch.lang === 'system' || locales[patch.lang])) s.lang = patch.lang;
-      for (const k of ['sound', 'fullscreen', 'highPerf', 'tutorialDone', 'vibration', 'uiHaptics']) if (typeof patch[k] === 'boolean') s[k] = patch[k];
+      for (const k of ['sound', 'fullscreen', 'highPerf', 'tutorialDone', 'vibration', 'uiHaptics', 'autoUpdate']) if (typeof patch[k] === 'boolean') s[k] = patch[k];
       if (['low', 'medium', 'high'].includes(patch.vibStrength)) s.vibStrength = patch.vibStrength;
       if (['system', '24', '12'].includes(patch.clock)) s.clock = patch.clock;
       if (patch.renderer === 'auto' || patch.renderer === 'vulkan') s.renderer = patch.renderer;
@@ -229,6 +254,32 @@ function setupIpc() {
     const s = readSettings(); const st = s.stats[id] || (s.stats[id] = { plays: 0, ms: 0, last: 0 });
     st.plays += 1; st.ms += Math.min(ms, 24 * 3600 * 1000); st.last = Date.now(); writeSettings(s); return s.stats;
   });
+  /* ---------- Store ---------- */
+  ipcMain.handle('fs:store-catalog', async () => {
+    try { return { ok: true, games: await store.catalog() }; } catch (e) { return { ok: false, error: e.message }; }
+  });
+  ipcMain.handle('fs:store-install', async (_e, id) => {
+    if (typeof id !== 'string' || !/^[a-z0-9-]{3,40}$/.test(id)) return { ok: false, error: 'id' };
+    try {
+      const version = await store.install(id, userGamesDir(), path.join(app.getPath('userData'), 'tmp'), (p) => { if (win && !win.isDestroyed()) win.webContents.send('fs:store-progress', { id, p }); });
+      scanGames();
+      return { ok: true, version, game: games.has(id) ? publicGame(id, games.get(id)) : null, games: gameList() };
+    } catch (e) { return { ok: false, error: e.message }; }
+  });
+  ipcMain.handle('fs:uninstall', (_e, id) => {
+    const g = games.get(id);
+    if (!g || g.source !== 'user') return { ok: false };
+    fs.rmSync(g.dir, { recursive: true, force: true }); scanGames();
+    return { ok: true, games: gameList() };
+  });
+
+  /* ---------- Updates für FreeStation ---------- */
+  ipcMain.handle('fs:update-check', async () => {
+    try { return Object.assign({ ok: true, current: VERSION }, await updater.check(VERSION)); } catch (e) { return { ok: false, current: VERSION, error: e.message }; }
+  });
+  ipcMain.handle('fs:update-download', () => downloadUpdate());
+  ipcMain.handle('fs:update-restart', () => { app.relaunch(); app.exit(0); });
+
   ipcMain.handle('fs:quit', () => app.quit());
 
   ipcMain.handle('fs:add-game', async () => {

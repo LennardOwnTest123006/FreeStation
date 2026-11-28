@@ -1,9 +1,9 @@
 {
   "name": "freestation",
   "productName": "FreeStation",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "FreeStation: die Gratis-Spielekonsole als Windows-App. Nur kostenlose Spiele, alle Sprachen, Vollbild.",
-  "main": "src/main/main.js",
+  "main": "src/boot.js",
   "author": "FreeStation",
   "license": "MIT",
   "private": true,
