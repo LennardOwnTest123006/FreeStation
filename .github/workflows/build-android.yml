@@ -1,4 +1,4 @@
-name: Android-App bauen (APK und AAB)
+name: Android-App bauen (APK)
 
 on:
   push:

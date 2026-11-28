@@ -55,7 +55,7 @@ Dann auf **Weitere Informationen → Trotzdem ausführen** klicken. Manche Viren
 Nur vom offiziellen Release laden; Fehlalarme kann man dem Hersteller melden (Microsoft: https://www.microsoft.com/wdsi/filesubmission).
 Das Setup beendet keine Programme mehr hart (kein `taskkill`), das vermeidet einen häufigen Fehlalarm.
 
-### Android-App (FreeStation-Mobile.apk / .aab)
+### Android-App (FreeStation-Mobile.apk)
 
 GitHub Actions baut bei jedem Push die APK (direkt installierbar). Die AAB für Google Play wird absichtlich nicht öffentlich gebaut: lokal mit
 `cd mobile && npm install && npm run android:init && cd android && ./gradlew bundleRelease` bauen und mit deinem privaten Schlüssel signieren.
