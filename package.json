@@ -1,7 +1,7 @@
 {
   "name": "freestation",
   "productName": "FreeStation",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "FreeStation: die Gratis-Spielekonsole als Windows-App. Nur kostenlose Spiele, alle Sprachen, Vollbild.",
   "main": "src/boot.js",
   "author": "FreeStation",
@@ -46,7 +46,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "FreeStation",
-      "artifactName": "FreeStation-Setup-${version}.${ext}",
+      "artifactName": "FreeStation-Setup-builder.${ext}",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
       "installerHeaderIcon": "build/icon.ico",

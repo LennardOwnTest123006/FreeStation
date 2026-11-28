@@ -8,7 +8,7 @@ Unicode true
   !define SRC "..\dist\win-unpacked"
 !endif
 !ifndef OUT
-  !define OUT "..\dist\FreeStation-Setup-${VERSION}.exe"
+  !define OUT "..\dist\FreeStation-Setup.exe"
 !endif
 !define APP "FreeStation"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\FreeStation"
@@ -23,14 +23,8 @@ InstallDirRegKey HKCU "Software\FreeStation" "InstallDir"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 SetCompressorDictSize 64
-BrandingText "FreeStation ${VERSION}"
-VIProductVersion "${VERSION}.0"
-VIAddVersionKey /LANG=0 "ProductName" "FreeStation"
-VIAddVersionKey /LANG=0 "FileDescription" "FreeStation Setup"
-VIAddVersionKey /LANG=0 "CompanyName" "FreeStation"
-VIAddVersionKey /LANG=0 "LegalCopyright" "MIT"
-VIAddVersionKey /LANG=0 "FileVersion" "${VERSION}"
-VIAddVersionKey /LANG=0 "ProductVersion" "${VERSION}"
+; Keine Versionsnummer im Setup anzeigen: FreeStation holt sich nach der Installation selbst die neueste Version.
+BrandingText "FreeStation"
 
 !define MUI_ICON "icon.ico"
 !define MUI_UNICON "icon.ico"
@@ -123,7 +117,6 @@ Section "FreeStation" SecMain
   CreateShortcut "$SMPROGRAMS\FreeStation.lnk" "$INSTDIR\FreeStation.exe" "" "$INSTDIR\FreeStation.exe" 0
   WriteRegStr HKCU "Software\FreeStation" "InstallDir" "$INSTDIR"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayName" "FreeStation"
-  WriteRegStr HKCU "${UNINST_KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINST_KEY}" "Publisher" "FreeStation"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\FreeStation.exe,0"
   WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"

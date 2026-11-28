@@ -1,38 +1,33 @@
 'use strict';
-/** Kleine Supabase-Hilfe für die Werkzeuge (REST, Speicher, Login). Nur Node-Bordmittel. */
+/**
+ * Hilfe für die Werkzeuge: spricht mit der FreeStation-Server-Funktion (fs-api) im Supabase-Projekt "playloop".
+ * Login mit FreeStation-Konto (Benutzername + Passwort, ohne E-Mail), Uploads über signierte Links.
+ * Umgebungsvariablen: FS_USER, FS_PASSWORD.
+ */
 const cfg = require('../src/shared/store-config');
+const FN = cfg.url + '/functions/v1/fs-api';
+const H = { apikey: cfg.anonKey, Authorization: 'Bearer ' + cfg.anonKey, 'Content-Type': 'application/json' };
 
-function headers(token, extra) {
-  return Object.assign({ apikey: cfg.anonKey, Authorization: 'Bearer ' + (token || cfg.anonKey) }, extra || {});
+async function api(action, payload) {
+  const r = await fetch(FN, { method: 'POST', headers: H, body: JSON.stringify(Object.assign({ action }, payload || {})) });
+  let j = {}; try { j = await r.json(); } catch (e) { /* leer */ }
+  if (!j.ok) throw new Error(action + ': ' + (j.error || 'HTTP ' + r.status));
+  return j;
 }
-async function check(r, what) {
-  if (r.ok) return r;
-  let body = ''; try { body = await r.text(); } catch (e) {}
-  throw new Error(what + ' fehlgeschlagen (HTTP ' + r.status + '): ' + body.slice(0, 300));
+async function login(username, password) {
+  username = username || process.env.FS_USER; password = password || process.env.FS_PASSWORD;
+  if (!username || !password) throw new Error('Bitte FS_USER und FS_PASSWORD setzen (dein FreeStation-Konto).');
+  const r = await api('login', { username, password });
+  return { token: r.token, account: r.account };
 }
-/** Login mit E-Mail und Passwort (aus FS_EMAIL / FS_PASSWORD). Gibt { token, userId } zurück. */
-async function login(email, password) {
-  email = email || process.env.FS_EMAIL; password = password || process.env.FS_PASSWORD;
-  if (!email || !password) throw new Error('Bitte FS_EMAIL und FS_PASSWORD setzen (dein FreeStation-Entwicklerkonto).');
-  const r = await check(await fetch(cfg.url + '/auth/v1/token?grant_type=password', { method: 'POST', headers: headers(null, { 'Content-Type': 'application/json' }), body: JSON.stringify({ email, password }) }), 'Login');
-  const j = await r.json(); return { token: j.access_token, userId: j.user.id, email: j.user.email };
+async function putSigned(signedUrl, buf, contentType) {
+  const r = await fetch(signedUrl, { method: 'PUT', headers: { 'Content-Type': contentType, 'x-upsert': 'true' }, body: buf });
+  if (!r.ok) throw new Error('Upload fehlgeschlagen (HTTP ' + r.status + '): ' + (await r.text()).slice(0, 200));
 }
-async function signup(email, password) {
-  const r = await check(await fetch(cfg.url + '/auth/v1/signup', { method: 'POST', headers: headers(null, { 'Content-Type': 'application/json' }), body: JSON.stringify({ email, password }) }), 'Registrierung');
-  return r.json();
-}
-async function rest(method, query, body, token, prefer) {
-  const r = await check(await fetch(cfg.url + '/rest/v1/' + query, { method, headers: headers(token, Object.assign({ 'Content-Type': 'application/json' }, prefer ? { Prefer: prefer } : {})), body: body ? JSON.stringify(body) : undefined }), 'Datenbank ' + method);
-  const txt = await r.text(); return txt ? JSON.parse(txt) : null;
-}
-const enc = (p) => p.split('/').map(encodeURIComponent).join('/');
-async function upload(objPath, buf, contentType, token) {
-  await check(await fetch(cfg.url + '/storage/v1/object/' + cfg.bucket + '/' + enc(objPath), { method: 'POST', headers: headers(token, { 'Content-Type': contentType, 'x-upsert': 'true', 'cache-control': 'max-age=300' }), body: buf }), 'Upload ' + objPath);
-  return objPath;
-}
-async function downloadPrivate(objPath, token) {
-  const r = await check(await fetch(cfg.url + '/storage/v1/object/authenticated/' + cfg.bucket + '/' + enc(objPath), { headers: headers(token) }), 'Download ' + objPath);
-  return Buffer.from(await r.arrayBuffer());
+/** Admin: Datei nach games/… oder releases/… hochladen. */
+async function adminUpload(token, objPath, buf, contentType) {
+  const s = await api('admin_sign_upload', { token, path: objPath });
+  await putSigned(s.signedUrl, buf, contentType); return objPath;
 }
 const MIME = { '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
-module.exports = { cfg, login, signup, rest, upload, downloadPrivate, MIME };
+module.exports = { cfg, api, login, putSigned, adminUpload, MIME };

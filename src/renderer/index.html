@@ -14,6 +14,7 @@
   <div id="boot" aria-hidden="true">
     <img src="assets/logo.svg" alt="" width="132" height="132">
     <div class="boot-name">FreeStation</div>
+    <div class="boot-upd" id="bootUpd" hidden><span id="bootUpdText"></span><div class="launch-bar"><i id="bootUpdBar"></i></div></div>
   </div>
 
   <div id="app" hidden>
@@ -48,6 +49,11 @@
       <div class="lib-grid" id="storeGrid"></div>
     </section>
 
+    <section id="account" class="page" hidden>
+      <header class="page-head"><button class="back f" type="button" data-back>‹</button><h1 id="accTitle"></h1></header>
+      <div class="acc" id="accBody"></div>
+    </section>
+
     <section id="publish" class="page" hidden>
       <header class="page-head"><button class="back f" type="button" data-back>‹</button><h1 id="pubTitle"></h1></header>
       <div class="pub" id="pubBody"></div>
@@ -60,6 +66,21 @@
     <iframe id="frame" title="Game" sandbox="allow-scripts" allow="gamepad *; autoplay *"></iframe>
     <div id="gameBar"><span id="gameHint"></span></div>
   </div>
+
+  <!-- Leiste über Medien-Apps (YouTube, Twitch, Browser) -->
+  <div id="appbar" hidden>
+    <button class="ab-btn" type="button" data-nav="back" aria-label="Back">‹</button>
+    <button class="ab-btn" type="button" data-nav="forward" aria-label="Forward">›</button>
+    <button class="ab-btn" type="button" data-nav="reload" aria-label="Reload">↻</button>
+    <button class="ab-btn" type="button" data-nav="home" aria-label="Home">⌂</button>
+    <span class="ab-name" id="abName"></span>
+    <input class="ab-url" id="abUrl" type="text" spellcheck="false" autocomplete="off">
+    <span class="ab-hint" id="abHint"></span>
+    <button class="ab-btn ab-close" type="button" id="abClose" aria-label="Close">✕</button>
+  </div>
+
+  <!-- Dialog (Spieloptionen) -->
+  <div id="dialog" hidden></div>
 
   <!-- Schnellmenü (Home / F1 / Guide-Taste) -->
   <aside id="quick" hidden></aside>

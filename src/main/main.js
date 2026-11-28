@@ -8,6 +8,8 @@ const { locales, resolveLang, GAME_KEYS } = require('../shared/locales');
 const semver = require('../shared/semver');
 const store = require('./store');
 const updater = require('./updater');
+const account = require('./account');
+const media = require('./media');
 // Version dieses App-Pakets (nach einem Update die neue Version, nicht die installierte).
 const VERSION = require('../../package.json').version;
 
@@ -21,7 +23,8 @@ const CHIAKI_URL = 'https://github.com/chiaki-ng/chiaki-ng';
 
 /* ---------- Einstellungen ---------- */
 const DEFAULTS = { lang: 'system', sound: true, fullscreen: true, renderer: 'auto', highPerf: true, tutorialDone: false, chiakiPath: '',
-  vibration: true, vibStrength: 'medium', uiHaptics: true, clock: 'system', autoUpdate: true, saves: {}, achievements: {}, stats: {} };
+  vibration: true, vibStrength: 'medium', uiHaptics: true, clock: 'system', autoUpdate: true, saves: {}, achievements: {}, stats: {},
+  account: null, cloud: true, online: true, gameOpts: {}, saveTimes: {}, lastSync: null };
 function readSettings() {
   try { return Object.assign({}, DEFAULTS, JSON.parse(fs.readFileSync(settingsFile(), 'utf8'))); }
   catch (e) { return Object.assign({}, DEFAULTS); }
@@ -46,12 +49,58 @@ function systemLocale() {
 }
 const updatesDir = () => path.join(app.getPath('userData'), 'updates');
 let updateReady = null;
+let currentGame = null, syncTimer = null, syncError = null, lastPresence = null;
+// Einstellungen für die Oberfläche: ohne Sitzungs-Token.
+function forRenderer(s) { const c = Object.assign({}, s); c.account = s.account ? { username: s.account.username, displayName: s.account.displayName, isAdmin: !!s.account.isAdmin } : null; return c; }
+const gameOpt = (s, id, k) => ((s.gameOpts || {})[id] || {})[k];
+function touch(s, id) { s.saveTimes = s.saveTimes || {}; s.saveTimes[id] = new Date().toISOString(); }
+function scheduleSync(ms) { clearTimeout(syncTimer); syncTimer = setTimeout(() => sync(false), ms || 4000); }
+/** Cloud-Speicher: erst laden und zusammenführen (beim Anmelden/Start), dann alles hochladen. */
+async function sync(pull) {
+  const s = readSettings();
+  if (!s.account || s.cloud === false) return;
+  try {
+    if (pull) { const r = await account.api('saves_get', { token: s.account.token }); account.mergeIntoLocal(s, r.saves); }
+    await account.api('saves_put', { token: s.account.token, saves: account.collectLocal(s) });
+    s.lastSync = new Date().toISOString(); syncError = null; writeSettings(s);
+    if (pull && win && !win.isDestroyed()) win.webContents.send('fs:synced', { settings: forRenderer(s) });
+  } catch (e) {
+    syncError = e.code || e.message;
+    if (e.code === 'not_logged_in') { s.account = null; writeSettings(s); }
+  }
+}
+function submitScore(id, score) {
+  const s = readSettings();
+  if (!s.account || s.online === false || gameOpt(s, id, 'online') === false) return;
+  account.api('score_submit', { token: s.account.token, game_id: id, score }).catch(() => {});
+}
+/** Online-Status: alle 60 Sekunden "ich bin da" (und welches Spiel), nur wenn Online an ist. */
+let hbTimer = null;
+async function heartbeat() {
+  clearTimeout(hbTimer); hbTimer = setTimeout(heartbeat, 60000);
+  const s = readSettings();
+  if (!s.account || s.online === false) { lastPresence = null; return; }
+  const game = currentGame && gameOpt(s, currentGame, 'online') !== false ? currentGame : null;
+  try { lastPresence = await account.api('presence', { token: s.account.token, game_id: game }); if (win && !win.isDestroyed()) win.webContents.send('fs:presence', lastPresence); } catch (e) { /* offline */ }
+}
 async function downloadUpdate() {
   try {
     const r = await updater.download(VERSION, updatesDir(), (p) => { if (win && !win.isDestroyed()) win.webContents.send('fs:update-progress', p); });
     if (r.ok) { updateReady = r.version; if (win && !win.isDestroyed()) win.webContents.send('fs:update-ready', r.version); }
     return r;
   } catch (e) { return { ok: false, error: e.message }; }
+}
+/** Beim Start: gibt es eine neuere Version, wird sie während der Start-Animation installiert und FreeStation startet neu. */
+async function startupUpdate() {
+  if (!readSettings().autoUpdate || process.env.FS_NO_STARTUP_UPDATE) return;
+  try {
+    const c = await Promise.race([updater.check(VERSION), new Promise((r) => setTimeout(() => r(null), 4000))]);
+    if (!c || !c.available) return;
+    if (win && !win.isDestroyed()) win.webContents.send('fs:update-installing', c.version);
+    const r = await downloadUpdate();
+    if (r && r.ok) { app.relaunch(); app.exit(0); }
+    else if (win && !win.isDestroyed()) win.webContents.send('fs:update-installing', null);
+  } catch (e) { if (win && !win.isDestroyed()) win.webContents.send('fs:update-installing', null); }
 }
 async function autoUpdate() {
   if (!readSettings().autoUpdate || updateReady) return;
@@ -180,7 +229,7 @@ function createWindow() {
     },
   });
   Menu.setApplicationMenu(null);
-  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); setTimeout(autoUpdate, 6000); });
+  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); startupUpdate(); setTimeout(autoUpdate, 30000); setTimeout(() => { sync(true); heartbeat(); }, 2500); setInterval(() => sync(false), 5 * 60000); });
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -202,13 +251,14 @@ function createWindow() {
   win.on('enter-full-screen', () => win.webContents.send('fs:fullscreen', true));
   win.on('leave-full-screen', () => win.webContents.send('fs:fullscreen', false));
   win.on('closed', () => { win = null; });
+  media.setup(win, (st) => { if (win && !win.isDestroyed()) win.webContents.send('fs:media-state', st); }, () => { if (win && !win.isDestroyed()) win.webContents.send('fs:home'); });
 }
 
 /* ---------- Kommunikation mit der Oberfläche ---------- */
 function setupIpc() {
   ipcMain.handle('fs:boot', () => {
     const s = readSettings();
-    return { settings: s, lang: effectiveLang(s), systemLang: systemLang(), systemLocale: systemLocale(), locales, gameKeys: GAME_KEYS,
+    return { settings: forRenderer(s), lang: effectiveLang(s), systemLang: systemLang(), systemLocale: systemLocale(), locales, gameKeys: GAME_KEYS,
       games: gameList(), apps: appList(), fullscreen: win ? win.isFullScreen() : false, version: VERSION, platform: process.platform, storeUrl: require('../shared/store-config').url };
   });
   ipcMain.handle('fs:set-settings', (_e, patch) => {
@@ -221,7 +271,7 @@ function setupIpc() {
       if (patch.renderer === 'auto' || patch.renderer === 'vulkan') s.renderer = patch.renderer;
     }
     writeSettings(s);
-    return { settings: s, lang: effectiveLang(s) };
+    return { settings: forRenderer(s), lang: effectiveLang(s) };
   });
   ipcMain.handle('fs:gpu', async () => {
     let info = {};
@@ -232,13 +282,23 @@ function setupIpc() {
   ipcMain.handle('fs:system', () => ({ systemLang: systemLang(), locale: systemLocale(), lang: effectiveLang(readSettings()) }));
   ipcMain.handle('fs:restart', () => { app.relaunch(); app.exit(0); });
   ipcMain.handle('fs:set-fullscreen', (_e, on) => { if (win) win.setFullScreen(!!on); return win ? win.isFullScreen() : false; });
-  ipcMain.handle('fs:game-open', (_e, open) => { gameOpen = !!open; if (!gameOpen && escTimer) { clearTimeout(escTimer); escTimer = null; } });
+  ipcMain.handle('fs:game-open', (_e, open, id) => {
+    gameOpen = !!open; currentGame = open && typeof id === 'string' ? id : null;
+    if (!gameOpen && escTimer) { clearTimeout(escTimer); escTimer = null; }
+    heartbeat();
+    if (!gameOpen) scheduleSync(500);
+  });
   ipcMain.handle('fs:save-game', (_e, id, data) => {
     if (!games.has(id) || !data || typeof data !== 'object') return false;
     const s = readSettings();
+    if (gameOpt(s, id, 'autosave') === false) return false; // Speichern für dieses Spiel ausgeschaltet
+    const prevBest = (s.saves[id] || {}).best;
     const merged = Object.assign({}, s.saves[id] || {}, data);
     if (JSON.stringify(merged).length > 20000) return false;
-    s.saves[id] = merged; writeSettings(s); return true;
+    s.saves[id] = merged; touch(s, id); writeSettings(s);
+    if (typeof data.best === 'number' && data.best !== prevBest) submitScore(id, data.best);
+    scheduleSync();
+    return true;
   });
   // Erfolge: nur IDs, die das Spiel im Manifest angemeldet hat.
   ipcMain.handle('fs:award', (_e, id, ach) => {
@@ -246,13 +306,13 @@ function setupIpc() {
     if (!g || !Array.isArray(g.manifest.achievements) || !g.manifest.achievements.some((a) => a.id === ach)) return { ok: false };
     const s = readSettings(); const list = s.achievements[id] || (s.achievements[id] = []);
     if (list.includes(ach)) return { ok: true, isNew: false, achievements: s.achievements };
-    list.push(ach); writeSettings(s); return { ok: true, isNew: true, achievements: s.achievements };
+    list.push(ach); touch(s, id); writeSettings(s); scheduleSync(); return { ok: true, isNew: true, achievements: s.achievements };
   });
   // Spielzeit und "zuletzt gespielt"
   ipcMain.handle('fs:played', (_e, id, ms) => {
     if (!games.has(id) || typeof ms !== 'number' || ms < 0) return null;
     const s = readSettings(); const st = s.stats[id] || (s.stats[id] = { plays: 0, ms: 0, last: 0 });
-    st.plays += 1; st.ms += Math.min(ms, 24 * 3600 * 1000); st.last = Date.now(); writeSettings(s); return s.stats;
+    st.plays += 1; st.ms += Math.min(ms, 24 * 3600 * 1000); st.last = Date.now(); touch(s, id); writeSettings(s); scheduleSync(300); return s.stats;
   });
   /* ---------- Store ---------- */
   ipcMain.handle('fs:store-catalog', async () => {
@@ -279,6 +339,46 @@ function setupIpc() {
   });
   ipcMain.handle('fs:update-download', () => downloadUpdate());
   ipcMain.handle('fs:update-restart', () => { app.relaunch(); app.exit(0); });
+
+  /* ---------- Konto, Cloud-Speicher, Online ---------- */
+  const pubAccount = (s) => (s.account ? { username: s.account.username, displayName: s.account.displayName, isAdmin: !!s.account.isAdmin } : null);
+  ipcMain.handle('fs:account', () => { const s = readSettings(); return { account: pubAccount(s), cloud: s.cloud !== false, online: s.online !== false, lastSync: s.lastSync, syncError, presence: lastPresence }; });
+  async function signedIn(r) {
+    const s = readSettings(); s.account = { token: r.token, username: r.account.username, displayName: r.account.displayName, isAdmin: r.account.isAdmin }; writeSettings(s);
+    await sync(true); heartbeat();
+    const s2 = readSettings(); return { ok: true, account: pubAccount(s2), lastSync: s2.lastSync };
+  }
+  ipcMain.handle('fs:login', async (_e, username, password) => {
+    try { return await signedIn(await account.api('login', { username, password })); } catch (e) { return { ok: false, error: e.code || e.message }; }
+  });
+  ipcMain.handle('fs:register', async (_e, username, displayName, password) => {
+    try { return await signedIn(await account.api('register', { username, displayName, password })); } catch (e) { return { ok: false, error: e.code || e.message }; }
+  });
+  ipcMain.handle('fs:logout', async () => {
+    const s = readSettings();
+    if (s.account) { await sync(false).catch(() => {}); account.api('offline', { token: s.account.token }).catch(() => {}); account.api('logout', { token: s.account.token }).catch(() => {}); }
+    s.account = null; s.lastSync = null; writeSettings(s); lastPresence = null; return { ok: true };
+  });
+  ipcMain.handle('fs:sync', async () => { await sync(false); const s = readSettings(); return { lastSync: s.lastSync, syncError, settings: forRenderer(s) }; });
+  ipcMain.handle('fs:scores', async (_e, gameId) => {
+    try { const s = readSettings(); return await account.api('scores_top', { game_id: gameId, token: s.account && s.account.token }); } catch (e) { return { ok: false, error: e.code || e.message }; }
+  });
+  ipcMain.handle('fs:game-opts', (_e, id, patch) => {
+    const s = readSettings(); s.gameOpts = s.gameOpts || {}; const o = s.gameOpts[id] || (s.gameOpts[id] = {});
+    for (const k of ['vibration', 'online', 'autosave']) if (patch && typeof patch[k] === 'boolean') o[k] = patch[k];
+    writeSettings(s); return s.gameOpts;
+  });
+  ipcMain.handle('fs:set-net', (_e, patch) => {
+    const s = readSettings(); for (const k of ['cloud', 'online']) if (patch && typeof patch[k] === 'boolean') s[k] = patch[k]; writeSettings(s);
+    heartbeat(); return { cloud: s.cloud, online: s.online };
+  });
+
+  /* ---------- Medien-Apps (Browser, YouTube, Twitch …) ---------- */
+  ipcMain.handle('fs:media-open', (_e, appId, url) => { const r = media.open(appId, url); gameOpen = !!(r.ok && !r.external); return r; });
+  ipcMain.handle('fs:media-close', () => { media.close(); gameOpen = false; return { ok: true }; });
+  ipcMain.handle('fs:media-nav', (_e, cmd, arg) => media.nav(cmd, typeof arg === 'string' ? arg.slice(0, 2000) : ''));
+  ipcMain.handle('fs:media-visible', (_e, v) => media.setVisible(v));
+  ipcMain.handle('fs:media-key', (_e, code) => { if (['Up', 'Down', 'Left', 'Right', 'Enter', 'Escape', 'Backspace', 'Space', 'Tab'].includes(code)) media.key(code); });
 
   ipcMain.handle('fs:quit', () => app.quit());
 
@@ -350,4 +450,12 @@ else {
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
   });
   app.on('window-all-closed', () => app.quit());
+  // Beim Schließen: Spielstände noch in die Cloud sichern (höchstens 3 Sekunden warten).
+  let quitting = false;
+  app.on('before-quit', (e) => {
+    if (quitting) return;
+    const s = readSettings(); if (!s.account) return;
+    e.preventDefault(); quitting = true;
+    Promise.race([Promise.all([sync(false), account.api('offline', { token: s.account.token }).catch(() => {})]), new Promise((r) => setTimeout(r, 3000))]).finally(() => app.quit());
+  });
 }

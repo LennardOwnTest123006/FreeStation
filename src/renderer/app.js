@@ -68,7 +68,8 @@
   function layerRoot() {
     if (!$('tutorial').hidden) return $('tutorial');
     if (!$('quick').hidden) return $('quick');
-    if (S.inGame) return null;
+    if (!$('dialog').hidden) return $('dialog');
+    if (S.inGame || S.inApp) return null;
     return $(S.page);
   }
   const visible = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
@@ -78,6 +79,7 @@
     if (S.focus && S.focus !== e) S.focus.classList.remove('focused');
     S.focus = e; e.classList.add('focused');
     if (e.dataset.group) S.groupMem[e.dataset.group] = e;
+    if (e.tagName === 'INPUT') e.focus(); else if (document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur();
     try { e.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); } catch (x) {}
     if (e._onFocus) e._onFocus();
     if (!silent) { sfx.move(); if (S.settings.uiHaptics) rumble(0, 0.08, 18, true); }
@@ -112,7 +114,8 @@
   function back() {
     if (!$('tutorial').hidden) { closeTutorial(); return; }
     if (!$('quick').hidden) { closeQuick(); return; }
-    if (S.inGame) return;
+    if (!$('dialog').hidden) { closeDialog(); return; }
+    if (S.inGame || S.inApp) return;
     if (S.page !== 'home') { showPage('home'); sfx.back(); return; }
     const shelfSel = $('shelf').querySelector('.tile.sel');
     if (S.focus !== shelfSel && shelfSel) { setFocus(shelfSel); sfx.back(); }
@@ -129,7 +132,7 @@
 
   /* ---------- Startbildschirm ---------- */
   function items() {
-    if (S.tab === 'media') return S.apps.map((a) => ({ kind: 'app', a }));
+    if (S.tab === 'media') return MEDIA.map((m) => ({ kind: 'media', m })).concat(S.apps.map((a) => ({ kind: 'app', a })));
     const st = S.settings.stats || {};
     const sorted = S.games.slice().sort((a, b) => ((st[b.id] || {}).last || 0) - ((st[a.id] || {}).last || 0) || a.title.localeCompare(b.title));
     return [{ kind: 'store' }].concat(sorted.map((g) => ({ kind: 'game', g })), [{ kind: 'library' }]);
@@ -147,11 +150,12 @@
     const art = el('div', 'art');
     if (item.kind === 'game' && item.g.icon) { const im = el('img'); im.src = item.g.icon; im.alt = ''; art.appendChild(im); }
     else if (item.kind === 'game') art.appendChild(el('b', '', item.g.title.charAt(0)));
+    else if (item.kind === 'media') { art.appendChild(el('span', 'media-art', item.m.mark)); art.style.background = item.m.bg; }
     else art.appendChild(svgEl(item.kind === 'store' ? I.bag : item.kind === 'library' ? I.grid : I.remote));
     return art;
   }
   function itemName(item) {
-    return item.kind === 'game' ? item.g.title : item.kind === 'store' ? t('store') : item.kind === 'library' ? t('library') : item.a.name;
+    return item.kind === 'game' ? item.g.title : item.kind === 'store' ? t('store') : item.kind === 'media' ? mediaName(item.m) : item.kind === 'library' ? t('library') : item.a.name;
   }
   function renderHome(keepTabFocus) {
     buildTabs();
@@ -179,6 +183,7 @@
   function primary(item) {
     if (item.kind === 'game') launch(item.g);
     else if (item.kind === 'store') showPage('store');
+    else if (item.kind === 'media') openMedia(item.m);
     else if (item.kind === 'library') showPage('library');
     else if (item.kind === 'app') appAction(item.a);
   }
@@ -202,7 +207,7 @@
       box.appendChild(meta);
       const play = btn('btn', null, () => launch(g), 'actions'); play.appendChild(svgEl(I.play)); play.appendChild(el('span', '', t('play')));
       actions.appendChild(play);
-      actions.appendChild(btn('btn round', '…', () => showPage('library'), 'actions'));
+      actions.appendChild(btn('btn round', '…', () => openGameOptions(g), 'actions'));
     } else if (item.kind === 'store') {
       box.appendChild(el('div', 'name', t('store')));
       meta.appendChild(el('span', 'pill free', t('free'))); meta.appendChild(el('span', '', S.storeGames ? S.storeGames.length + ' ' + t('games') : '')); box.appendChild(meta);
@@ -213,6 +218,13 @@
       box.appendChild(el('div', 'name', t('library')));
       meta.appendChild(el('span', 'pill free', t('free'))); meta.appendChild(el('span', '', S.games.length + ' ' + t('games'))); box.appendChild(meta);
       actions.appendChild(btn('btn', t('library'), () => showPage('library'), 'actions'));
+    } else if (item.kind === 'media') {
+      const m = item.m;
+      box.appendChild(el('div', 'name', mediaName(m)));
+      meta.appendChild(el('span', 'pill', m.inside ? 'FreeStation' : '↗ ' + t('openExternal'))); if (m.tv) meta.appendChild(el('span', 'pill gpu', 'TV'));
+      box.appendChild(meta);
+      if (!m.inside) box.appendChild(el('p', 'desc', t('drmNote')));
+      const pb = btn('btn', null, () => openMedia(m), 'actions'); pb.appendChild(svgEl(I.play)); pb.appendChild(el('span', '', t('play'))); actions.appendChild(pb);
     } else {
       const a = item.a;
       box.appendChild(el('div', 'name', a.name));
@@ -245,6 +257,7 @@
       const lp = el('p', '', (own ? t('gameLangOwn') : t('gameLangFs')) + (langs ? ' · ' + langs : '')); lp.style.cssText = 'color:var(--muted);font-size:14px'; about.appendChild(lp);
       c.appendChild(card(g.title, about));
       c.appendChild(card(t('achievements'), achCard(g)));
+      c.appendChild(card(t('leaderboard'), leaderboardCard(g)));
       c.appendChild(card(t('tutorial'), controlsCard(g)));
     } else if (item.kind === 'app') {
       c.appendChild(card(t('remotePlay'), 'chiaki-ng · PS4 / PS5 Remote Play · ' + item.a.license));
@@ -254,13 +267,14 @@
 
   /* ---------- Seiten ---------- */
   function showPage(p) {
-    ['home', 'library', 'settings', 'publish', 'store'].forEach((id) => { $(id).hidden = id !== p; });
+    ['home', 'library', 'settings', 'publish', 'store', 'account'].forEach((id) => { $(id).hidden = id !== p; });
     S.page = p; S.focus = null;
     if (p === 'home') { renderHome(); setFocus($('shelf').querySelector('.tile.sel'), true); }
     else if (p === 'library') renderLibrary();
     else if (p === 'settings') renderSettings();
     else if (p === 'publish') renderPublish();
     else if (p === 'store') renderStore();
+    else if (p === 'account') renderAccount();
     if (p !== 'home') { setBg(null); ensureFocus(); }
     hints();
   }
@@ -440,7 +454,7 @@
       '&pad=' + padKind(firstPad()) + '&t=' + encodeURIComponent(JSON.stringify(strings)) + '&s=' + encodeURIComponent(JSON.stringify((S.settings.saves || {})[g.id] || {}));
     closeQuick(true);
     S.inGame = g; S.gameStart = Date.now(); $('game').classList.remove('dim');
-    $('frame').src = url; window.fsapi.gameOpen(true); sfx.open(); rumble(0.2, 0.4, 120);
+    $('frame').src = url; window.fsapi.gameOpen(true, g.id); sfx.open(); rumble(0.2, 0.4, 120);
     if (g.icon) { $('launchImg').src = g.icon; $('launch').hidden = false; }
     setTimeout(() => { if (S.inGame === g) { $('game').hidden = false; $('launch').hidden = true; $('frame').focus(); } }, g.icon ? 850 : 0);
     $('gameHint').textContent = t('tutHome') + '  ·  ' + t('hintExit');
@@ -455,7 +469,7 @@
   function postGame(type) { try { $('frame').contentWindow.postMessage({ type }, '*'); } catch (e) {} }
   window.addEventListener('message', (ev) => {
     if (!S.inGame || ev.source !== $('frame').contentWindow || !ev.data) return;
-    if (ev.data.type === 'fs-rumble') { rumble(+ev.data.strong, +ev.data.weak, +ev.data.ms); return; }
+    if (ev.data.type === 'fs-rumble') { if (gameOpt(S.inGame.id, 'vibration') !== false) rumble(+ev.data.strong, +ev.data.weak, +ev.data.ms); return; }
     if (ev.data.type === 'fs-award') { award(S.inGame, String(ev.data.id)); return; }
     if (ev.data.type !== 'fs-save') return;
     const d = ev.data.data; if (!d || typeof d !== 'object') return;
@@ -478,7 +492,13 @@
     top.appendChild(qIcon(I.power, t('quit'), () => window.fsapi.quit()));
     q.appendChild(top);
     const qc = el('div', 'q-clock'); qc.id = 'qClock'; qc.appendChild(el('b', '', clockText(new Date()))); qc.appendChild(el('span', '', dateText(new Date()))); q.appendChild(qc);
-    if (S.inGame) {
+    if (S.inApp) {
+      q.appendChild(el('div', 'q-title', mediaName(S.inApp)));
+      const col = el('div', 'q-row');
+      const r = qBtn(I.resume, t('resume'), () => closeQuick()); r.dataset.default = '1';
+      col.appendChild(r); col.appendChild(qBtn(I.stop, t('quit'), () => { closeMedia(); closeQuick(true); }));
+      q.appendChild(col);
+    } else if (S.inGame) {
       const g = S.inGame;
       const qt = el('div', 'q-title', g.title);
       if (g.achievements.length) qt.appendChild(el('small', '', '🏆 ' + ((S.settings.achievements || {})[g.id] || []).length + ' / ' + g.achievements.length));
@@ -494,6 +514,12 @@
       const h = qBtn(I.home, t('home'), () => { closeQuick(); showPage('home'); }); h.dataset.default = '1';
       row.appendChild(h); row.appendChild(qBtn(I.grid, t('library'), () => { closeQuick(); showPage('library'); }));
       q.appendChild(row);
+    }
+    if (S.account && S.presence) {
+      const ot = el('div', 'q-title', t('online')); ot.appendChild(el('small', '', S.presence.online + ' ' + t('playersOnline'))); q.appendChild(ot);
+      const ol = el('div', 'q-online');
+      (S.presence.people || []).slice(0, 8).forEach((pp) => { const g = S.games.find((x) => x.id === pp.game); ol.appendChild(el('span', 'q-person', pp.name + (g ? ' · ' + g.title : ''))); });
+      q.appendChild(ol);
     }
     const tt = el('div', 'q-title', t('games')); tt.appendChild(el('small', '', String(S.games.length))); q.appendChild(tt);
     const games = el('div', 'q-games');
@@ -511,17 +537,19 @@
     [...bottom.children].forEach((b) => { b.dataset.group = 'qbottom'; });
     q.appendChild(bottom);
     if (S.inGame) { $('game').classList.add('dim'); postGame('fs-pause'); $('frame').blur(); }
+    if (S.inApp) window.fsapi.mediaVisible(false);
     q.focus(); S.focus = null; ensureFocus(); sfx.open();
   }
   function closeQuick(silent) {
     const q = $('quick'); if (q.hidden) return;
     q.hidden = true; q.textContent = ''; S.focus = null;
     if (S.inGame) { $('game').classList.remove('dim'); postGame('fs-resume'); $('frame').focus(); }
+    else if (S.inApp) window.fsapi.mediaVisible(true);
     else ensureFocus();
     if (!silent) sfx.back();
   }
   function toggleQuick() { if (!$('tutorial').hidden || !S.started) return; if ($('quick').hidden) openQuick(); else closeQuick(); }
-  $('btnQuick')._act = toggleQuick; $('btnQuick').dataset.group = 'top';
+  $('btnQuick')._act = () => showPage('account'); $('btnQuick').dataset.group = 'top';
   $('btnSettings')._act = () => showPage('settings'); $('btnSettings').dataset.group = 'top';
 
   /* ---------- Einführung ---------- */
@@ -590,8 +618,15 @@
   /* ---------- Eingabe: Tastatur ---------- */
   window.addEventListener('keydown', (e) => {
     if (!S.started) { finishBoot(); return; }
-    if (S.inGame && $('quick').hidden) return; // im Spiel bekommt das Spiel die Tasten
+    if ((S.inGame || S.inApp) && $('quick').hidden) return; // im Spiel / in der App bekommt das Spiel die Tasten
     const k = e.key; let used = true;
+    if (e.target && e.target.tagName === 'INPUT' && e.target.id !== 'abUrl') {
+      if (k === 'ArrowUp') { move(0, -1); e.preventDefault(); }
+      else if (k === 'ArrowDown' || k === 'Tab') { move(0, 1); e.preventDefault(); }
+      else if (k === 'Enter') { const sub = e.target.dataset.submit && document.getElementById(e.target.dataset.submit); if (sub) { setFocus(sub, true); sub._act(); } else move(0, 1); e.preventDefault(); }
+      else if (k === 'Escape') { e.target.blur(); back(); }
+      return;
+    }
     if (k === 'ArrowLeft') move(-1, 0); else if (k === 'ArrowRight') move(1, 0);
     else if (k === 'ArrowUp') move(0, -1); else if (k === 'ArrowDown') move(0, 1);
     else if (k === 'Enter' || k === ' ') activate();
@@ -624,7 +659,17 @@
       const b = (n) => !!(p.buttons[n] && p.buttons[n].pressed);
       const edge = (n, fn) => { const c = b(n); if (c && !prev[n]) fn(); prev[n] = c; };
       edge(16, toggleQuick);
-      if (S.inGame && $('quick').hidden) {
+      if (S.inApp && $('quick').hidden) {
+        const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+        const dirs = { Left: b(14) || ax < -0.55, Right: b(15) || ax > 0.55, Up: b(12) || ay < -0.55, Down: b(13) || ay > 0.55 };
+        for (const d of Object.keys(dirs)) {
+          if (!dirs[d]) { held[d] = 0; continue; }
+          if (!held[d]) { held[d] = now + 380; window.fsapi.mediaKey(d); } else if (now >= held[d]) { held[d] = now + 120; window.fsapi.mediaKey(d); }
+        }
+        edge(0, () => window.fsapi.mediaKey('Enter')); edge(1, () => window.fsapi.mediaKey('Escape'));
+        edge(9, toggleQuick);
+        if (b(8) && b(9)) { combo = combo || now; if (now - combo > 700) { combo = 0; closeMedia(); } } else combo = 0;
+      } else if (S.inGame && $('quick').hidden) {
         if (b(8) && b(9)) { combo = combo || now; if (now - combo > 700) { combo = 0; quitGame(); } } else combo = 0;
       } else if (S.started) {
         const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
@@ -878,9 +923,147 @@
     requestAnimationFrame(frame);
   }
 
+
+  /* ---------- Medien-Apps: Browser, YouTube, Twitch, Netflix … ---------- */
+  const MEDIA = [
+    { id: 'youtube', name: 'YouTube', mark: '▶', bg: 'linear-gradient(135deg,#3a1d1d,#1a1214)', inside: true, tv: true },
+    { id: 'twitch', name: 'Twitch', mark: 'Tw', bg: 'linear-gradient(135deg,#2a1d45,#15121f)', inside: true },
+    { id: 'browser', name: null, mark: '◎', bg: 'linear-gradient(135deg,#1d2a3a,#11151c)', inside: true },
+    { id: 'netflix', name: 'Netflix', mark: 'N', bg: 'linear-gradient(135deg,#2a1212,#140b0b)', inside: false },
+    { id: 'disney', name: 'Disney+', mark: 'D+', bg: 'linear-gradient(135deg,#14213d,#0b1020)', inside: false },
+    { id: 'prime', name: 'Prime Video', mark: 'pv', bg: 'linear-gradient(135deg,#10283a,#0a141c)', inside: false },
+    { id: 'spotify', name: 'Spotify', mark: '♪', bg: 'linear-gradient(135deg,#123222,#0a1510)', inside: false },
+  ];
+  function mediaName(m) { return m.name || t('browser'); }
+  async function openMedia(m) {
+    const r = await window.fsapi.mediaOpen(m.id);
+    if (!r || !r.ok) return;
+    if (r.external) { notify(I.globe, mediaName(m), t('openExternal')); return; }
+    S.inApp = m; $('appbar').hidden = false; $('abName').textContent = mediaName(m);
+    $('abUrl').hidden = m.id !== 'browser'; $('abHint').textContent = 'F1 / ' + glyph('a') + ' ' + glyph('b') + ' · ' + t('home');
+    sfx.open(); window.fsapi.gameOpen(true, null);
+  }
+  async function closeMedia() {
+    if (!S.inApp) return;
+    S.inApp = null; $('appbar').hidden = true; await window.fsapi.mediaClose(); window.fsapi.gameOpen(false, null);
+    window.focus(); S.focus = null; ensureFocus(); sfx.back();
+  }
+  document.querySelectorAll('#appbar [data-nav]').forEach((b) => b.addEventListener('click', () => window.fsapi.mediaNav(b.dataset.nav)));
+  $('abClose').addEventListener('click', closeMedia);
+  $('abUrl').addEventListener('keydown', (e) => { if (e.key === 'Enter') { window.fsapi.mediaNav('go', $('abUrl').value); $('abUrl').blur(); window.fsapi.mediaNav('focus'); } e.stopPropagation(); });
+  window.fsapi.onMediaState((st) => {
+    if (!st.open) return;
+    if (document.activeElement !== $('abUrl')) $('abUrl').value = st.url || '';
+    $('appbar').querySelector('[data-nav="back"]').disabled = !st.canBack;
+    $('appbar').querySelector('[data-nav="forward"]').disabled = !st.canForward;
+  });
+
+  /* ---------- Spieloptionen: Vibration, Online, Auto-Speichern ---------- */
+  function gameOpt(id, k) { return ((S.settings.gameOpts || {})[id] || {})[k]; }
+  function openGameOptions(g) {
+    const d = $('dialog'); d.textContent = ''; d.hidden = false;
+    const box = el('div', 'dlg'); box.appendChild(el('h2', '', g.title + ' · ' + t('gameOptions')));
+    const opt = (k, label) => {
+      const on = gameOpt(g.id, k) !== false;
+      const r = btn('row-opt' + (on ? ' on' : ''), null, async () => {
+        S.settings.gameOpts = await window.fsapi.gameOpts(g.id, { [k]: !on }); openGameOptions(g);
+        const again = $('dialog').querySelector('[data-k="' + k + '"]'); if (again) setFocus(again, true);
+        if (k === 'vibration' && !on) rumble(0.4, 0.6, 180);
+      }, 'dlg');
+      r.dataset.k = k; r.appendChild(el('span', '', label)); r.appendChild(el('i', 'sw')); return r;
+    };
+    box.appendChild(opt('vibration', t('vibration')));
+    box.appendChild(opt('online', t('online') + ' · ' + t('leaderboard')));
+    box.appendChild(opt('autosave', t('autosave') + (S.account ? ' · ' + t('cloudSave') : '')));
+    const lib = btn('row-opt', null, () => { closeDialog(); showPage('library'); }, 'dlg'); lib.appendChild(el('span', '', t('library'))); lib.appendChild(el('span', 'val', '›')); box.appendChild(lib);
+    const ok = btn('btn', 'OK', closeDialog, 'dlg'); ok.style.alignSelf = 'flex-end'; box.appendChild(ok);
+    d.appendChild(box); S.focus = null; ensureFocus();
+  }
+  function closeDialog() { $('dialog').hidden = true; $('dialog').textContent = ''; S.focus = null; ensureFocus(); }
+
+  /* ---------- Rangliste ---------- */
+  const lbCache = {};
+  function leaderboardCard(g) {
+    const box = el('div', 'lb');
+    const fill = (r) => {
+      box.textContent = '';
+      if (!r || !r.ok) { box.appendChild(el('p', '', t('offline'))); return; }
+      if (!r.top.length) box.appendChild(el('p', '', S.account ? '–' : t('guest')));
+      r.top.slice(0, 5).forEach((row) => { const d = el('div', 'lb-row'); d.appendChild(el('b', '', String(row.rank))); d.appendChild(el('span', '', row.name)); d.appendChild(el('i', '', String(row.score))); box.appendChild(d); });
+      if (r.me && r.me.rank > 5) { const d = el('div', 'lb-row me'); d.appendChild(el('b', '', String(r.me.rank))); d.appendChild(el('span', '', S.account.displayName)); d.appendChild(el('i', '', String(r.me.score))); box.appendChild(d); }
+      if (!S.account) box.appendChild(el('p', 'acc-note', t('login') + ' → ' + t('online')));
+    };
+    const c = lbCache[g.id];
+    if (c && Date.now() - c.at < 60000) fill(c.r); else { box.appendChild(el('p', '', '…')); window.fsapi.scores(g.id).then((r) => { lbCache[g.id] = { r, at: Date.now() }; fill(r); }); }
+    return box;
+  }
+
+  /* ---------- Konto: Benutzername, Name, Passwort (ohne E-Mail) ---------- */
+  S.account = null; S.presence = null; S.accTab = 'login';
+  async function refreshAccount() { const a = await window.fsapi.accountInfo(); S.account = a.account; S.presence = a.presence; S.cloudInfo = a; updateAvatar(); return a; }
+  function updateAvatar() { $('btnQuick').title = S.account ? S.account.displayName : t('guest'); }
+  function errText(code) { return code === 'wrong_login' ? t('loginError') : code === 'username_taken' ? t('taken') : /bad_/.test(code) ? t('usernameRule') : code === 'too_many_attempts' ? '⏳ ' + code : t('offline'); }
+  function inputRow(form, id, label, type, submit) {
+    const l = el('label'); l.appendChild(el('span', '', label));
+    const i = el('input', 'inp f'); i.id = id; i.type = type; i.autocomplete = 'off'; i.spellcheck = false; i.dataset.group = 'acc'; if (submit) i.dataset.submit = submit;
+    i._act = () => i.focus(); l.appendChild(i); form.appendChild(l); return i;
+  }
+  async function renderAccount() {
+    $('accTitle').textContent = t('account');
+    const b = $('accBody'); b.textContent = '';
+    await refreshAccount();
+    if (S.account) {
+      const c = el('div', 'acc-card');
+      c.appendChild(el('div', 'acc-ava', S.account.displayName.charAt(0).toUpperCase()));
+      const info = el('div'); info.appendChild(el('div', 'acc-name', S.account.displayName));
+      const sub = el('div', 'acc-sub'); sub.appendChild(el('span', '', '@' + S.account.username)); if (S.account.isAdmin) sub.appendChild(el('span', 'badge-admin', 'ADMIN'));
+      info.appendChild(sub); c.appendChild(info); b.appendChild(c);
+      const ci = S.cloudInfo || {};
+      b.appendChild(toggleRowAcc(t('cloudSave') + ' · ' + t('autosave'), ci.cloud !== false, () => window.fsapi.setNet({ cloud: !(ci.cloud !== false) })));
+      b.appendChild(toggleRowAcc(t('online') + ' · ' + t('leaderboard'), ci.online !== false, () => window.fsapi.setNet({ online: !(ci.online !== false) })));
+      const sync = btn('row-opt', null, async () => { sync.lastChild.textContent = '…'; const r = await window.fsapi.sync(); S.settings = r.settings; notify(I.upload, t('cloudSave'), r.syncError ? t('offline') : t('lastSync') + ': ' + clockText(new Date())); renderAccount(); }, 'acc');
+      sync.appendChild(el('span', '', t('syncNow'))); sync.appendChild(el('span', 'val', ci.lastSync ? t('lastSync') + ': ' + new Date(ci.lastSync).toLocaleString(S.lang) : '–')); sync.dataset.default = '1'; b.appendChild(sync);
+      const lo = btn('row-opt', null, async () => { await window.fsapi.logout(); S.account = null; notify(I.power, t('logout'), ''); renderAccount(); }, 'acc');
+      lo.appendChild(el('span', '', t('logout'))); lo.appendChild(el('span', 'val', '⏻')); b.appendChild(lo);
+    } else {
+      const tabs = el('div', 'acc-tabs');
+      [['login', t('login')], ['register', t('register')]].forEach(([id, label]) => { const tb = btn('btn small' + (S.accTab === id ? ' active-tab' : ''), label, () => { S.accTab = id; renderAccount(); }, 'acctabs'); if (S.accTab === id) { tb.style.background = 'rgba(255,255,255,.28)'; } tabs.appendChild(tb); });
+      b.appendChild(tabs);
+      const f = el('div', 'acc-form');
+      const u = inputRow(f, 'accUser', t('username'), 'text');
+      const dn = S.accTab === 'register' ? inputRow(f, 'accName', t('displayName'), 'text') : null;
+      const pw = inputRow(f, 'accPw', t('password'), 'password', 'accGo');
+      const err = el('div', 'acc-err'); f.appendChild(err);
+      const go = btn('btn', S.accTab === 'register' ? t('register') : t('login'), async () => {
+        err.textContent = '…';
+        const r = S.accTab === 'register' ? await window.fsapi.register(u.value.trim(), (dn.value || u.value).trim(), pw.value) : await window.fsapi.login(u.value.trim(), pw.value);
+        if (!r.ok) { err.textContent = errText(r.error); return; }
+        pw.value = ''; notify(I.home, t('account'), r.account.displayName + (r.account.isAdmin ? ' · ADMIN' : '')); rumble(0.3, 0.5, 150);
+        const fresh = await window.fsapi.boot(); S.settings = fresh.settings; S.focus = null; renderAccount();
+      }, 'acc');
+      go.id = 'accGo'; go.style.justifySelf = 'start'; f.appendChild(go);
+      f.appendChild(el('div', 'acc-note', t('usernameRule')));
+      b.appendChild(f); u.dataset.default = '1';
+    }
+    S.focus = null; ensureFocus();
+  }
+  function toggleRowAcc(label, on, fn) {
+    const r = btn('row-opt' + (on ? ' on' : ''), null, async () => { await fn(); renderAccount(); }, 'acc');
+    r.appendChild(el('span', '', label)); r.appendChild(el('i', 'sw')); return r;
+  }
+  window.fsapi.onSynced((d) => { S.settings = d.settings; if (S.page === 'home' && !S.inGame) renderHome(); });
+  window.fsapi.onPresence((p) => { S.presence = p; });
+
   /* ---------- Start ---------- */
+  // Update beim Start: Startbildschirm bleibt stehen, bis die neue Version geladen ist und FreeStation neu startet.
+  window.fsapi.onUpdateInstalling((v) => {
+    S.bootHold = !!v;
+    if (v) { $('bootUpd').hidden = false; $('bootUpdText').textContent = t('updating') + ' ' + v; if (S.started) { $('boot').hidden = false; $('boot').classList.remove('out'); } }
+    else { $('bootUpd').hidden = true; if (!S.started) finishBoot(); }
+  });
+  window.fsapi.onUpdateProgress((p) => { const bar = $('bootUpdBar'); if (bar && S.bootHold) { bar.style.animation = 'none'; bar.style.transform = 'none'; bar.style.width = Math.round(p * 100) + '%'; } });
   function finishBoot() {
-    if (S.started) return; S.started = true;
+    if (S.started || S.bootHold) return; S.started = true;
     $('app').hidden = false; $('boot').classList.add('out');
     setTimeout(() => { $('boot').hidden = true; }, 800);
     showPage('home');
@@ -909,6 +1092,7 @@
     sfx.boot();
     setTimeout(finishBoot, matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 2400);
     loadStore().then(() => { if (S.page === 'home') renderInfoIfStore(); });
+    refreshAccount();
     start3D();
     S.webgpu = await detectWebGPU();
     S.gpu = await window.fsapi.gpu();

@@ -19,8 +19,13 @@
     if (level >= 3) enemies.push({ x: N - 1, z: 0, fx: N - 1, fz: 0, t: 1 });
     tiles[0].on = true; enemyTimer = 1.2;
   }
-  function newGame() { level = 1; lives = 3; score = 0; makeLevel(); state = 'play'; hideMsg(); }
-  function title() { showMsg(state === 'over' ? FS.t('gameOver') : 'Hop Isle', state === 'over' ? FS.t('score') + ': ' + score : FS.t('start'), ['↖ ↗ ↘ ↙  = ← ↑ → ↓', FS.keys('Enter')]); }
+  function newGame() {
+    var sv = FS.saved.state; // Weiterspielen, wo man aufgehört hat
+    if (sv && sv.level) { level = sv.level; lives = sv.lives || 3; score = sv.score || 0; } else { level = 1; lives = 3; score = 0; }
+    makeLevel(); state = 'play'; hideMsg();
+  }
+  FS.autosave(function () { return state === 'play' ? { level: level, score: score, lives: lives } : null; });
+  function title() { var sv = FS.saved.state; showMsg(state === 'over' ? FS.t('gameOver') : 'Hop Isle', state === 'over' ? FS.t('score') + ': ' + score : FS.t('start') + (sv && sv.level ? '  ·  ' + FS.t('level') + ' ' + sv.level : ''), ['↖ ↗ ↘ ↙  = ← ↑ → ↓', FS.keys('Enter')]); }
   function tile(x, z) { return tiles[z * N + x]; }
   function hop(dx, dz) {
     if (state !== 'play' || FS.paused || pl.t < 1) return;
@@ -59,7 +64,7 @@
     }
     if (hurt <= 0 && enemies.some(function (en) { return en.x === pl.x && en.z === pl.z; })) {
       lives--; hurt = 1.2; FS.rumble(0.9, 0.7, 300);
-      if (lives <= 0) { state = 'over'; if (score > best) { best = score; FS.save({ best: best }); } title(); }
+      if (lives <= 0) { state = 'over'; FS.saved.state = null; FS.save({ state: null }); if (score > best) { best = score; FS.save({ best: best }); } title(); }
       else { pl.x = pl.z = pl.fx = pl.fz = 0; pl.t = 1; enemies.forEach(function (en) { en.x = en.fx = N - 1; en.t = 1; }); }
     }
   }

@@ -5,7 +5,7 @@
     "en": "Hop across a floating isometric island and paint every tile green before the orange cube catches you.",
     "de": "Hüpf über eine schwebende Insel und färbe jedes Feld grün, bevor dich der orange Würfel erwischt."
   },
-  "version": "3.0.0",
+  "version": "3.1.0",
   "author": "FreeStation",
   "entry": "index.html",
   "free": true,

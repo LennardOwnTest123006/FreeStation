@@ -27,7 +27,14 @@ function findNsis() {
 }
 const nsis = findNsis();
 if (!nsis) { console.error('makensis nicht gefunden. Einmal "npx electron-builder --win nsis" ausführen, dann lädt electron-builder NSIS herunter.'); process.exit(1); }
-const out = path.join(ROOT, 'dist', `FreeStation-Setup-${version}.exe`);
+const out = path.join(ROOT, 'dist', 'FreeStation-Setup.exe');
 execFileSync(nsis.bin, ['-V2', `-DVERSION=${version}`, `-DSRC=${src}`, `-DOUT=${out}`, path.join(ROOT, 'build', 'installer.nsi')],
   { stdio: 'inherit', env: Object.assign({}, process.env, { NSISDIR: nsis.home }), cwd: path.join(ROOT, 'build') });
 console.log('Installer fertig: ' + out + ' (' + Math.round(fs.statSync(out).size / 1048576) + ' MB)');
+// Zusätzlich als ZIP (manche Browser und Mail-Programme blockieren .exe-Downloads).
+const { writeZip } = require('../src/shared/zip');
+const zdir = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-zip-'));
+fs.copyFileSync(out, path.join(zdir, 'FreeStation-Setup.exe'));
+const zipOut = path.join(ROOT, 'dist', 'FreeStation-Setup.zip');
+writeZip(zdir, zipOut); fs.rmSync(zdir, { recursive: true, force: true });
+console.log('ZIP fertig: ' + zipOut + ' (' + Math.round(fs.statSync(zipOut).size / 1048576) + ' MB)');

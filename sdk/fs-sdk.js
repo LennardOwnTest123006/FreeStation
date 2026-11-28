@@ -16,6 +16,9 @@
  * Vibration:  FS.rumble(stark, schwach, ms)  z. B. FS.rumble(1, 0.6, 300) bei einem Treffer. Werte 0..1.
  *             FreeStation beachtet die Einstellung des Spielers (aus, schwach, mittel, stark).
  * Erfolge:    FS.award('id') schaltet einen Erfolg frei, der in manifest.json unter "achievements" steht.
+ * Speichern:  FS.autosave(() => ({ level: 3 })) speichert den laufenden Stand automatisch (alle 15 s, bei Pause, beim Verlassen).
+ *             Beim nächsten Start steht er in FS.saved.state. null = nichts fortzusetzen.
+ *             FreeStation sichert alle Spielstände lokal und, wenn angemeldet, in der Cloud.
  * Tasten:     FS.glyph('a') / FS.glyph('b') passend zum Controller (A/B, ✕/○), FS.keys('Enter') -> "Enter / ✕"
  * Spiele laufen offline in einer Sandbox: kein Internet, kein localStorage.
  */
@@ -29,7 +32,14 @@
     if (!code) return Promise.resolve({});
     return fetch('locales/' + code + '.json').then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; });
   }
-  var prev = {}, awarded = {}, pauseEl = null;
+  var prev = {}, awarded = {}, pauseEl = null, autosaveFn = null, autosaveTimer = null, lastState = '';
+  function runAutosave() {
+    if (!autosaveFn) return;
+    var st = null; try { st = autosaveFn(); } catch (e) { return; }
+    var j = JSON.stringify(st === undefined ? null : st);
+    if (j !== lastState && j.length < 15000) { lastState = j; FS.save({ state: st === undefined ? null : st }); }
+  }
+  addEventListener('pagehide', function () { runAutosave(); });
   function pauseOverlay(on) {
     if (on && !pauseEl) {
       pauseEl = document.createElement('div');
@@ -48,6 +58,10 @@
     onPause: function (fn) { pauseFns.push(fn); },
     glyph: function (b) { var k = q.get('pad') || 'xbox'; if (k === 'ps') return b === 'a' ? '✕' : '○'; if (k === 'nin') return b === 'a' ? 'B' : 'A'; return b === 'a' ? 'A' : 'B'; },
     keys: function (key, b) { return key + ' / ' + FS.glyph(b || 'a'); },
+    autosave: function (fn) {
+      autosaveFn = fn;
+      if (!autosaveTimer) autosaveTimer = setInterval(runAutosave, 15000);
+    },
     rumble: function (strong, weak, ms) { try { parent.postMessage({ type: 'fs-rumble', strong: +strong || 0, weak: +weak || 0, ms: +ms || 100 }, '*'); } catch (e) {} },
     award: function (id) { if (awarded[id]) return; awarded[id] = true; try { parent.postMessage({ type: 'fs-award', id: String(id) }, '*'); } catch (e) {} },
     pad: function () {
@@ -72,6 +86,7 @@
     if (ev.source !== parent || !ev.data) return;
     if (ev.data.type === 'fs-pause' || ev.data.type === 'fs-resume') {
       FS.paused = ev.data.type === 'fs-pause';
+      if (FS.paused) runAutosave();
       pauseOverlay(FS.paused);
       pauseFns.forEach(function (fn) { try { fn(FS.paused); } catch (e) {} });
     }

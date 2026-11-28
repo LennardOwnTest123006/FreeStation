@@ -3,7 +3,7 @@
 /**
  * Veröffentlicht ein FreeStation-Update im Store-Server. Alle installierten FreeStations laden es automatisch.
  *
- *   FS_EMAIL=… FS_PASSWORD=… node tools/release.js --key pfad/zu/freestation-release-key.pem [--notes "Neu: …"]
+ *   FS_USER=… FS_PASSWORD=… node tools/release.js --key pfad/zu/freestation-release-key.pem [--notes "Neu: …"]
  *   node tools/release.js --key … --dry-run      nur bauen und signieren, nichts hochladen
  *
  * Ablauf: app.asar aus src/, games/, package.json bauen → SHA-256 → mit dem privaten Ed25519-Schlüssel signieren
@@ -54,9 +54,9 @@ async function main() {
     if (process.argv.includes('--dry-run')) return 0;
     const me = await sb.login();
     const objPath = 'releases/' + version + '/app.asar';
-    await sb.upload(objPath, buf, 'application/octet-stream', me.token);
+    await sb.adminUpload(me.token, objPath, buf, 'application/octet-stream');
     const notes = arg('--notes') ? { en: arg('--notes'), de: arg('--notes') } : {};
-    await sb.rest('POST', 'fs_releases?on_conflict=version', { version, asar_path: objPath, sha256, size: buf.length, signature, notes, published: true }, me.token, 'resolution=merge-duplicates,return=minimal');
+    await sb.api('admin_add_release', { token: me.token, release: { version, asar_path: objPath, sha256, size: buf.length, signature, notes, published: true } });
     console.log('Veröffentlicht. Alle FreeStations laden ' + version + ' automatisch und fragen nach einem Neustart.');
     return 0;
   } finally { fs.rmSync(stage, { recursive: true, force: true }); }

@@ -19,6 +19,10 @@ mit kleinen Akzenten in Orange, Lila und Grün.
 - **Store (Supabase):** Spiele herunterladen und aktualisieren, mit Prüfsummen- und Gratis-Prüfung. Entwickler reichen Spiele mit
   einem Befehl ein, du gibst sie frei. Siehe [docs/STORE.md](docs/STORE.md).
 - **Updates:** FreeStation aktualisiert sich selbst (signiert, mit automatischem Zurückfallen). Siehe [docs/RELEASE.md](docs/RELEASE.md).
+- **Konto ohne E-Mail** (Benutzername, Name, Passwort), **Cloud-Speicher** für alle Spiele (automatisch), **Ranglisten** und
+  **wer ist online**. Pro Spiel: Vibration, Online, Auto-Speichern an/aus.
+- **Medien:** YouTube (TV-Oberfläche, Controller), Twitch und ein Browser direkt in FreeStation. Netflix, Disney+, Prime Video
+  und Spotify brauchen Kopierschutz (Widevine-DRM), den Electron nicht hat, und öffnen deshalb im normalen Browser.
 - **3D-Startbildschirm:** schwebende Würfel mit WebGPU im Hintergrund, ruhige Linienwellen, weiche Übergänge.
 - **Medien:** startet [chiaki-ng](https://github.com/chiaki-ng/chiaki-ng) (PS4/PS5 Remote Play), wenn es installiert ist.
 
@@ -31,10 +35,10 @@ npm test           # 41 Tests
 npm run validate   # alle Spiele in games/ prüfen
 ```
 
-### Windows-Installer (FreeStation-Setup.exe)
+### Windows-Installer (FreeStation-Setup.exe / .zip)
 
 ```bash
-npm run dist       # baut dist/FreeStation-Setup-<version>.exe (läuft auf Windows, Linux und macOS, kein Wine nötig)
+npm run dist       # baut dist/FreeStation-Setup.exe und dist/FreeStation-Setup.zip (läuft auf Windows, Linux und macOS, kein Wine nötig)
 ```
 
 Der Installer hat einen modernen Assistenten in über 40 Sprachen (automatisch nach Windows), installiert **ohne Admin-Rechte**

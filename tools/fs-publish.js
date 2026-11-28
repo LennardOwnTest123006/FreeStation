@@ -6,10 +6,10 @@
  *   node tools/fs-publish.js validate [ordner ...]   prüft Spiele (ohne Ordner: alle in games/)
  *   node tools/fs-publish.js pack <ordner>           prüft und packt ein .fsgame-Paket (ZIP) nach dist-games/
  *
- * Store (Supabase). Login über die Umgebungsvariablen FS_EMAIL und FS_PASSWORD:
- *   node tools/fs-publish.js signup <email> <passwort>  Entwicklerkonto anlegen
+ * Store (Supabase). Login mit FreeStation-Konto über die Umgebungsvariablen FS_USER und FS_PASSWORD:
+ *   node tools/fs-publish.js signup <benutzer> "<Name>" <passwort>  Konto anlegen (ohne E-Mail)
  *   node tools/fs-publish.js upload <ordner>            Spiel zur Prüfung einreichen
- *   node tools/fs-publish.js submissions                eigene Einreichungen (Admins: alle offenen)
+ *   node tools/fs-publish.js submissions [all]          eigene Einreichungen (Admins: offene, mit all: alle)
  *   node tools/fs-publish.js approve <einreichungs-id>  (Admin) prüfen und im Store freigeben
  *   node tools/fs-publish.js reject <id> "<grund>"      (Admin) ablehnen
  *   node tools/fs-publish.js publish <ordner>           (Admin) eigenes Spiel direkt veröffentlichen
@@ -58,59 +58,63 @@ function packChecked(dir) {
 /** Veröffentlicht ein geprüftes Spiel im Store (nur Admins). */
 async function publishToStore(dir, buf, manifest, token) {
   const id = manifest.id, v = manifest.version, base = 'games/' + id + '/' + v + '/';
-  const pkg = base + id + '-' + v + '.fsgame';
-  await sb.upload(pkg, buf, 'application/zip', token);
+  const pkg = await sb.adminUpload(token, base + id + '-' + v + '.fsgame', buf, 'application/zip');
   const imgs = {};
   for (const k of ['icon', 'banner', 'logo']) {
     if (!manifest[k]) continue;
-    const f = path.join(dir, manifest[k]);
-    imgs[k + '_path'] = await sb.upload(base + k + path.extname(f).toLowerCase(), fs.readFileSync(f), sb.MIME[path.extname(f).toLowerCase()] || 'application/octet-stream', token);
+    const f = path.join(dir, manifest[k]), ext = path.extname(f).toLowerCase();
+    imgs[k + '_path'] = await sb.adminUpload(token, base + k + ext, fs.readFileSync(f), sb.MIME[ext] || 'application/octet-stream');
   }
-  const row = Object.assign({
+  const game = Object.assign({
     id, title: manifest.title, description: typeof manifest.description === 'string' ? { en: manifest.description } : manifest.description,
     author: manifest.author, version: v, license: manifest.license, age_rating: manifest.ageRating, graphics: manifest.graphics || null,
     tags: manifest.tags || [], languages: manifest.languages || [], achievements: (manifest.achievements || []).length,
-    package_path: pkg, package_sha256: sha(buf), package_size: buf.length, status: 'approved', updated_at: new Date().toISOString(),
+    package_path: pkg, package_sha256: sha(buf), package_size: buf.length, status: 'approved',
+    leaderboard_order: manifest.leaderboard && manifest.leaderboard.order === 'asc' ? 'asc' : 'desc',
   }, imgs);
-  await sb.rest('POST', 'fs_games?on_conflict=id', row, token, 'resolution=merge-duplicates,return=minimal');
-  return row;
+  await sb.api('admin_upsert_game', { token, game });
+  return game;
 }
 
 async function store(cmd, args) {
   if (cmd === 'signup') {
-    if (!args[0] || !args[1]) throw new Error('Benutzung: signup <email> <passwort>');
-    await sb.signup(args[0], args[1]); console.log('Konto angelegt. Bestätige die E-Mail, dann FS_EMAIL und FS_PASSWORD setzen.'); return 0;
+    if (!args[0] || !args[1] || !args[2]) throw new Error('Benutzung: signup <benutzername> "<Name>" <passwort>');
+    const r = await sb.api('register', { username: args[0], displayName: args[1], password: args[2] });
+    console.log('Konto angelegt: @' + r.account.username + '. Jetzt FS_USER und FS_PASSWORD setzen.'); return 0;
   }
   const me = await sb.login();
+  const token = me.token;
   if (cmd === 'upload') {
     const dir = args[0]; if (!dir) throw new Error('Benutzung: upload <spiele-ordner>');
     const { manifest, buf } = packChecked(dir);
-    const objPath = 'submissions/' + me.userId + '/' + manifest.id + '-' + manifest.version + '-' + Date.now() + '.fsgame';
-    await sb.upload(objPath, buf, 'application/zip', me.token);
-    const [row] = await sb.rest('POST', 'fs_submissions', { game_id: manifest.id, version: manifest.version, manifest, package_path: objPath, package_sha256: sha(buf), package_size: buf.length }, me.token, 'return=representation');
-    console.log('\nEingereicht: ' + manifest.title + ' ' + manifest.version + '  (Einreichung ' + row.id + ')\nSobald es geprüft ist, erscheint es im FreeStation-Store.');
+    const s = await sb.api('dev_sign_upload', { token, game_id: manifest.id, version: manifest.version });
+    await sb.putSigned(s.signedUrl, buf, 'application/zip');
+    const r = await sb.api('submit', { token, game_id: manifest.id, version: manifest.version, manifest, package_path: s.path, package_sha256: sha(buf), package_size: buf.length });
+    console.log('\nEingereicht: ' + manifest.title + ' ' + manifest.version + '  (Einreichung ' + r.id + ')\nSobald es geprüft ist, erscheint es im FreeStation-Store.');
     return 0;
   }
   if (cmd === 'submissions') {
-    const rows = await sb.rest('GET', 'fs_submissions?select=id,game_id,version,status,review_note,created_at&order=created_at.desc&limit=50', null, me.token);
-    if (!rows.length) console.log('Keine Einreichungen.');
-    rows.forEach((r) => console.log(r.id + '  ' + r.status.padEnd(9) + r.game_id + ' ' + r.version + (r.review_note ? '  (' + r.review_note + ')' : '')));
+    const { submissions } = await sb.api('submissions_list', { token, all: args[0] === 'all' });
+    if (!submissions.length) console.log('Keine Einreichungen.');
+    submissions.forEach((r) => console.log(r.id + '  ' + r.status.padEnd(9) + r.game_id + ' ' + r.version + (r.review_note ? '  (' + r.review_note + ')' : '')));
     return 0;
   }
   if (cmd === 'approve' || cmd === 'reject') {
     const id = args[0]; if (!id) throw new Error('Benutzung: ' + cmd + ' <einreichungs-id>');
-    const [sub] = await sb.rest('GET', 'fs_submissions?select=*&id=eq.' + encodeURIComponent(id), null, me.token);
+    const { submissions } = await sb.api('submissions_list', { token, all: true });
+    const sub = submissions.find((x) => x.id === id);
     if (!sub) throw new Error('Einreichung nicht gefunden (oder du bist kein Admin).');
-    if (cmd === 'reject') { await sb.rest('PATCH', 'fs_submissions?id=eq.' + id, { status: 'rejected', review_note: args[1] || 'abgelehnt' }, me.token); console.log('Abgelehnt.'); return 0; }
-    const buf = await sb.downloadPrivate(sub.package_path, me.token);
+    if (cmd === 'reject') { await sb.api('admin_set_submission', { token, id, status: 'rejected', note: args[1] || 'abgelehnt' }); console.log('Abgelehnt.'); return 0; }
+    const { signedUrl } = await sb.api('admin_download_url', { token, path: sub.package_path });
+    const buf = Buffer.from(await (await fetch(signedUrl)).arrayBuffer());
     if (sha(buf) !== sub.package_sha256) throw new Error('Prüfsumme der Einreichung stimmt nicht.');
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-review-'));
     try {
       zipLib.readZip(buf, tmp);
       const r = validateGame(tmp); report(tmp, r);
-      if (!r.ok) { await sb.rest('PATCH', 'fs_submissions?id=eq.' + id, { status: 'rejected', review_note: r.errors.join('; ').slice(0, 500) }, me.token); console.log('Abgelehnt: Prüfung nicht bestanden.'); return 1; }
-      await publishToStore(tmp, buf, r.manifest, me.token);
-      await sb.rest('PATCH', 'fs_submissions?id=eq.' + id, { status: 'approved' }, me.token);
+      if (!r.ok) { await sb.api('admin_set_submission', { token, id, status: 'rejected', note: r.errors.join('; ').slice(0, 500) }); console.log('Abgelehnt: Prüfung nicht bestanden.'); return 1; }
+      await publishToStore(tmp, buf, r.manifest, token);
+      await sb.api('admin_set_submission', { token, id, status: 'approved' });
       console.log('Freigegeben: ' + r.manifest.title + ' ' + r.manifest.version + ' ist jetzt im Store.');
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
     return 0;
@@ -118,7 +122,7 @@ async function store(cmd, args) {
   if (cmd === 'publish') {
     const dir = args[0]; if (!dir) throw new Error('Benutzung: publish <spiele-ordner>');
     const { manifest, buf } = packChecked(dir);
-    await publishToStore(dir, buf, manifest, me.token);
+    await publishToStore(dir, buf, manifest, token);
     console.log('Veröffentlicht: ' + manifest.title + ' ' + manifest.version);
     return 0;
   }
