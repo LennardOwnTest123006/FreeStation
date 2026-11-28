@@ -21,7 +21,7 @@
   }
   function left() { if (state === 'play' && lane > 0) lane--; }
   function right() { if (state === 'play' && lane < 2) lane++; }
-  function jump() { if (state === 'play' && py <= 0.001) vy = 9.5; }
+  function jump() { if (state === 'play' && py <= 0.001) { vy = 9.5; FS.rumble(0, 0.2, 40); } }
   addEventListener('keydown', function (e) {
     var k = e.key;
     if (k === 'ArrowLeft' || k === 'a') left(); else if (k === 'ArrowRight' || k === 'd') right();
@@ -46,14 +46,15 @@
     if (p.xPressed < 0) left(); if (p.xPressed > 0) right(); if (p.yPressed < 0) jump();
     if (state !== 'play' || FS.paused) return;
     speed = Math.min(46, speed + dt * 0.55); dist += speed * dt;
+    var sc = score(); if (sc >= 500) FS.award('score-500'); if (sc >= 2000) FS.award('score-2000');
     px += (LANES[lane] - px) * Math.min(1, dt * 14);
     vy -= 26 * dt; py = Math.max(0, py + vy * dt); if (py === 0) vy = Math.max(vy, 0);
     objs.forEach(function (o) { o.z += speed * dt; });
     spawnZ += speed * dt; while (spawnZ > -120) spawn();
     for (var i = 0; i < objs.length; i++) {
       var o = objs[i]; if (o.hit || Math.abs(o.z) > 0.75 || Math.abs(LANES[o.lane] - px) > 1.0) continue;
-      if (o.t === 'orb') { o.hit = true; orbs++; flash = 0.4; }
-      else if (py < o.h - 0.05) { state = 'over'; var s = score(); if (s > best) { best = s; FS.save({ best: best }); } title(); return; }
+      if (o.t === 'orb') { o.hit = true; orbs++; flash = 0.4; FS.rumble(0.1, 0.4, 50); if (orbs === 10) FS.award('orbs-10'); }
+      else if (py < o.h - 0.05) { state = 'over'; FS.rumble(1, 1, 420); var s = score(); if (s > best) { best = s; FS.save({ best: best }); } title(); return; }
     }
     objs = objs.filter(function (o) { return o.z < 8 && !(o.t === 'orb' && o.hit); });
   }

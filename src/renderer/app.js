@@ -26,6 +26,7 @@
     play: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>',
     resume: '<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>',
     stop: '<svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z" fill="currentColor"/></svg>',
+    cup: '<svg viewBox="0 0 24 24"><path d="M7 3h10v2h4v3a5 5 0 0 1-5 5h-.3A5 5 0 0 1 13 15.9V18h4v3H7v-3h4v-2.1A5 5 0 0 1 8.3 13H8a5 5 0 0 1-5-5V5h4zm10 4v4a3 3 0 0 0 2-3V7zM5 7v1a3 3 0 0 0 2 3V7z" fill="currentColor"/></svg>',
   };
 
   /* ---------- Texte ---------- */
@@ -78,7 +79,7 @@
     if (e.dataset.group) S.groupMem[e.dataset.group] = e;
     try { e.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); } catch (x) {}
     if (e._onFocus) e._onFocus();
-    if (!silent) sfx.move();
+    if (!silent) { sfx.move(); if (S.settings.uiHaptics) rumble(0, 0.08, 18, true); }
   }
   function ensureFocus() {
     const list = focusables();
@@ -128,7 +129,9 @@
   /* ---------- Startbildschirm ---------- */
   function items() {
     if (S.tab === 'media') return S.apps.map((a) => ({ kind: 'app', a }));
-    return [{ kind: 'add' }].concat(S.games.map((g) => ({ kind: 'game', g })), [{ kind: 'library' }]);
+    const st = S.settings.stats || {};
+    const sorted = S.games.slice().sort((a, b) => ((st[b.id] || {}).last || 0) - ((st[a.id] || {}).last || 0) || a.title.localeCompare(b.title));
+    return [{ kind: 'add' }].concat(sorted.map((g) => ({ kind: 'game', g })), [{ kind: 'library' }]);
   }
   function buildTabs() {
     const nav = $('tabs'); nav.textContent = '';
@@ -222,7 +225,7 @@
     const wrap = el('div', 'keys');
     const has = (c) => !g || !g.controls || !g.controls.length || g.controls.includes(c);
     if (has('gamepad')) { const k = el('span', 'key'); k.appendChild(svgEl(I.pad)); k.querySelector('svg').style.cssText = 'width:16px;height:16px;vertical-align:-3px'; wrap.appendChild(k); }
-    ['← ↑ → ↓', 'Enter / A', 'Esc / B'].forEach((x) => wrap.appendChild(el('span', 'key', x)));
+    ['← ↑ → ↓', 'Enter / ' + glyph('a'), 'Esc / ' + glyph('b')].forEach((x) => wrap.appendChild(el('span', 'key', x)));
     if (has('mouse')) { const k = el('span', 'key'); k.appendChild(svgEl(I.mouse)); k.querySelector('svg').style.cssText = 'width:16px;height:16px;vertical-align:-3px'; wrap.appendChild(k); }
     const box = el('div'); box.style.cssText = 'display:flex;flex-direction:column;gap:10px';
     box.appendChild(wrap); box.appendChild(el('p', '', t('hintExit'))); return box;
@@ -231,11 +234,14 @@
     const c = $('cards'); c.textContent = '';
     if (item.kind === 'game') {
       const g = item.g;
-      c.appendChild(card(g.title, pick(g.description)));
-      c.appendChild(card(t('tutorial'), controlsCard(g)));
       const own = gameLangOwn(g);
       const langs = (g.locales || []).map((x) => langName(x, S.lang)).join(', ');
-      c.appendChild(card(t('language'), (own ? t('gameLangOwn') : t('gameLangFs')) + (langs ? ' · ' + langs : '')));
+      const about = el('div'); about.style.cssText = 'display:flex;flex-direction:column;gap:8px';
+      about.appendChild(el('p', '', pick(g.description)));
+      const lp = el('p', '', (own ? t('gameLangOwn') : t('gameLangFs')) + (langs ? ' · ' + langs : '')); lp.style.cssText = 'color:var(--muted);font-size:14px'; about.appendChild(lp);
+      c.appendChild(card(g.title, about));
+      c.appendChild(card(t('achievements'), achCard(g)));
+      c.appendChild(card(t('tutorial'), controlsCard(g)));
     } else if (item.kind === 'app') {
       c.appendChild(card(t('remotePlay'), 'chiaki-ng · PS4 / PS5 Remote Play · ' + item.a.license));
       c.appendChild(card(t('tutorial'), controlsCard(null)));
@@ -266,7 +272,8 @@
       cover.appendChild(el('span', 'ok', '✓'));
       const ctl = el('span', 'ctl'); ctl.appendChild(svgEl(I.pad)); if (!g.controls || g.controls.includes('mouse')) ctl.appendChild(svgEl(I.mouse)); cover.appendChild(ctl);
       c.appendChild(cover);
-      const bar = el('div', 'bar', g.title); bar.appendChild(el('small', '', [t('free'), dimLabel(g), g.graphics && g.graphics.api === 'webgpu' ? 'WebGPU' : ''].filter(Boolean).join(' · ')));
+      const got = ((S.settings.achievements || {})[g.id] || []).length;
+      const bar = el('div', 'bar', g.title); bar.appendChild(el('small', '', [t('free'), dimLabel(g), g.graphics && g.graphics.api === 'webgpu' ? 'WebGPU' : '', g.achievements.length ? '🏆 ' + got + '/' + g.achievements.length : ''].filter(Boolean).join(' · ')));
       c.appendChild(bar);
       c._onFocus = () => setBg(g.banner);
       grid.appendChild(c);
@@ -290,7 +297,7 @@
         const list = (res.ok ? res.warnings : res.errors) || [];
         if (list.length) { const ul = el('ul'); list.forEach((x) => ul.appendChild(el('li', '', x))); box.appendChild(ul); }
         out.appendChild(box);
-        if (res.ok) { S.games = res.games; sfx.open(); toast(t('added') + ': ' + res.game.title); }
+        if (res.ok) { S.games = res.games; sfx.open(); notify(res.game.icon || I.plus, t('added'), res.game.title); }
       });
     }, 'pub');
     add.dataset.default = '1'; add.style.alignSelf = 'flex-start';
@@ -298,8 +305,8 @@
   }
 
   /* ---------- Einstellungen ---------- */
-  const CATS = ['language', 'display', 'sound', 'remote', 'tutorial', 'system'];
-  function catName(c) { return c === 'language' ? t('language') : c === 'display' ? t('display') : c === 'sound' ? t('sound') : c === 'remote' ? t('remotePlay') : c === 'tutorial' ? t('tutorial') : 'FreeStation'; }
+  const CATS = ['language', 'controller', 'display', 'sound', 'remote', 'tutorial', 'system'];
+  function catName(c) { return c === 'controller' ? t('controller') : c === 'language' ? t('language') : c === 'display' ? t('display') : c === 'sound' ? t('sound') : c === 'remote' ? t('remotePlay') : c === 'tutorial' ? t('tutorial') : 'FreeStation'; }
   function renderSettings() {
     $('setTitle').textContent = t('settings');
     const nav = $('setNav'); nav.textContent = '';
@@ -332,6 +339,8 @@
         r.lang = code; r.insertBefore(el('i', 'radio'), r.firstChild); grid.appendChild(r);
       });
       body.appendChild(grid);
+    } else if (c === 'controller') {
+      renderControllerSettings(body);
     } else if (c === 'display') {
       body.appendChild(toggleRow(t('fullscreen') + '  (F11)', S.fullscreen, async () => {
         S.fullscreen = await window.fsapi.setFullscreen(!S.fullscreen); await saveSettings({ fullscreen: S.fullscreen }); renderSetBody(); refocus();
@@ -407,19 +416,25 @@
     const url = 'fsgame://' + g.id + '/' + entry + '?lang=' + encodeURIComponent(S.lang) + '&gl=' + own + '&gf=' + fallback +
       '&t=' + encodeURIComponent(JSON.stringify(strings)) + '&s=' + encodeURIComponent(JSON.stringify((S.settings.saves || {})[g.id] || {}));
     closeQuick(true);
-    S.inGame = g; $('game').hidden = false; $('game').classList.remove('dim');
-    $('frame').src = url; window.fsapi.gameOpen(true); sfx.open();
+    S.inGame = g; S.gameStart = Date.now(); $('game').classList.remove('dim');
+    $('frame').src = url; window.fsapi.gameOpen(true); sfx.open(); rumble(0.2, 0.4, 120);
+    if (g.icon) { $('launchImg').src = g.icon; $('launch').hidden = false; }
+    setTimeout(() => { if (S.inGame === g) { $('game').hidden = false; $('launch').hidden = true; $('frame').focus(); } }, g.icon ? 850 : 0);
     $('gameHint').textContent = t('tutHome') + '  ·  ' + t('hintExit');
     $('gameBar').classList.add('show'); clearTimeout(barTimer); barTimer = setTimeout(() => $('gameBar').classList.remove('show'), 4200);
   }
   function quitGame() {
     if (!S.inGame) return;
-    S.inGame = null; $('frame').src = 'about:blank'; $('game').hidden = true; window.fsapi.gameOpen(false);
+    const g = S.inGame; S.inGame = null; $('frame').src = 'about:blank'; $('game').hidden = true; $('launch').hidden = true; window.fsapi.gameOpen(false);
+    window.fsapi.played(g.id, Date.now() - (S.gameStart || Date.now())).then((st) => { if (st) S.settings.stats = st; if (S.page === 'home' && !S.inGame) { S.sel.games = 1; renderHome(); S.focus = null; ensureFocus(); } });
     closeQuick(true); window.focus(); sfx.back(); S.focus = null; ensureFocus();
   }
   function postGame(type) { try { $('frame').contentWindow.postMessage({ type }, '*'); } catch (e) {} }
   window.addEventListener('message', (ev) => {
-    if (!S.inGame || ev.source !== $('frame').contentWindow || !ev.data || ev.data.type !== 'fs-save') return;
+    if (!S.inGame || ev.source !== $('frame').contentWindow || !ev.data) return;
+    if (ev.data.type === 'fs-rumble') { rumble(+ev.data.strong, +ev.data.weak, +ev.data.ms); return; }
+    if (ev.data.type === 'fs-award') { award(S.inGame, String(ev.data.id)); return; }
+    if (ev.data.type !== 'fs-save') return;
     const d = ev.data.data; if (!d || typeof d !== 'object') return;
     const saves = S.settings.saves || (S.settings.saves = {});
     saves[S.inGame.id] = Object.assign({}, saves[S.inGame.id], d);
@@ -441,7 +456,9 @@
     q.appendChild(top);
     if (S.inGame) {
       const g = S.inGame;
-      q.appendChild(el('div', 'q-title', g.title));
+      const qt = el('div', 'q-title', g.title);
+      if (g.achievements.length) qt.appendChild(el('small', '', '🏆 ' + ((S.settings.achievements || {})[g.id] || []).length + ' / ' + g.achievements.length));
+      q.appendChild(qt);
       const now = el('div', 'q-now');
       if (g.icon) { const im = el('img'); im.src = g.icon; im.alt = ''; now.appendChild(im); }
       const col = el('div'); col.style.cssText = 'display:flex;flex-direction:column;gap:10px;flex:1';
@@ -512,7 +529,7 @@
   /* ---------- Hinweise, Uhr, Meldungen ---------- */
   function hints() {
     const h = $('hints'); h.textContent = '';
-    [['A', 'OK'], ['B', t('back')], ['F1', t('home')]].forEach(([k, l]) => { const s = el('span'); s.appendChild(el('b', '', k)); s.appendChild(document.createTextNode(l)); h.appendChild(s); });
+    [[glyph('a'), 'OK'], [glyph('b'), t('back')], ['F1', t('home')]].forEach(([k, l]) => { const s = el('span'); s.appendChild(el('b', '', k)); s.appendChild(document.createTextNode(l)); h.appendChild(s); });
   }
   function tickClock() {
     let s; try { s = new Date().toLocaleTimeString(S.lang, { hour: '2-digit', minute: '2-digit' }); } catch (e) { s = new Date().toLocaleTimeString(); }
@@ -553,6 +570,7 @@
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let p = null; for (const x of pads) if (x && x.connected) { p = x; break; }
     $('padDot').classList.toggle('on', !!p);
+    trackPads(pads);
     if (p) {
       const b = (n) => !!(p.buttons[n] && p.buttons[n].pressed);
       const edge = (n, fn) => { const c = b(n); if (c && !prev[n]) fn(); prev[n] = c; };
@@ -575,6 +593,143 @@
     requestAnimationFrame(padLoop);
   }
   function fire(d) { if (d === 'l') move(-1, 0); else if (d === 'r') move(1, 0); else if (d === 'u') move(0, -1); else move(0, 1); }
+
+
+  /* ---------- Vibration ---------- */
+  const STRENGTH = { low: 0.45, medium: 0.75, high: 1 };
+  function rumble(strong, weak, ms, ui) {
+    if (!S.settings.vibration && !ui) return;
+    if (ui && !S.settings.uiHaptics) return;
+    const k = STRENGTH[S.settings.vibStrength] || 0.75;
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const p of pads) {
+      if (!p || !p.connected || !p.vibrationActuator) continue;
+      try {
+        p.vibrationActuator.playEffect('dual-rumble', { startDelay: 0, duration: Math.max(10, Math.min(ms || 100, 2000)),
+          strongMagnitude: Math.max(0, Math.min(1, (strong || 0) * k)), weakMagnitude: Math.max(0, Math.min(1, (weak || 0) * k)) }).catch(() => {});
+      } catch (e) { /* Controller ohne Vibration */ }
+    }
+  }
+
+  /* ---------- Controller erkennen ---------- */
+  let knownPads = {};
+  function padName(p) { return (p.id || 'Controller').replace(/\s*\(.*?Vendor:.*?\)\s*/i, '').replace(/\s+/g, ' ').trim() || 'Controller'; }
+  function padKind(p) { const id = (p && p.id || '').toLowerCase(); return /054c|sony|dualsense|dualshock|wireless controller/.test(id) ? 'ps' : /057e|nintendo|pro controller/.test(id) ? 'nin' : 'xbox'; }
+  function firstPad() { const ps = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of ps) if (p && p.connected) return p; return null; }
+  function glyph(b) { const k = padKind(firstPad()); if (k === 'ps') return b === 'a' ? '✕' : '○'; if (k === 'nin') return b === 'a' ? 'B' : 'A'; return b === 'a' ? 'A' : 'B'; }
+  function trackPads(pads) {
+    const now = {};
+    for (const p of pads) if (p && p.connected) now[p.index] = padName(p);
+    for (const i in now) if (!knownPads[i]) { if (S.started) notify(I.pad, t('connected'), now[i]); setTimeout(() => rumble(0.3, 0.6, 180), 50); hints(); }
+    for (const i in knownPads) if (!now[i] && S.started) { notify(I.pad, t('disconnected'), knownPads[i]); hints(); }
+    knownPads = now;
+    if (S.page === 'settings' && S.setCat === 'controller') updatePadTest();
+  }
+  const PAD_SVG = '<svg viewBox="0 0 400 230" aria-hidden="true">' +
+    '<path d="M110 52h180a62 62 0 0 1 59 80l-13 42a26 26 0 0 1-44 10l-28-32H136l-28 32a26 26 0 0 1-44-10l-13-42a62 62 0 0 1 59-80z" fill="rgba(255,255,255,.05)" stroke="rgba(255,255,255,.3)" stroke-width="2"/>' +
+    '<rect class="pb" data-b="6" x="78" y="8" width="56" height="16" rx="8"/><rect class="pb" data-b="7" x="266" y="8" width="56" height="16" rx="8"/>' +
+    '<rect class="pb" data-b="4" x="78" y="30" width="56" height="12" rx="6"/><rect class="pb" data-b="5" x="266" y="30" width="56" height="12" rx="6"/>' +
+    '<rect class="pb" data-b="12" x="96" y="78" width="20" height="22" rx="4"/><rect class="pb" data-b="13" x="96" y="124" width="20" height="22" rx="4"/>' +
+    '<rect class="pb" data-b="14" x="72" y="102" width="22" height="20" rx="4"/><rect class="pb" data-b="15" x="118" y="102" width="22" height="20" rx="4"/>' +
+    '<circle class="pb" data-b="3" cx="294" cy="84" r="12"/><circle class="pb" data-b="2" cx="268" cy="110" r="12"/><circle class="pb" data-b="1" cx="320" cy="110" r="12"/><circle class="pb" data-b="0" cx="294" cy="136" r="12"/>' +
+    '<text x="294" y="140" id="glA">A</text><text x="320" y="114" id="glB">B</text>' +
+    '<rect class="pb" data-b="8" x="160" y="80" width="22" height="12" rx="6"/><rect class="pb" data-b="9" x="218" y="80" width="22" height="12" rx="6"/>' +
+    '<circle class="pb" data-b="16" cx="200" cy="118" r="11"/>' +
+    '<circle class="pb" data-b="10" cx="156" cy="160" r="22"/><circle class="pb" data-b="11" cx="244" cy="160" r="22"/>' +
+    '<circle class="knob" id="lsK" cx="156" cy="160" r="12"/><circle class="knob" id="rsK" cx="244" cy="160" r="12"/></svg>';
+  function renderControllerSettings(body) {
+    const list = el('div', 'pad-list');
+    const pads = (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter((p) => p && p.connected);
+    if (!pads.length) list.appendChild(el('p', 'note', t('noController')));
+    pads.forEach((p) => {
+      const it = el('div', 'pad-item'); it.appendChild(svgEl(I.pad)); it.appendChild(el('span', '', padName(p)));
+      it.appendChild(el('small', '', (p.vibrationActuator ? t('vibration') + ' ✓' : t('vibration') + ' –') + ' · #' + (p.index + 1)));
+      list.appendChild(it);
+    });
+    body.appendChild(list);
+    const test = el('div', 'pad-test'); test.id = 'padTest'; test.innerHTML = PAD_SVG; body.appendChild(test);
+    body.appendChild(toggleRow(t('vibration'), S.settings.vibration, async () => { await saveSettings({ vibration: !S.settings.vibration }); rumble(0.4, 0.6, 200); renderSetBody(); refocus(); }));
+    body.appendChild(el('p', 'note', t('intensity')));
+    [['low', t('low')], ['medium', t('medium')], ['high', t('high')]].forEach(([id, label]) => {
+      const r = optRow(label, null, async () => { await saveSettings({ vibStrength: id }); rumble(0.7, 0.7, 260); renderSetBody(); refocus(); }, S.settings.vibStrength === id ? 'chosen' : '');
+      r.insertBefore(el('i', 'radio'), r.firstChild); body.appendChild(r);
+    });
+    body.appendChild(toggleRow(t('uiHaptics'), S.settings.uiHaptics, async () => { await saveSettings({ uiHaptics: !S.settings.uiHaptics }); renderSetBody(); refocus(); }));
+    body.appendChild(optRow(t('testVibration'), '≋', () => { rumble(1, 0.3, 220); setTimeout(() => rumble(0.2, 1, 220), 320); setTimeout(() => rumble(1, 1, 400), 640); }));
+    body.appendChild(el('p', 'note', t('howConnect')));
+    updatePadTest();
+  }
+  function updatePadTest() {
+    const box = $('padTest'); if (!box) return;
+    const p = firstPad();
+    const ga = box.querySelector('#glA'), gb = box.querySelector('#glB');
+    if (ga) { ga.textContent = glyph('a'); gb.textContent = glyph('b'); }
+    box.querySelectorAll('.pb').forEach((n) => { const b = p && p.buttons[+n.dataset.b]; n.classList.toggle('on', !!(b && (b.pressed || b.value > 0.5))); });
+    const ax = p ? p.axes : [0, 0, 0, 0];
+    const L = box.querySelector('#lsK'), R = box.querySelector('#rsK');
+    if (L) { L.setAttribute('cx', 156 + (ax[0] || 0) * 12); L.setAttribute('cy', 160 + (ax[1] || 0) * 12); R.setAttribute('cx', 244 + (ax[2] || 0) * 12); R.setAttribute('cy', 160 + (ax[3] || 0) * 12); }
+  }
+
+  /* ---------- Meldungen oben rechts ---------- */
+  function notify(icon, title, sub, gold) {
+    const n = el('div', 'note'); const ic = el('div', 'ic' + (gold ? ' gold' : ''));
+    if (icon && icon.startsWith('<svg')) ic.appendChild(svgEl(icon)); else if (icon) { const im = el('img'); im.src = icon; im.alt = ''; ic.appendChild(im); }
+    n.appendChild(ic); const tx = el('div'); tx.appendChild(el('b', '', title)); if (sub) tx.appendChild(el('span', '', sub)); n.appendChild(tx);
+    $('notes').appendChild(n);
+    setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 400); }, 4200);
+  }
+
+  /* ---------- Erfolge ---------- */
+  async function award(g, id) {
+    const a = (g.achievements || []).find((x) => x.id === id); if (!a) return;
+    const r = await window.fsapi.award(g.id, id);
+    if (!r || !r.ok || !r.isNew) return;
+    S.settings.achievements = r.achievements;
+    notify(I.cup, t('unlocked'), pick(a.name) + ' · ' + g.title, true);
+    tone(988, 0, 0.18, 'triangle', 0.04); tone(1318, 0.12, 0.3, 'triangle', 0.04);
+  }
+  function fmtTime(ms) {
+    const min = Math.round(ms / 60000), h = Math.floor(min / 60), m = min % 60;
+    try {
+      const f = (v, u) => new Intl.NumberFormat(S.lang, { style: 'unit', unit: u, unitDisplay: 'short' }).format(v);
+      return h ? f(h, 'hour') + ' ' + f(m, 'minute') : f(m, 'minute');
+    } catch (e) { return (h ? h + ' h ' : '') + m + ' min'; }
+  }
+  function achCard(g) {
+    const box = el('div'); box.style.cssText = 'display:flex;flex-direction:column;gap:10px';
+    const got = (S.settings.achievements || {})[g.id] || [], total = g.achievements.length;
+    const top = el('div', 'ach-top'); top.appendChild(el('strong', '', got.length + ' / ' + total));
+    const st = (S.settings.stats || {})[g.id];
+    top.appendChild(el('small', '', t('playTime') + ': ' + fmtTime(st ? st.ms : 0))); box.appendChild(top);
+    const pr = el('div', 'prog'); const bar = el('i'); bar.style.width = (total ? got.length / total * 100 : 0) + '%'; pr.appendChild(bar); box.appendChild(pr);
+    const list = el('div', 'ach-list');
+    g.achievements.forEach((a) => list.appendChild(el('span', 'ach' + (got.includes(a.id) ? ' got' : ''), (got.includes(a.id) ? '✓ ' : '') + pick(a.name))));
+    box.appendChild(list); return box;
+  }
+
+  /* ---------- Hintergrund: ruhige Linienwellen ---------- */
+  const wv = $('waves'), wctx = wv.getContext('2d'), reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let wLast = 0;
+  function waves(ts) {
+    requestAnimationFrame(waves);
+    if (S.inGame || ts - wLast < 33) return; wLast = ts;
+    const dpr = Math.min(devicePixelRatio || 1, 1.5), w = innerWidth, h = innerHeight;
+    if (wv.width !== Math.round(w * dpr)) { wv.width = Math.round(w * dpr); wv.height = Math.round(h * dpr); }
+    wctx.setTransform(dpr, 0, 0, dpr, 0, 0); wctx.clearRect(0, 0, w, h);
+    const time = reduceMotion ? 0 : ts / 1000;
+    const ribbons = [[0.78, 0.0022, 46, 0.18, 'rgba(255,255,255,'], [0.86, 0.0016, 60, -0.12, 'rgba(255,255,255,'], [0.7, 0.0028, 30, 0.25, 'rgba(180,156,255,']];
+    ribbons.forEach(([yb, fq, amp, sp, col], ri) => {
+      for (let i = 0; i < 22; i++) {
+        wctx.beginPath();
+        for (let x = 0; x <= w; x += 24) {
+          const y = h * yb + Math.sin(x * fq + time * sp + i * 0.09 + ri) * amp * (0.6 + i / 40) + Math.sin(x * fq * 2.3 - time * sp * 0.7) * 10 + i * 3;
+          if (x === 0) wctx.moveTo(x, y); else wctx.lineTo(x, y);
+        }
+        wctx.strokeStyle = col + (0.012 + 0.03 * Math.sin(i / 22 * Math.PI)).toFixed(3) + ')'; wctx.lineWidth = 1; wctx.stroke();
+      }
+    });
+  }
+  requestAnimationFrame(waves);
 
   /* ---------- Start ---------- */
   function finishBoot() {

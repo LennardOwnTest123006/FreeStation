@@ -63,6 +63,12 @@ test('Spiel-Übersetzungen werden geprüft', () => {
   fs.writeFileSync(path.join(dir, 'locales', 'deutsch.json'), '{}');
   assert.match(errs(dir), /Sprachcode/);
 });
+test('Erfolge werden geprüft', () => {
+  assert.equal(validateGame(makeGame({ achievements: [{ id: 'first', name: { en: 'First' } }] })).ok, true);
+  assert.match(errs(makeGame({ achievements: [{ id: 'Bad Id', name: 'X' }] })), /achievements/);
+  assert.match(errs(makeGame({ achievements: [{ id: 'a', name: 'X' }, { id: 'a', name: 'Y' }] })), /doppelt/);
+  assert.match(errs(makeGame({ achievements: [{ id: 'a' }] })), /name/);
+});
 test('fehlendes manifest wird abgelehnt', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fsg-'));
   assert.equal(validateGame(dir).ok, false);

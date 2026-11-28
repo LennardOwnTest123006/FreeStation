@@ -12,6 +12,10 @@
  * Speichern:  FS.saved (geladene Werte), FS.save({ best: 10 })
  * Eingabe:    FS.pad() -> { x, y, a, b, start, aPressed, bPressed, startPressed }
  * Pause:      FS.paused ist true, solange das FreeStation-Schnellmenü offen ist. FS.onPause(fn(paused))
+ *             FreeStation zeigt dabei automatisch "Pause" über dem Spiel an.
+ * Vibration:  FS.rumble(stark, schwach, ms)  z. B. FS.rumble(1, 0.6, 300) bei einem Treffer. Werte 0..1.
+ *             FreeStation beachtet die Einstellung des Spielers (aus, schwach, mittel, stark).
+ * Erfolge:    FS.award('id') schaltet einen Erfolg frei, der in manifest.json unter "achievements" steht.
  * Spiele laufen offline in einer Sandbox: kein Internet, kein localStorage.
  */
 (function () {
@@ -24,7 +28,15 @@
     if (!code) return Promise.resolve({});
     return fetch('locales/' + code + '.json').then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; });
   }
-  var prev = {};
+  var prev = {}, awarded = {}, pauseEl = null;
+  function pauseOverlay(on) {
+    if (on && !pauseEl) {
+      pauseEl = document.createElement('div');
+      pauseEl.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);color:#fff;font:600 34px "Segoe UI",system-ui,sans-serif;letter-spacing:.06em;pointer-events:none';
+      pauseEl.textContent = '❚❚  ' + FS.t('paused');
+      document.body.appendChild(pauseEl);
+    } else if (!on && pauseEl) { pauseEl.remove(); pauseEl = null; }
+  }
   var FS = window.FS = {
     lang: q.get('lang') || 'en',
     saved: saved,
@@ -33,6 +45,8 @@
     ready: function (fn) { if (isReady) fn(); else readyFns.push(fn); },
     save: function (o) { for (var k in o) saved[k] = o[k]; try { parent.postMessage({ type: 'fs-save', data: o }, '*'); } catch (e) {} },
     onPause: function (fn) { pauseFns.push(fn); },
+    rumble: function (strong, weak, ms) { try { parent.postMessage({ type: 'fs-rumble', strong: +strong || 0, weak: +weak || 0, ms: +ms || 100 }, '*'); } catch (e) {} },
+    award: function (id) { if (awarded[id]) return; awarded[id] = true; try { parent.postMessage({ type: 'fs-award', id: String(id) }, '*'); } catch (e) {} },
     pad: function () {
       var r = { x: 0, y: 0, a: false, b: false, start: false };
       var pads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -55,6 +69,7 @@
     if (ev.source !== parent || !ev.data) return;
     if (ev.data.type === 'fs-pause' || ev.data.type === 'fs-resume') {
       FS.paused = ev.data.type === 'fs-pause';
+      pauseOverlay(FS.paused);
       pauseFns.forEach(function (fn) { try { fn(FS.paused); } catch (e) {} });
     }
   });

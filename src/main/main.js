@@ -15,7 +15,8 @@ const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 const CHIAKI_URL = 'https://github.com/chiaki-ng/chiaki-ng';
 
 /* ---------- Einstellungen ---------- */
-const DEFAULTS = { lang: 'system', sound: true, fullscreen: true, renderer: 'auto', highPerf: true, tutorialDone: false, chiakiPath: '', saves: {} };
+const DEFAULTS = { lang: 'system', sound: true, fullscreen: true, renderer: 'auto', highPerf: true, tutorialDone: false, chiakiPath: '',
+  vibration: true, vibStrength: 'medium', uiHaptics: true, saves: {}, achievements: {}, stats: {} };
 function readSettings() {
   try { return Object.assign({}, DEFAULTS, JSON.parse(fs.readFileSync(settingsFile(), 'utf8'))); }
   catch (e) { return Object.assign({}, DEFAULTS); }
@@ -95,6 +96,7 @@ function publicGame(id, g) {
     id, title: m.title, description: m.description, author: m.author, version: m.version, license: m.license,
     ageRating: m.ageRating, tags: m.tags || [], entry: m.entry, source: g.source, controls: m.controls || [],
     graphics: m.graphics || null, locales: own,
+    achievements: Array.isArray(m.achievements) ? m.achievements.map((a) => ({ id: a.id, name: a.name, description: a.description || '' })) : [],
     icon: url(icon), banner: url(m.banner), logo: url(m.logo),
   };
 }
@@ -179,7 +181,8 @@ function setupIpc() {
     const s = readSettings();
     if (patch && typeof patch === 'object') {
       if (typeof patch.lang === 'string' && (patch.lang === 'system' || locales[patch.lang])) s.lang = patch.lang;
-      for (const k of ['sound', 'fullscreen', 'highPerf', 'tutorialDone']) if (typeof patch[k] === 'boolean') s[k] = patch[k];
+      for (const k of ['sound', 'fullscreen', 'highPerf', 'tutorialDone', 'vibration', 'uiHaptics']) if (typeof patch[k] === 'boolean') s[k] = patch[k];
+      if (['low', 'medium', 'high'].includes(patch.vibStrength)) s.vibStrength = patch.vibStrength;
       if (patch.renderer === 'auto' || patch.renderer === 'vulkan') s.renderer = patch.renderer;
     }
     writeSettings(s);
@@ -200,6 +203,20 @@ function setupIpc() {
     const merged = Object.assign({}, s.saves[id] || {}, data);
     if (JSON.stringify(merged).length > 20000) return false;
     s.saves[id] = merged; writeSettings(s); return true;
+  });
+  // Erfolge: nur IDs, die das Spiel im Manifest angemeldet hat.
+  ipcMain.handle('fs:award', (_e, id, ach) => {
+    const g = games.get(id);
+    if (!g || !Array.isArray(g.manifest.achievements) || !g.manifest.achievements.some((a) => a.id === ach)) return { ok: false };
+    const s = readSettings(); const list = s.achievements[id] || (s.achievements[id] = []);
+    if (list.includes(ach)) return { ok: true, isNew: false, achievements: s.achievements };
+    list.push(ach); writeSettings(s); return { ok: true, isNew: true, achievements: s.achievements };
+  });
+  // Spielzeit und "zuletzt gespielt"
+  ipcMain.handle('fs:played', (_e, id, ms) => {
+    if (!games.has(id) || typeof ms !== 'number' || ms < 0) return null;
+    const s = readSettings(); const st = s.stats[id] || (s.stats[id] = { plays: 0, ms: 0, last: 0 });
+    st.plays += 1; st.ms += Math.min(ms, 24 * 3600 * 1000); st.last = Date.now(); writeSettings(s); return s.stats;
   });
   ipcMain.handle('fs:quit', () => app.quit());
 

@@ -9,7 +9,7 @@
 </head>
 <body>
   <!-- Hintergrund: Banner des gewählten Spiels, weich überblendet -->
-  <div id="bg" aria-hidden="true"><div class="hero-img" id="bgA"></div><div class="hero-img" id="bgB"></div><div class="shade"></div></div>
+  <div id="bg" aria-hidden="true"><div class="hero-img" id="bgA"></div><div class="hero-img" id="bgB"></div><div class="shade"></div><canvas id="waves"></canvas></div>
 
   <div id="boot" aria-hidden="true">
     <img src="assets/logo.svg" alt="" width="132" height="132">
@@ -61,6 +61,11 @@
   <!-- Einführung beim ersten Start -->
   <div id="tutorial" hidden></div>
 
+  <!-- Start-Animation beim Spielstart -->
+  <div id="launch" hidden><img id="launchImg" alt=""><div class="launch-bar"><i></i></div></div>
+
+  <!-- Meldungen oben rechts (Controller, Erfolge, Spiele) -->
+  <div id="notes" aria-live="polite"></div>
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <script src="app.js"></script>
 </body>

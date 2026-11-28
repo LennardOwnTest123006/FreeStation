@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('fsapi', {
   gameOpen: (open) => ipcRenderer.invoke('fs:game-open', open),
   saveGame: (id, data) => ipcRenderer.invoke('fs:save-game', id, data),
   addGame: () => ipcRenderer.invoke('fs:add-game'),
+  award: (id, ach) => ipcRenderer.invoke('fs:award', id, ach),
+  played: (id, ms) => ipcRenderer.invoke('fs:played', id, ms),
   apps: () => ipcRenderer.invoke('fs:apps'),
   locateApp: () => ipcRenderer.invoke('fs:locate-app'),
   launchApp: (id) => ipcRenderer.invoke('fs:launch-app', id),

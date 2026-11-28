@@ -34,11 +34,12 @@
     if (next.length) dir = next.shift();
     var h = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
     if (h.x < 0 || h.y < 0 || h.x >= N || h.y >= N || snake.some(function (s) { return s.x === h.x && s.y === h.y; })) {
-      state = 'over'; if (score > best) { best = score; FS.save({ best: best }); } title(); return;
+      state = 'over'; FS.rumble(1, 0.7, 320); if (score > best) { best = score; FS.save({ best: best }); } title(); return;
     }
     snake.unshift(h);
     if (h.x === food.x && h.y === food.y) {
-      score++; step = Math.max(55, step - 3); pulse = 1;
+      score++; step = Math.max(55, step - 3); pulse = 1; FS.rumble(0.15, 0.45, 60);
+      if (score === 1) FS.award('first-orb'); if (score === 10) FS.award('score-10'); if (score === 25) FS.award('score-25');
       for (var i = 0; i < 14; i++) parts.push({ x: food.x, y: food.y, vx: (Math.random() - .5) * 8, vy: (Math.random() - .5) * 8, life: 1 });
       place();
     } else snake.pop();

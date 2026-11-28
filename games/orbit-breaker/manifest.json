@@ -5,7 +5,7 @@
     "en": "Bounce the orb, smash every brick, chase the multiball. Gets faster every level.",
     "de": "Lenke die Kugel, zerschlage jeden Stein, jage den Multiball. Jedes Level wird schneller."
   },
-  "version": "2.0.0",
+  "version": "3.0.0",
   "author": "FreeStation",
   "entry": "index.html",
   "free": true,
@@ -31,5 +31,44 @@
     "gamepad",
     "keyboard",
     "mouse"
+  ],
+  "achievements": [
+    {
+      "id": "first-brick",
+      "name": {
+        "en": "First crack",
+        "de": "Erster Riss"
+      },
+      "description": {
+        "en": "Break your first brick.",
+        "de": "Zerschlage deinen ersten Stein."
+      }
+    },
+    {
+      "id": "multiball",
+      "name": {
+        "en": "Multiball",
+        "de": "Multiball"
+      },
+      "description": {
+        "en": "Trigger a multiball.",
+        "de": "Löse einen Multiball aus."
+      }
+    },
+    {
+      "id": "level-2",
+      "name": {
+        "en": "Wall cleared",
+        "de": "Wand geräumt"
+      },
+      "description": {
+        "en": "Clear a whole level.",
+        "de": "Räume ein ganzes Level ab."
+      }
+    }
+  ],
+  "features": [
+    "vibration",
+    "achievements"
   ]
 }

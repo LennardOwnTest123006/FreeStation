@@ -25,9 +25,9 @@
   function hop(dx, dz) {
     if (state !== 'play' || FS.paused || pl.t < 1) return;
     var nx = pl.x + dx, nz = pl.z + dz; if (nx < 0 || nz < 0 || nx >= N || nz >= N) return;
-    pl.fx = pl.x; pl.fz = pl.z; pl.x = nx; pl.z = nz; pl.t = 0;
+    pl.fx = pl.x; pl.fz = pl.z; pl.x = nx; pl.z = nz; pl.t = 0; FS.rumble(0, 0.15, 25);
     var tl = tile(nx, nz); if (!tl.on) { tl.on = true; score += 10; }
-    if (tiles.every(function (t) { return t.on; })) { score += 100 * level; level++; setTimeout(makeLevel, 350); }
+    if (tiles.every(function (t) { return t.on; })) { score += 100 * level; level++; FS.rumble(0.4, 0.7, 260); if (level >= 2) FS.award('level-2'); if (level >= 4) FS.award('level-4'); if (score >= 1000) FS.award('score-1000'); setTimeout(makeLevel, 350); }
   }
   addEventListener('keydown', function (e) {
     var k = e.key;
@@ -58,7 +58,7 @@
       });
     }
     if (hurt <= 0 && enemies.some(function (en) { return en.x === pl.x && en.z === pl.z; })) {
-      lives--; hurt = 1.2;
+      lives--; hurt = 1.2; FS.rumble(0.9, 0.7, 300);
       if (lives <= 0) { state = 'over'; if (score > best) { best = score; FS.save({ best: best }); } title(); }
       else { pl.x = pl.z = pl.fx = pl.fz = 0; pl.t = 1; enemies.forEach(function (en) { en.x = en.fx = N - 1; en.t = 1; }); }
     }

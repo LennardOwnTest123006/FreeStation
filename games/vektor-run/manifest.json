@@ -5,7 +5,7 @@
     "en": "A 3D runner at full speed. Switch lanes, jump the bars, grab the green cubes.",
     "de": "Ein 3D-Runner mit Vollgas. Wechsle die Spur, spring über Balken, sammle grüne Würfel."
   },
-  "version": "2.0.0",
+  "version": "3.0.0",
   "author": "FreeStation",
   "entry": "index.html",
   "free": true,
@@ -34,5 +34,44 @@
     "gamepad",
     "keyboard",
     "mouse"
+  ],
+  "achievements": [
+    {
+      "id": "orbs-10",
+      "name": {
+        "en": "Collector",
+        "de": "Sammler"
+      },
+      "description": {
+        "en": "Grab 10 green cubes in one run.",
+        "de": "Sammle 10 grüne Würfel in einem Lauf."
+      }
+    },
+    {
+      "id": "score-500",
+      "name": {
+        "en": "Warp speed",
+        "de": "Warp-Tempo"
+      },
+      "description": {
+        "en": "Reach 500 points.",
+        "de": "Erreiche 500 Punkte."
+      }
+    },
+    {
+      "id": "score-2000",
+      "name": {
+        "en": "Vector master",
+        "de": "Vektor-Meister"
+      },
+      "description": {
+        "en": "Reach 2000 points.",
+        "de": "Erreiche 2000 Punkte."
+      }
+    }
+  ],
+  "features": [
+    "vibration",
+    "achievements"
   ]
 }

@@ -5,7 +5,7 @@
     "en": "Flip the cards and find all eight pairs in as few moves as you can.",
     "de": "Dreh die Karten um und finde alle acht Paare mit möglichst wenigen Zügen."
   },
-  "version": "2.0.0",
+  "version": "3.0.0",
   "author": "FreeStation",
   "entry": "index.html",
   "free": true,
@@ -31,5 +31,44 @@
     "gamepad",
     "keyboard",
     "mouse"
+  ],
+  "achievements": [
+    {
+      "id": "first-pair",
+      "name": {
+        "en": "First pair",
+        "de": "Erstes Paar"
+      },
+      "description": {
+        "en": "Find your first pair.",
+        "de": "Finde dein erstes Paar."
+      }
+    },
+    {
+      "id": "win",
+      "name": {
+        "en": "Full board",
+        "de": "Volles Brett"
+      },
+      "description": {
+        "en": "Find all eight pairs.",
+        "de": "Finde alle acht Paare."
+      }
+    },
+    {
+      "id": "sharp-memory",
+      "name": {
+        "en": "Sharp memory",
+        "de": "Scharfes Gedächtnis"
+      },
+      "description": {
+        "en": "Win in 14 moves or fewer.",
+        "de": "Gewinne mit höchstens 14 Zügen."
+      }
+    }
+  ],
+  "features": [
+    "vibration",
+    "achievements"
   ]
 }

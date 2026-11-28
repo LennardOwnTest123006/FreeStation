@@ -54,15 +54,15 @@
           if (b.x + b.r > k.x && b.x - b.r < k.x + k.w && b.y + b.r > k.y && b.y - b.r < k.y + k.h) {
             var ox = Math.min(b.x + b.r - k.x, k.x + k.w - (b.x - b.r)), oy = Math.min(b.y + b.r - k.y, k.y + k.h - (b.y - b.r));
             if (ox < oy) b.vx *= -1; else b.vy *= -1;
-            k.hp--; if (k.hp <= 0) { k.alive = false; score += 10 * level; burst(k.x + k.w / 2, k.y + k.h / 2, k.c); shake = 0.15; if (Math.random() < 0.08) balls.push({ x: b.x, y: b.y, vx: -b.vx, vy: b.vy, r: 9 }); }
+            k.hp--; FS.rumble(0, 0.3, 35); if (k.hp <= 0) { k.alive = false; score += 10 * level; FS.award('first-brick'); burst(k.x + k.w / 2, k.y + k.h / 2, k.c); shake = 0.15; if (Math.random() < 0.08) { balls.push({ x: b.x, y: b.y, vx: -b.vx, vy: b.vy, r: 9 }); FS.award('multiball'); FS.rumble(0.3, 0.6, 120); } }
             break;
           }
         }
       }
     });
     balls = balls.filter(function (b) { return b.y < H0 + 30; });
-    if (!balls.length) { lives--; if (lives <= 0) { state = 'over'; if (score > best) { best = score; FS.save({ best: best }); } title(); } else serve(); }
-    if (!bricks.some(function (k) { return k.alive; })) { level++; build(); serve(); }
+    if (!balls.length) { lives--; FS.rumble(0.9, 0.6, 260); if (lives <= 0) { state = 'over'; if (score > best) { best = score; FS.save({ best: best }); } title(); } else serve(); }
+    if (!bricks.some(function (k) { return k.alive; })) { level++; FS.award('level-2'); FS.rumble(0.5, 0.8, 300); build(); serve(); }
   }
   function draw(dt) {
     S = Math.min(R.width / W0, R.height / H0); OX = (R.width - W0 * S) / 2; OY = (R.height - H0 * S) / 2;

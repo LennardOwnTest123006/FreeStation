@@ -97,6 +97,19 @@ function validateGame(dir) {
   }
   if (!manifest.banner) warnings.push('banner fehlt: ohne Banner zeigt FreeStation einen einfarbigen Hintergrund');
 
+  // --- Erfolge (optional): [{ id, name, description? }] ---
+  if (manifest.achievements !== undefined) {
+    if (!Array.isArray(manifest.achievements) || manifest.achievements.length > 50) errors.push('achievements muss eine Liste mit höchstens 50 Einträgen sein');
+    else {
+      const seen = new Set();
+      manifest.achievements.forEach((a, i) => {
+        if (!a || typeof a.id !== 'string' || !/^[a-z0-9-]{1,32}$/.test(a.id)) errors.push('achievements[' + i + '].id: nur a-z, 0-9 und "-"');
+        else if (seen.has(a.id)) errors.push('achievements: id doppelt: ' + a.id); else seen.add(a.id);
+        if (!a || !localized(a.name)) errors.push('achievements[' + i + '].name fehlt (Text oder Objekt mit "en")');
+      });
+    }
+  }
+
   // --- Grafik ---
   if (manifest.graphics === undefined) warnings.push('graphics fehlt: gib an, z. B. { "api": "webgpu", "dimensions": "3d" }');
   else if (!manifest.graphics || !GRAPHICS_API.includes(manifest.graphics.api) || !DIMENSIONS.includes(manifest.graphics.dimensions)) {

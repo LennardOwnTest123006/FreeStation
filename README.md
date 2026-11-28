@@ -10,6 +10,11 @@ mit kleinen Akzenten in Orange, Lila und Grün.
 - **GPU-Grafik mit WebGPU** für 2D, 2.5D und 3D (kein WebGL). WebGPU nutzt je nach PC Vulkan oder Direct3D 12.
 - **44 Sprachen** plus **System-Standard**, auch Rechts-nach-links (Arabisch, Hebräisch, Persisch, Urdu).
 - **Steuerung** per Controller, Tastatur oder Maus. **Einführung** beim ersten Start.
+- **Controller:** Erkennt Controller automatisch (USB oder Bluetooth) mit Meldung oben rechts. Die Seite **Einstellungen → Controller** hat einen Live-Tastentest
+  und einen Vibrationstest. Die Tasten-Symbole passen sich an (A/B oder ✕/○).
+- **Vibration:** Alle Spiele vibrieren bei Treffern, Punkten und Sprüngen. Die Stärke ist einstellbar (schwach, mittel, stark), dazu kommt auf Wunsch ein leichtes Vibrieren in den Menüs.
+- **Erfolge und Spielzeit:** Jedes Spiel hat Erfolge mit Popup beim Freischalten und Fortschritt auf dem Startbildschirm.
+  Die Spiele-Reihe ist nach „zuletzt gespielt“ sortiert.
 - **Medien:** startet [chiaki-ng](https://github.com/chiaki-ng/chiaki-ng) (PS4/PS5 Remote Play), wenn es installiert ist.
 
 ## Starten
@@ -17,14 +22,14 @@ mit kleinen Akzenten in Orange, Lila und Grün.
 ```bash
 npm install
 npm start          # App im Vollbild (F11 = Vollbild an/aus)
-npm test           # 33 Tests
+npm test           # 35 Tests
 npm run validate   # alle Spiele in games/ prüfen
 ```
 
 ### Windows-Installer
 
 Der Installer (`FreeStation Setup x.y.z.exe`) und eine Portable-Version entstehen automatisch auf GitHub:
-Actions → „Windows-Installer bauen“ → Artefakt **FreeStation-Windows**. Mit einem Tag `v0.2.0` wird daraus ein Release.
+Actions → „Windows-Installer bauen“ → Artefakt **FreeStation-Windows**. Mit einem Tag `v0.3.0` wird daraus ein Release.
 Lokal auf Windows: `npm run dist` (Ergebnis in `dist/`).
 
 ## Bedienung

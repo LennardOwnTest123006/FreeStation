@@ -72,6 +72,17 @@ test('alle Sprachen haben die Spiel-Standardtexte', () => {
   for (const [code, l] of Object.entries(locales)) for (const k of GAME_KEYS) assert.ok(l[k], code + ' ' + k);
 });
 
+test('jedes Spiel nutzt Vibration und hat Erfolge, die es auch freischalten kann', () => {
+  const root = path.join(__dirname, '..', 'games');
+  for (const g of fs.readdirSync(root)) {
+    const m = JSON.parse(fs.readFileSync(path.join(root, g, 'manifest.json'), 'utf8'));
+    const code = fs.readFileSync(path.join(root, g, 'game.js'), 'utf8');
+    assert.ok(/FS\.rumble\(/.test(code), g + ' ohne Vibration');
+    assert.ok(m.achievements.length >= 3, g + ' Erfolge');
+    for (const a of m.achievements) assert.ok(code.includes("FS.award('" + a.id + "')"), g + ': ' + a.id + ' wird nie freigeschaltet');
+  }
+});
+
 test('das Logo in der App ist identisch mit logo.svg', () => {
   const a = fs.readFileSync(path.join(__dirname, '..', 'logo.svg'), 'utf8');
   const b = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'assets', 'logo.svg'), 'utf8');

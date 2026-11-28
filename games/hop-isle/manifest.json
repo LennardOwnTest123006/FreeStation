@@ -5,7 +5,7 @@
     "en": "Hop across a floating isometric island and paint every tile green before the orange cube catches you.",
     "de": "Hüpf über eine schwebende Insel und färbe jedes Feld grün, bevor dich der orange Würfel erwischt."
   },
-  "version": "2.0.0",
+  "version": "3.0.0",
   "author": "FreeStation",
   "entry": "index.html",
   "free": true,
@@ -31,5 +31,44 @@
     "gamepad",
     "keyboard",
     "mouse"
+  ],
+  "achievements": [
+    {
+      "id": "level-2",
+      "name": {
+        "en": "Island painter",
+        "de": "Inselmaler"
+      },
+      "description": {
+        "en": "Paint a whole island.",
+        "de": "Färbe eine ganze Insel."
+      }
+    },
+    {
+      "id": "level-4",
+      "name": {
+        "en": "Island hopper",
+        "de": "Inselhüpfer"
+      },
+      "description": {
+        "en": "Reach level 4.",
+        "de": "Erreiche Level 4."
+      }
+    },
+    {
+      "id": "score-1000",
+      "name": {
+        "en": "Hop master",
+        "de": "Hüpfmeister"
+      },
+      "description": {
+        "en": "Reach 1000 points.",
+        "de": "Erreiche 1000 Punkte."
+      }
+    }
+  ],
+  "features": [
+    "vibration",
+    "achievements"
   ]
 }

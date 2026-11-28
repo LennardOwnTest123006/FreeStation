@@ -24,13 +24,13 @@
   function title() { showMsg(state === 'win' ? FS.t('win') : 'Pair Pop', state === 'win' ? FS.t('moves') + ': ' + moves : FS.t('start'), ['← ↑ → ↓', 'Enter / A']); }
   function flip(i) {
     if (state !== 'play' || lock || FS.paused) return; var c = cards[i]; if (c.open || c.done) return;
-    c.open = true; open.push(i);
+    c.open = true; open.push(i); FS.rumble(0, 0.12, 25);
     if (open.length === 2) {
       moves++; lock = true; var a = cards[open[0]], b = cards[open[1]];
       setTimeout(function () {
-        if (a.v === b.v) { a.done = b.done = true; a.pop = b.pop = 1; found++; }
+        if (a.v === b.v) { a.done = b.done = true; a.pop = b.pop = 1; found++; FS.rumble(0.25, 0.5, 80); FS.award('first-pair'); }
         a.open = b.open = false; open = []; lock = false;
-        if (found === 8) { state = 'win'; if (!best || moves < best) { best = moves; FS.save({ best: best }); } title(); }
+        if (found === 8) { state = 'win'; FS.rumble(0.6, 0.6, 320); FS.award('win'); if (moves <= 14) FS.award('sharp-memory'); if (!best || moves < best) { best = moves; FS.save({ best: best }); } title(); }
       }, 620);
     }
   }

@@ -38,7 +38,10 @@ mein-spiel/
   "banner": "banner.svg",
   "logo": "logo.svg",
   "languages": ["en", "de"],
-  "controls": ["gamepad", "keyboard", "mouse"]
+  "controls": ["gamepad", "keyboard", "mouse"],
+  "achievements": [
+    { "id": "first-win", "name": { "en": "First win", "de": "Erster Sieg" }, "description": { "en": "Win once.", "de": "Gewinne einmal." } }
+  ]
 }
 ```
 
@@ -62,7 +65,15 @@ FS.ready(() => {
 });
 ```
 
-## 4. Grafik mit fs-gpu.js
+## 4. Vibration, Erfolge, Pause
+
+```js
+FS.rumble(1, 0.6, 300);   // stark, schwach, Millisekunden (0..1). FreeStation beachtet die Einstellung des Spielers.
+FS.award('first-win');    // Erfolg aus manifest.json freischalten, FreeStation zeigt das Popup
+if (FS.paused) return;    // Schnellmenü offen: Spiel anhalten (FreeStation zeigt "Pause" an)
+```
+
+## 5. Grafik mit fs-gpu.js
 
 ```js
 FSGPU.create2D(canvas).then((R) => {             // 2D (mit Canvas2D-Notlösung ohne WebGPU)
@@ -74,7 +85,7 @@ FSGPU.create3D(canvas).then((R) => {             // 3D oder 2.5D (ortho)
 });
 ```
 
-## 5. Regeln (werden automatisch geprüft)
+## 6. Regeln (werden automatisch geprüft)
 
 | Regel | Prüfung |
 |---|---|
@@ -83,12 +94,13 @@ FSGPU.create3D(canvas).then((R) => {             // 3D oder 2.5D (ortho)
 | Name | `title` ist ein fester Text, höchstens 40 Zeichen |
 | Bilder | `icon`, `banner`, `logo` müssen im Ordner liegen (png, jpg, webp, svg) |
 | Übersetzungen | `locales/<code>.json` mit nur Texten |
+| Erfolge | höchstens 50, jede `id` nur a-z, 0-9, `-`, jeder Erfolg mit `name` |
 | Nur Web-Dateien | html, css, js, json, wgsl, Bilder, Ton, Schriften, wasm. Keine .exe, .dll, Skripte, Symlinks |
 | Keine Werbung, kein Tracking, keine Bezahlung | Code mit AdSense, Analytics, Stripe, PayPal usw. wird abgelehnt |
 | Offline | Keine Internet-Adressen. In der App ist das Internet für Spiele gesperrt |
 | Größe | höchstens 100 MB |
 
-## 6. Prüfen und hinzufügen
+## 7. Prüfen und hinzufügen
 
 ```bash
 node tools/fs-publish.js validate mein-spiel
