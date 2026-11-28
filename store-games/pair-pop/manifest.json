@@ -5,7 +5,7 @@
     "en": "Flip the cards and find all eight pairs in as few moves as you can.",
     "de": "Dreh die Karten um und finde alle acht Paare mit möglichst wenigen Zügen."
   },
-  "version": "3.1.0",
+  "version": "3.1.1",
   "author": "FreeStation",
   "entry": "index.html",
   "free": true,

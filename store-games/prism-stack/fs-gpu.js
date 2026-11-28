@@ -307,13 +307,59 @@ struct VOut { @builtin(position) pos: vec4f, @location(0) n: vec3f, @location(1)
     };
   }
 
+  // Notlösung ohne WebGPU (z. B. Handy-WebView): gleiche 3D-Befehle, gezeichnet mit Canvas2D (Maler-Algorithmus, flaches Licht).
+  function R3DCanvas(canvas) {
+    var c2 = canvas.getContext('2d'), list = [], cam = null;
+    var FACES = [[[1, 0, 0], [[1, -1, -1], [1, 1, -1], [1, 1, 1], [1, -1, 1]]], [[-1, 0, 0], [[-1, -1, 1], [-1, 1, 1], [-1, 1, -1], [-1, -1, -1]]],
+      [[0, 1, 0], [[-1, 1, -1], [-1, 1, 1], [1, 1, 1], [1, 1, -1]]], [[0, -1, 0], [[-1, -1, 1], [-1, -1, -1], [1, -1, -1], [1, -1, 1]]],
+      [[0, 0, 1], [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]], [[0, 0, -1], [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]]]];
+    return {
+      backend: 'Canvas2D (Notlösung, kein WebGPU)', gpu: false,
+      get width() { return canvas.clientWidth; }, get height() { return canvas.clientHeight; },
+      begin: function (c) { cam = c; list.length = 0; },
+      cube: function (x, y, z, sx, sy, sz, color, emissive, rotY) { list.push({ x: x, y: y, z: z, sx: sx, sy: sy, sz: sz, c: col(color), em: emissive || 0, r: rotY || 0 }); },
+      end: function () {
+        fit(canvas); var dpr = canvas.width / Math.max(1, canvas.clientWidth), W = canvas.clientWidth, H = canvas.clientHeight;
+        c2.setTransform(dpr, 0, 0, dpr, 0, 0);
+        var bg = col(cam.bg || '#000000'), light = norm(cam.light || [0.4, 1, 0.3]), fog = cam.fog || [60, 200], asp = canvas.width / canvas.height, eye = cam.eye;
+        c2.fillStyle = 'rgb(' + Math.round(bg[0] * 255) + ',' + Math.round(bg[1] * 255) + ',' + Math.round(bg[2] * 255) + ')'; c2.fillRect(0, 0, W, H);
+        var proj = cam.ortho ? M.ortho(-cam.ortho * asp, cam.ortho * asp, -cam.ortho, cam.ortho, 0.1, 400) : M.persp((cam.fov || 60) * Math.PI / 180, asp, 0.1, 400);
+        var vp = M.mul(proj, M.look(eye, cam.target, cam.up || [0, 1, 0]));
+        function P(v) { var cw = vp[3] * v[0] + vp[7] * v[1] + vp[11] * v[2] + vp[15]; if (cw < 0.05) return null;
+          return [((vp[0] * v[0] + vp[4] * v[1] + vp[8] * v[2] + vp[12]) / cw * 0.5 + 0.5) * W, (1 - ((vp[1] * v[0] + vp[5] * v[1] + vp[9] * v[2] + vp[13]) / cw * 0.5 + 0.5)) * H]; }
+        for (var i = 0; i < list.length; i++) { var q = list[i]; q.d = Math.hypot(q.x - eye[0], q.y - eye[1], q.z - eye[2]); }
+        list.sort(function (a, b) { return b.d - a.d; });
+        for (var k = 0; k < list.length; k++) {
+          var q = list[k], sn = Math.sin(q.r), cs = Math.cos(q.r), f = Math.min(1, Math.max(0, (q.d - fog[0]) / Math.max(fog[1] - fog[0], 0.001))); f *= f;
+          for (var fi = 0; fi < 6; fi++) {
+            var nm = FACES[fi][0], n = [nm[0] * cs + nm[2] * sn, nm[1], -nm[0] * sn + nm[2] * cs];
+            var ctr = [q.x, q.y, q.z];
+            if (dot(n, [eye[0] - ctr[0] - n[0] * q.sx * 0.5, eye[1] - ctr[1] - n[1] * q.sy * 0.5, eye[2] - ctr[2] - n[2] * q.sz * 0.5]) <= 0) continue;
+            var pts = [], ok = true;
+            for (var vi = 0; vi < 4; vi++) { var cv = FACES[fi][1][vi], lx = cv[0] * q.sx * 0.5, ly = cv[1] * q.sy * 0.5, lz = cv[2] * q.sz * 0.5;
+              var pp = P([q.x + lx * cs + lz * sn, q.y + ly, q.z - lx * sn + lz * cs]); if (!pp) { ok = false; break; } pts.push(pp); }
+            if (!ok) continue;
+            var diff = Math.max(dot(n, light), 0), br = 0.32 + 0.18 * n[1] + diff * 0.78, r = q.c[0] * (br + q.em), g = q.c[1] * (br + q.em), b = q.c[2] * (br + q.em), m = Math.max(1, r, g, b);
+            r = r / m; g = g / m; b = b / m;
+            r = r + (bg[0] - r) * f; g = g + (bg[1] - g) * f; b = b + (bg[2] - b) * f;
+            var colr = 'rgb(' + Math.round(r * 255) + ',' + Math.round(g * 255) + ',' + Math.round(b * 255) + ')';
+            c2.beginPath(); c2.moveTo(pts[0][0], pts[0][1]); c2.lineTo(pts[1][0], pts[1][1]); c2.lineTo(pts[2][0], pts[2][1]); c2.lineTo(pts[3][0], pts[3][1]); c2.closePath();
+            c2.fillStyle = colr; c2.fill(); c2.strokeStyle = colr; c2.lineWidth = 0.8; c2.stroke();
+          }
+        }
+      },
+    };
+  }
+
   window.FSGPU = {
     create2D: function (canvas) {
       return getDevice().then(function (g) { return R2DGPU(canvas, g); }).catch(function (e) {
         console.warn('FreeStation: ' + e.message + ', nutze Canvas2D'); return R2DCanvas(canvas);
       });
     },
-    create3D: function (canvas) { return getDevice().then(function (g) { return R3D(canvas, g); }); },
+    create3D: function (canvas) {
+      return getDevice().then(function (g) { return R3D(canvas, g); }).catch(function (e) { console.warn('FreeStation: ' + e.message + ', nutze Canvas2D (3D)'); return R3DCanvas(canvas); });
+    },
     available: function () { return !!navigator.gpu; },
   };
 })();

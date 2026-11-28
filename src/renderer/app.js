@@ -157,6 +157,7 @@
     const art = el('div', 'art');
     if (item.kind === 'game' && item.g.icon) { const im = el('img'); im.src = item.g.icon; im.alt = ''; art.appendChild(im); }
     else if (item.kind === 'game') art.appendChild(el('b', '', item.g.title.charAt(0)));
+    else if (item.kind === 'media' && item.m.svg) { const w = el('span', 'yt-logo'); w.appendChild(svgEl(item.m.svg)); art.appendChild(w); art.style.background = item.m.bg; }
     else if (item.kind === 'media') { art.appendChild(el('span', 'media-art', item.m.mark)); art.style.background = item.m.bg; }
     else if (item.kind === 'pc' && item.p.image) { const im = el('img'); im.src = fileUrl(item.p.image); im.alt = ''; art.appendChild(im); }
     else if (item.kind === 'pc') { art.appendChild(el('b', '', item.p.name.charAt(0))); art.style.background = PC_BG[item.p.kind] || PC_BG.exe; }
@@ -190,8 +191,13 @@
     [...$('shelf').children].forEach((c, k) => { c.classList.toggle('sel', k === i); if (k === i) c.dataset.default = '1'; else delete c.dataset.default; });
     const item = list[i];
     setBg(item.kind === 'game' ? item.g.banner : item.kind === 'pc' && item.p.hero ? fileUrl(item.p.hero) : null);
-    renderInfo(item); renderCards(item);
+    try { renderInfo(item); } catch (e) { showError(e); const box = $('info'); if (!box.querySelector('.actions') && item.kind === 'game') { const a = el('div', 'actions'); const pb = btn('btn', t('play'), () => launch(item.g), 'actions'); a.appendChild(pb); box.appendChild(a); } }
+    try { renderCards(item); } catch (e) { showError(e); }
   }
+  // Fehler sichtbar machen (hilft beim Melden), statt dass die Seite still leer bleibt.
+  function showError(e) { try { console.error(e); if (S.platform === 'android') toast('⚠ ' + String(e && e.message || e).slice(0, 160)); } catch (x) { /* egal */ } }
+  window.addEventListener('error', (ev) => showError(ev.error || ev.message));
+  window.addEventListener('unhandledrejection', (ev) => showError(ev.reason));
   function primary(item) {
     if (item.kind === 'game') launch(item.g);
     else if (item.kind === 'store') showPage('store');
@@ -354,7 +360,7 @@
   function renderPublish() {
     $('pubTitle').textContent = t('publish');
     const b = $('pubBody'); b.textContent = '';
-    b.appendChild(el('p', '', t('addGameInfo')));
+    b.appendChild(el('p', '', t('addGameInfo') + (S.platform === 'android' ? '  (.fsgame / .zip)' : '')));
     const rules = el('div', 'rules');
     ['price = 0', 'free license', 'offline', 'no ads', 'no purchases', 'WebGPU / 2D · 2.5D · 3D', 'locales/*.json (optional)'].forEach((x) => rules.appendChild(el('span', 'key', '✓ ' + x)));
     b.appendChild(rules);
@@ -1328,8 +1334,8 @@
     const g = S.inGame; const box = $('mobilePanel'); box.textContent = '';
     const touchOk = g && (g.controls || []).includes('touch');
     const desktopOnly = g && !(g.platforms || ['desktop']).includes('mobile');
-    $('game').classList.toggle('split', mode === 'kb' || (mode === 'pad' && desktopOnly));
-    $('game').classList.toggle('padover', mode === 'pad' && !desktopOnly);
+    $('game').classList.toggle('split', mode === 'kb' || mode === 'pad');
+    $('game').classList.remove('padover');
     if (window.fsapi.setOrientation) window.fsapi.setOrientation(desktopOnly ? 'portrait' : 'any');
     const tabs = el('div', 'm-tabs');
     const tab = (id, label) => { const b = el('button', 'm-tab' + (mode === id ? ' sel' : ''), label); b.type = 'button'; b.addEventListener('click', () => setMobileMode(id)); tabs.appendChild(b); };
@@ -1390,7 +1396,7 @@
   /* ---------- Medien-Apps: Browser, YouTube, Twitch, Netflix … ---------- */
   // Nur YouTube (TV-Oberfläche, mit Controller bedienbar). Andere Dienste wurden entfernt.
   const MEDIA = [
-    { id: 'youtube', name: 'YouTube', mark: '▶', bg: 'linear-gradient(135deg,#3a1d1d,#1a1214)', inside: true, tv: true },
+    { id: 'youtube', name: 'YouTube', mark: '▶', svg: '<svg viewBox="0 0 28 20" aria-label="YouTube"><path d="M27.4 3.1A3.5 3.5 0 0 0 25 .6C22.8 0 14 0 14 0S5.2 0 3 .6A3.5 3.5 0 0 0 .6 3.1C0 5.3 0 10 0 10s0 4.7.6 6.9A3.5 3.5 0 0 0 3 19.4C5.2 20 14 20 14 20s8.8 0 11-.6a3.5 3.5 0 0 0 2.4-2.5C28 14.7 28 10 28 10s0-4.7-.6-6.9z" fill="#f00"/><path d="M11.2 14.3 18.5 10l-7.3-4.3z" fill="#fff"/></svg>', bg: '#0f0f0f', inside: true, tv: true },
   ];
   function mediaName(m) { return m.name || t('browser'); }
   async function openMedia(m) {

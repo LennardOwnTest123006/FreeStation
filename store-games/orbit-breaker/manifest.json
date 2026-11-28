@@ -5,7 +5,7 @@
     "en": "Bounce the orb, smash every brick, chase the multiball. Gets faster every level.",
     "de": "Lenke die Kugel, zerschlage jeden Stein, jage den Multiball. Jedes Level wird schneller."
   },
-  "version": "3.1.0",
+  "version": "3.1.1",
   "author": "FreeStation",
   "entry": "index.html",
   "free": true,

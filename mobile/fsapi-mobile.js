@@ -95,30 +95,77 @@
       platforms: x.platforms || ['desktop'], controls: x.controls || [], sourceUrl: x.source_url || null,
       icon: x.icon_path ? publicUrl(x.icon_path) : null, banner: x.banner_path ? publicUrl(x.banner_path) : null, logo: x.logo_path ? publicUrl(x.logo_path) : null }));
   }
-  async function install(id) {
-    if (!FSYS) throw new Error('Filesystem');
-    const rows = await (await fetch(C.url + '/rest/v1/fs_games?select=*&status=eq.approved&id=eq.' + encodeURIComponent(id), { headers: HEAD })).json();
-    const row = rows[0]; if (!row) throw new Error('not in store');
-    const res = await fetch(publicUrl(row.package_path)); if (!res.ok) throw new Error('HTTP ' + res.status);
-    const reader = res.body.getReader(); const parts = []; let got = 0; const size = Number(row.package_size);
-    for (;;) { const { done, value } = await reader.read(); if (done) break; got += value.length; if (got > size + 1024) throw new Error('size'); parts.push(value); emit('store-progress', { id, p: Math.min(0.9, got / size * 0.9) }); }
-    const buf = await new Blob(parts).arrayBuffer();
-    if (buf.byteLength !== size) throw new Error('size');
-    if (hex(await crypto.subtle.digest('SHA-256', buf)) !== row.package_sha256) throw new Error('checksum');
-    const files = await unzip(buf);
-    const mf = files.find((f) => f.name === 'manifest.json'); if (!mf) throw new Error('manifest');
-    const m = JSON.parse(new TextDecoder().decode(mf.data));
-    if (m.id !== row.id || m.version !== row.version || m.free !== true || m.price !== 0) throw new Error('manifest');
-    try { await FSYS.rmdir({ directory: 'DATA', path: 'games/' + id, recursive: true }); } catch (e) { /* neu */ }
+  const stage = async (name, fn) => { try { return await fn(); } catch (e) { const x = new Error(name + ': ' + (e && e.message ? e.message : String(e))); x.code = name; throw x; } };
+  async function writeGame(id, files, m, onP) {
+    await stage('clean', async () => { try { await FSYS.rmdir({ directory: 'DATA', path: 'games/' + id, recursive: true }); } catch (e) { /* neu */ } });
     let n = 0;
     for (const f of files) {
-      if (/\.html?$/i.test(f.name) && window.FS_GAME_META) { const t = new TextDecoder().decode(f.data); if (!t.includes('Content-Security-Policy')) f.data = new TextEncoder().encode(t.replace(/<head([^>]*)>/i, (x) => x + window.FS_GAME_META)); }
-      await FSYS.writeFile({ directory: 'DATA', path: 'games/' + id + '/' + f.name, data: b64(f.data), recursive: true }); emit('store-progress', { id, p: 0.9 + 0.1 * (++n / files.length) });
+      let data = f.data;
+      if (/\.html?$/i.test(f.name) && window.FS_GAME_META) { const t = new TextDecoder().decode(data); if (!t.includes('Content-Security-Policy')) data = new TextEncoder().encode(t.replace(/<head([^>]*)>/i, (x) => x + window.FS_GAME_META)); }
+      await stage('write ' + f.name, async () => { for (let a = 0; ; a++) { try { await FSYS.writeFile({ directory: 'DATA', path: 'games/' + id + '/' + f.name, data: b64(data), recursive: true }); return; } catch (e) { if (a >= 2) throw e; await new Promise((r) => setTimeout(r, 150)); } } });
+      if (onP) onP(0.9 + 0.1 * (++n / files.length));
     }
     const inst = installed(); inst[id] = { manifest: m, locales: files.map((f) => (/^locales\/([a-zA-Z-]+)\.json$/.exec(f.name) || [])[1]).filter(Boolean) };
     localStorage.setItem(INST, JSON.stringify(inst)); delete baseCache[id];
+  }
+  async function install(id) {
+    if (!FSYS) throw new Error('Filesystem plugin missing');
+    const row = await stage('catalog', async () => { const rows = await (await fetch(C.url + '/rest/v1/fs_games?select=*&status=eq.approved&id=eq.' + encodeURIComponent(id), { headers: HEAD })).json(); if (!rows[0]) throw new Error('not in store'); return rows[0]; });
+    const size = Number(row.package_size);
+    const buf = await stage('download', async () => {
+      const res = await fetch(publicUrl(row.package_path)); if (!res.ok) throw new Error('HTTP ' + res.status);
+      const reader = res.body.getReader(); const parts = []; let got = 0;
+      for (;;) { const { done, value } = await reader.read(); if (done) break; got += value.length; if (got > size + 1024) throw new Error('too big'); parts.push(value); emit('store-progress', { id, p: Math.min(0.9, got / size * 0.9) }); }
+      const b = await new Blob(parts).arrayBuffer(); if (b.byteLength !== size) throw new Error('incomplete'); return b;
+    });
+    await stage('checksum', async () => { if (hex(await crypto.subtle.digest('SHA-256', buf)) !== row.package_sha256) throw new Error('wrong checksum'); });
+    const files = await stage('unzip', () => unzip(buf));
+    const mf = files.find((f) => f.name === 'manifest.json'); if (!mf) throw new Error('manifest missing');
+    const m = JSON.parse(new TextDecoder().decode(mf.data));
+    if (m.id !== row.id || m.version !== row.version || m.free !== true || m.price !== 0) throw new Error('manifest mismatch');
+    await writeGame(id, files, m, (p) => emit('store-progress', { id, p }));
     fetch(C.url + '/rest/v1/rpc/fs_count_download', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, HEAD), body: JSON.stringify({ game: id }) }).catch(() => {});
     return row.version;
+  }
+  /* Eigenes Spiel hinzufügen (.fsgame / .zip): gleiche Regeln wie am PC, kurz gefasst. */
+  const LIC = ['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', 'Unlicense', 'CC0-1.0', 'CC-BY-4.0', 'CC-BY-SA-4.0', 'GPL-3.0', 'LGPL-3.0', 'MPL-2.0', 'Zlib', 'Freeware-FreeStation'];
+  const OKEXT = /\.(html?|css|m?js|json|png|jpe?g|webp|gif|svg|mp3|ogg|wav|woff2?|ttf|otf|txt|md|wasm|ico|wgsl|eot)$/i, BADEXT = /\.(exe|dll|bat|cmd|msi|ps1|sh|scr|com|jar|vbs|lnk|apk)$/i;
+  const BADCODE = [[/adsbygoogle|googletag|doubleclick|googlesyndication|admob|applovin|unityads/i, 'ads'], [/google-analytics|googletagmanager|gtag\(|mixpanel|segment\.com|hotjar|sentry\.io/i, 'tracking'], [/stripe\.com|paypal\.com|js\.stripe|paddle\.com|in[-_ ]?app[-_ ]?purchase/i, 'payments']];
+  function checkGame(files) {
+    const errors = []; const mf = files.find((f) => f.name === 'manifest.json'); if (!mf) return { errors: ['manifest.json missing'] };
+    let m; try { m = JSON.parse(new TextDecoder().decode(mf.data)); } catch (e) { return { errors: ['manifest.json is not valid JSON'] }; }
+    if (!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(m.id || '')) errors.push('id: a-z, 0-9, "-" (3-40)');
+    if (typeof m.title !== 'string' || !m.title.trim()) errors.push('title missing');
+    if (!/^\d+\.\d+\.\d+$/.test(m.version || '')) errors.push('version like 1.0.0');
+    if (!m.author) errors.push('author missing');
+    if (m.free !== true || m.price !== 0) errors.push('free must be true and price 0');
+    if (m.ads || m.inAppPurchases) errors.push('no ads or purchases');
+    if (!LIC.includes(m.license)) errors.push('license must be one of: ' + LIC.join(', '));
+    if (![0, 6, 12, 16, 18].includes(m.ageRating)) errors.push('ageRating 0/6/12/16/18');
+    if (!m.entry || !files.some((f) => f.name === m.entry)) errors.push('entry file missing');
+    let total = 0;
+    for (const f of files) {
+      total += f.data.length;
+      if (BADEXT.test(f.name)) errors.push('forbidden file: ' + f.name); else if (!OKEXT.test(f.name)) errors.push('file type not allowed: ' + f.name);
+      if (/\.(html?|m?js|css|json)$/i.test(f.name) && f.data.length < 5e6) { const t = new TextDecoder().decode(f.data);
+        for (const [re, why] of BADCODE) if (re.test(t)) errors.push(why + ' found in ' + f.name);
+        if (/\b(?:fetch|XMLHttpRequest|WebSocket)\b[^;\n]{0,80}https?:\/\//i.test(t) || /<(?:script|iframe|img|link)[^>]+(?:src|href)=["']https?:\/\//i.test(t)) errors.push('internet address in ' + f.name); }
+    }
+    if (total > 100 * 1048576) errors.push('larger than 100 MB');
+    return { errors, m };
+  }
+  async function addGame() {
+    const file = await new Promise((resolve) => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.fsgame,.zip,application/zip,application/octet-stream'; i.onchange = () => resolve(i.files[0] || null); i.addEventListener('cancel', () => resolve(null)); i.click(); });
+    if (!file) return { canceled: true };
+    try {
+      const files = await unzip(await file.arrayBuffer());
+      const { errors, m } = checkGame(files);
+      if (errors.length) return { ok: false, errors, warnings: [] };
+      const games = await gameList(); const bundledIds = D.bundled.map((b) => b.manifest.id);
+      if (bundledIds.includes(m.id)) return { ok: false, errors: ['A game with id "' + m.id + '" already exists.'], warnings: [] };
+      await writeGame(m.id, files, m);
+      const list = await gameList(); return { ok: true, warnings: [], game: list.find((g) => g.id === m.id), games: list };
+    } catch (e) { return { ok: false, errors: [String(e && e.message || e)], warnings: [] }; }
   }
 
   /* ---------- Konto und Cloud ---------- */
@@ -176,7 +223,7 @@
     gpu: async () => null, system: async () => ({}), restart: async () => location.reload(), setFullscreen: async () => true,
     gameOpen: async (open, id) => { currentGame = open ? id || null : null; heartbeat(); },
     saveGame: async (id, data) => { const s = read(); s.saves[id] = Object.assign({}, s.saves[id], data); touchSave(s, id); write(s); later(); return true; },
-    addGame: async () => ({ canceled: true }),
+    addGame: addGame,
     award: async (id, ach) => { const s = read(); const l = s.achievements[id] || (s.achievements[id] = []); if (!l.includes(ach)) l.push(ach); touchSave(s, id); write(s); later(); return l; },
     played: async (id, ms) => { const s = read(); const st = s.stats[id] || (s.stats[id] = { plays: 0, ms: 0, last: 0 }); st.plays++; st.ms += Math.max(0, Math.min(ms || 0, 864e5)); st.last = Date.now(); touchSave(s, id); write(s); later(); return s.stats; },
     apps: async () => [], locateApp: async () => [], launchApp: async () => ({ ok: false }), openWebsite: async () => {},
@@ -210,7 +257,11 @@
     gameOpts: async (id, patch) => { const s = read(); const o = s.gameOpts[id] || (s.gameOpts[id] = {}); for (const k of ['vibration', 'online', 'autosave']) if (patch && typeof patch[k] === 'boolean') o[k] = patch[k]; write(s); return s.gameOpts; },
     setNet: async (patch) => { const s = read(); for (const k of ['cloud', 'online']) if (patch && typeof patch[k] === 'boolean') s[k] = patch[k]; write(s); heartbeat(); return { cloud: s.cloud, online: s.online }; },
     // YouTube: in der YouTube-App bzw. im Browser öffnen.
-    mediaOpen: async () => { location.href = 'https://www.youtube.com/'; return { ok: true, external: true }; },
+    mediaOpen: async () => {
+      // YouTube bleibt in dieser App (WebView). Zurück-Taste: erst Listener entfernen, damit Android die Seite zurückgeht.
+      try { if (APP && APP.removeAllListeners) await APP.removeAllListeners(); } catch (e) { /* egal */ }
+      location.href = 'https://m.youtube.com/'; return { ok: true, external: true };
+    },
     mediaClose: async () => ({ ok: true }), mediaNav: async () => ({}), mediaVisible: async () => {}, mediaKey: async () => {},
     onMediaState: on('media'), onSynced: on('synced'), onPresence: on('presence'),
     quit: async () => { if (APP) APP.exitApp(); }, onExitGame: on('exit-game'), onHome: on('home'), onFullscreen: on('x'),
