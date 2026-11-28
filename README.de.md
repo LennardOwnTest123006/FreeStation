@@ -121,3 +121,8 @@ tools/           fs-publish.js (prüfen, packen, hochladen, freigeben), release.
 - Die Übersetzungen stammen von einer KI und sollten von Muttersprachlern geprüft werden.
 - Aussehen und Aufbau orientieren sich an Konsolen-Oberflächen. Es werden keine Logos, Symbole, Schriften oder Bilder von Sony oder Microsoft verwendet.
   Vor einer Veröffentlichung den Namen „FreeStation“ auf Markenkonflikte prüfen.
+
+## Lizenz und Credits
+
+© 2026 **Lennard Pahl** · **CC BY-NC 4.0** ([LICENSE](LICENSE)): kostenlos nutzen, verändern und weitergeben **mit Credits** („FreeStation von Lennard Pahl“) und **nicht für Geld** (keine kommerzielle Nutzung).
+Das ist eine „source-available“-Lizenz, keine OSI-Open-Source-Lizenz. Programme anderer behalten ihre eigene Lizenz, siehe [LEGAL.md](LEGAL.md) (Credits).

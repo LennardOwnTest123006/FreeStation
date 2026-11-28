@@ -24,7 +24,7 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 SetCompressorDictSize 64
 ; Keine Versionsnummer im Setup anzeigen: FreeStation holt sich nach der Installation selbst die neueste Version.
-BrandingText "FreeStation"
+BrandingText "FreeStation by Lennard Pahl · CC BY-NC 4.0"
 
 !define MUI_ICON "icon.ico"
 !define MUI_UNICON "icon.ico"
@@ -134,7 +134,7 @@ Section "FreeStation" SecMain
   CreateShortcut "$SMPROGRAMS\FreeStation.lnk" "$INSTDIR\FreeStation.exe" "" "$INSTDIR\FreeStation.exe" 0
   WriteRegStr HKCU "Software\FreeStation" "InstallDir" "$INSTDIR"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayName" "FreeStation"
-  WriteRegStr HKCU "${UNINST_KEY}" "Publisher" "FreeStation"
+  WriteRegStr HKCU "${UNINST_KEY}" "Publisher" "Lennard Pahl (FreeStation)"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\FreeStation.exe,0"
   WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINST_KEY}" "UninstallString" '"$INSTDIR\Uninstall FreeStation.exe"'

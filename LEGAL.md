@@ -28,6 +28,19 @@ E-mail: lenny.to.p@proton.me
 
 ---
 
+# License / Lizenz
+
+**FreeStation © 2026 Lennard Pahl** · Creative Commons **CC BY-NC 4.0** (Namensnennung, nicht kommerziell)
+
+- Du darfst FreeStation **kostenlos nutzen, kopieren, verändern und weitergeben**. / You may use, copy, change and share FreeStation for free.
+- **Credits sind Pflicht:** „FreeStation von Lennard Pahl“ nennen, Lizenz-Link angeben, Änderungen kenntlich machen. / Credit "FreeStation by Lennard Pahl", link the license, say if you changed it.
+- **Nicht für Geld:** keine kommerzielle Nutzung (Verkauf, Werbung, bezahlter Zugang, Spiele oder Dienste mit FreeStation verkaufen). / No commercial use.
+- Das gilt für die App, die Werkzeuge, die Übersetzungen und die FreeStation-eigenen Spiele (Hop Isle, Neon Snake, Orbit Breaker, Pair Pop, Vektor Run, Prism Stack). Programme anderer behalten ihre eigene Lizenz (siehe Credits).
+- Hinweis: CC BY-NC ist „source-available“, keine OSI-Open-Source-Lizenz, weil sie kommerzielle Nutzung verbietet.
+- Volltext: LICENSE im Projekt · https://creativecommons.org/licenses/by-nc/4.0/
+
+---
+
 # Datenschutz / Privacy (short)
 
 - **Ohne Konto** speichert FreeStation alles nur auf deinem PC. / **Without an account**, FreeStation stores everything on your PC only.
@@ -39,6 +52,8 @@ E-mail: lenny.to.p@proton.me
 ---
 
 # Credits / Danksagungen
+
+**FreeStation: Idee, Design und Programmierung von Lennard Pahl.** / **FreeStation: idea, design and code by Lennard Pahl.**
 
 FreeStation is built with free and open-source software. Thank you!
 
@@ -59,6 +74,6 @@ FreeStation is built with free and open-source software. Thank you!
 | Block Fall | [javascript-tetris](https://github.com/jakesgordon/javascript-tetris) | Jake Gordon | MIT |
 | Hextris | [Hextris](https://github.com/Hextris/hextris) | Logan Engstrom, Garrett Finucane, Noah Moroze, Michael Yang | GPL-3.0 |
 
-The FreeStation games Hop Isle, Neon Snake, Orbit Breaker, Pair Pop, Vektor Run and Prism Stack are original works (MIT).
+The FreeStation games Hop Isle, Neon Snake, Orbit Breaker, Pair Pop, Vektor Run and Prism Stack are original works by Lennard Pahl (CC BY-NC 4.0).
 
 "PlayStation", "DualSense", "PS4" and "PS5" are trademarks of Sony Interactive Entertainment. "Xbox" is a trademark of Microsoft. "Steam" is a trademark of Valve. "Minecraft" is a trademark of Mojang/Microsoft. "YouTube" is a trademark of Google. FreeStation is not affiliated with any of them.

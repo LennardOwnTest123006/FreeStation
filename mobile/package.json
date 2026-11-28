@@ -1,8 +1,8 @@
 {
   "name": "freestation-mobile",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "private": true,
-  "description": "FreeStation für Android (Capacitor). Baut aus src/renderer eine Android-App (APK und AAB).",
+  "description": "FreeStation f\u00fcr Android (Capacitor). Baut aus src/renderer eine Android-App (APK und AAB).",
   "scripts": {
     "www": "node build-www.js",
     "android:init": "node build-www.js && npx cap add android && npx capacitor-assets generate --android --iconBackgroundColor '#0b0b0f' --splashBackgroundColor '#0b0b0f'",
@@ -19,5 +19,7 @@
   "devDependencies": {
     "@capacitor/assets": "3.0.5",
     "@capacitor/cli": "6.2.0"
-  }
+  },
+  "license": "CC-BY-NC-4.0",
+  "author": "Lennard Pahl (FreeStation)"
 }

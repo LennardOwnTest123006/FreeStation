@@ -40,7 +40,7 @@ async function main() {
     copyDir(path.join(ROOT, 'games'), path.join(stage, 'games'));
     fs.mkdirSync(path.join(stage, 'build'));
     for (const f of ['icon.png', 'icon.ico']) fs.copyFileSync(path.join(ROOT, 'build', f), path.join(stage, 'build', f));
-    fs.copyFileSync(path.join(ROOT, 'LEGAL.md'), path.join(stage, 'LEGAL.md'));
+    for (const f of ['LEGAL.md', 'LICENSE']) fs.copyFileSync(path.join(ROOT, f), path.join(stage, f));
     const slim = { name: pkg.name, productName: pkg.productName, version, main: pkg.main, description: pkg.description, author: pkg.author, license: pkg.license };
     fs.writeFileSync(path.join(stage, 'package.json'), JSON.stringify(slim, null, 2));
     const out = path.join(ROOT, 'dist', 'app-' + version + '.asar');

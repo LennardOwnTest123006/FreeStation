@@ -1,11 +1,11 @@
 {
   "name": "freestation",
   "productName": "FreeStation",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "description": "FreeStation: die Gratis-Spielekonsole als Windows-App. Nur kostenlose Spiele, alle Sprachen, Vollbild.",
   "main": "src/boot.js",
-  "author": "FreeStation",
-  "license": "MIT",
+  "author": "Lennard Pahl (FreeStation)",
+  "license": "CC-BY-NC-4.0",
   "private": true,
   "scripts": {
     "start": "electron .",
@@ -23,14 +23,15 @@
   "build": {
     "appId": "app.freestation.console",
     "productName": "FreeStation",
-    "copyright": "FreeStation",
+    "copyright": "Copyright © 2026 Lennard Pahl (FreeStation), CC BY-NC 4.0",
     "files": [
       "src/**/*",
       "games/**/*",
       "build/icon.png",
       "build/icon.ico",
       "LEGAL.md",
-      "package.json"
+      "package.json",
+      "LICENSE"
     ],
     "win": {
       "target": [

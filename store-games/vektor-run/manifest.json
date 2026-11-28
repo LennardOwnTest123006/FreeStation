@@ -5,13 +5,13 @@
     "en": "A 3D runner at full speed. Switch lanes, jump the bars, grab the green cubes.",
     "de": "Ein 3D-Runner mit Vollgas. Wechsle die Spur, spring über Balken, sammle grüne Würfel."
   },
-  "version": "3.1.1",
-  "author": "FreeStation",
+  "version": "3.1.2",
+  "author": "Lennard Pahl (FreeStation)",
   "entry": "index.html",
   "free": true,
   "price": 0,
-  "license": "MIT",
-  "assetsLicense": "MIT",
+  "license": "CC-BY-NC-4.0",
+  "assetsLicense": "CC-BY-NC-4.0",
   "ageRating": 6,
   "graphics": {
     "api": "webgpu",

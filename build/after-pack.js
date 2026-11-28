@@ -28,9 +28,9 @@ exports.default = async function afterPack(context) {
   vi.setFileVersion(major, minor, patch, 0, 1033);
   vi.setProductVersion(major, minor, patch, 0, 1033);
   vi.setStringValues({ lang: 1033, codepage: 1200 }, {
-    ProductName: info.productName, FileDescription: info.productName, CompanyName: info.productName,
+    ProductName: info.productName, FileDescription: info.productName, CompanyName: 'Lennard Pahl (FreeStation)',
     InternalName: info.productName, OriginalFilename: info.productFilename + '.exe',
-    LegalCopyright: 'MIT', FileVersion: info.version, ProductVersion: info.version,
+    LegalCopyright: 'Copyright (c) 2026 Lennard Pahl (FreeStation), CC BY-NC 4.0', FileVersion: info.version, ProductVersion: info.version,
   });
   vi.outputToResourceEntries(res.entries);
   res.outputResource(exe);

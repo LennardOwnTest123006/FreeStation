@@ -12,7 +12,7 @@ const path = require('path');
 
 const LICENSES = [
   'MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', 'Unlicense', 'CC0-1.0',
-  'CC-BY-4.0', 'CC-BY-SA-4.0', 'GPL-3.0', 'LGPL-3.0', 'MPL-2.0', 'Zlib', 'Freeware-FreeStation',
+  'CC-BY-4.0', 'CC-BY-SA-4.0', 'CC-BY-NC-4.0', 'GPL-3.0', 'LGPL-3.0', 'MPL-2.0', 'Zlib', 'Freeware-FreeStation',
 ];
 const AGE_RATINGS = [0, 6, 12, 16, 18];
 const ALLOWED_EXT = new Set([

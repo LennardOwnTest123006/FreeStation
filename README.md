@@ -79,3 +79,8 @@ GitHub Actions builds the Windows setup and the Android APK on every push. A com
 - Name and logo are original. No Sony or Microsoft logos, icons, fonts or images are used. FreeStation cannot be installed on a PlayStation or Xbox.
 - Translations were written by an AI and should be reviewed by native speakers.
 - Legal notice: Lennard Pahl, lenny.to.p@proton.me (postal address: see LEGAL.md, placeholders must be filled in before a public launch).
+
+## License and credits
+
+© 2026 **Lennard Pahl** · **CC BY-NC 4.0** ([LICENSE](LICENSE)): free to use, change and share **with credit** ("FreeStation by Lennard Pahl") and **not for money** (no commercial use).
+This is a source-available, non-commercial license, not an OSI open-source license. Third-party parts keep their own licenses, see [LEGAL.md](LEGAL.md) (credits).
