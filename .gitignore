@@ -17,3 +17,14 @@ vendor/chiaki-ng/*
 *.jks
 *.keystore
 dist-mobile/
+
+# Werbefilm: große Zwischendateien bleiben lokal
+ad/work/frames/
+ad/work/clips/
+ad/work/seg/
+ad/work/vo/
+ad/work/vo_t/
+ad/work/logs/
+ad/work/assets/*.wav
+ad/work/*.png
+ad/*.mp4
