@@ -430,3 +430,4 @@ img { -webkit-user-drag: none; }
 .mobile #mobilePanel .m-tab { color: #fff; }
 .m-tab.sel { color: #111 !important; }
 .tile .art .yt-logo { width: 74%; } .tile .art .yt-logo svg { width: 100%; height: auto; }
+.pill.lic { background: rgba(255,138,31,.22); }

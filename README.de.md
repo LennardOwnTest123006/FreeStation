@@ -8,8 +8,8 @@ Die Gratis-Spielekonsole als Windows-App. Oberfläche in Schwarz, Grau und Weiß
 mit kleinen Akzenten in Orange, Lila und Grün.
 
 - **Nur Gratis-Spiele.** Jedes Spiel wird geprüft: Preis 0, freie Lizenz, keine Werbung, keine Käufe, kein Tracking, kein Internet.
-  Ein Spiel ist vorinstalliert (Hop Isle), 9 Spiele gibt es im Store, auch Open-Source-Klassiker (2048, Block Fall, Hextris).
-- **Windows und Android.** Am PC als App im Vollbild (kein Betriebssystem-Wechsel), am Handy als App mit Touch-Steuerung.
+  Ein Spiel ist vorinstalliert (Hop Isle), 9 Spiele gibt es im Store, auch Open-Source-Klassiker (2048, Hextris).
+- **Windows.** Am PC als App im Vollbild (kein Betriebssystem-Wechsel), am Handy als App mit Touch-Steuerung.
 - **Offline:** ohne Internet ist der Store ausgeblendet, installierte Spiele laufen weiter.
 - **PC-Spiele:** Steam, Epic und Minecraft Launcher werden automatisch gefunden. Eigene `.exe` hinzufügen oder einen ganzen Spiele-Ordner vom Laptop / USB-Stick übernehmen.
 - **Virenscan:** jedes geladene oder hinzugefügte Spiel wird vorher mit Microsoft Defender geprüft. Scanner können sich irren (Fehlalarm), deshalb warnt FreeStation und du entscheidest.
@@ -24,7 +24,6 @@ mit kleinen Akzenten in Orange, Lila und Grün.
 - **Updates:** FreeStation aktualisiert sich selbst (signiert, mit automatischem Zurückfallen). Siehe [docs/RELEASE.md](docs/RELEASE.md).
 - **Medien:** nur noch **YouTube** (TV-Oberfläche, mit Controller). **chiaki-ng** (PS4/PS5 Remote Play) wird mit dem Windows-Setup mitgeliefert.
 - **44 Sprachen** plus System-Standard, Englisch als Rückfall. **WebGPU**-Grafik für 2D, 2.5D und 3D.
-- **Android:** virtueller Controller und **Desktop-Modus** für Nur-PC-Spiele (hochkant, unten Tastatur + Touchpad oder Controller).
 - **Konsolen-Modus:** mit Windows starten, Anleitung für Shell Launcher / Kiosk in [docs/OS.md](docs/OS.md).
 - **Impressum, Datenschutz, Danksagungen:** in der App unter Einstellungen → Über und in [LEGAL.md](LEGAL.md).
 
@@ -55,10 +54,6 @@ Dann auf **Weitere Informationen → Trotzdem ausführen** klicken. Manche Viren
 Nur vom offiziellen Release laden; Fehlalarme kann man dem Hersteller melden (Microsoft: https://www.microsoft.com/wdsi/filesubmission).
 Das Setup beendet keine Programme mehr hart (kein `taskkill`), das vermeidet einen häufigen Fehlalarm.
 
-### Android-App (FreeStation-Mobile.apk)
-
-GitHub Actions baut bei jedem Push die APK (direkt installierbar). Die AAB für Google Play wird absichtlich nicht öffentlich gebaut: lokal mit
-`cd mobile && npm install && npm run android:init && cd android && ./gradlew bundleRelease` bauen und mit deinem privaten Schlüssel signieren.
 
 ## Bedienung
 

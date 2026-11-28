@@ -635,5 +635,7 @@ for (const [code, list] of Object.entries(L)) {
   out[code] = {}; KEYS.forEach((k, i) => { out[code][k] = list[i]; });
 }
 const SHOW = { en: ['Show', 'Hide'], de: ['Anzeigen', 'Verbergen'], fr: ['Afficher', 'Masquer'], es: ['Mostrar', 'Ocultar'], it: ['Mostra', 'Nascondi'], pt: ['Mostrar', 'Ocultar'], nl: ['Tonen', 'Verbergen'], pl: ['Pokaż', 'Ukryj'], tr: ['Göster', 'Gizle'], ru: ['Показать', 'Скрыть'], uk: ['Показати', 'Сховати'], cs: ['Zobrazit', 'Skrýt'], sv: ['Visa', 'Dölj'], ja: ['表示', '隠す'], ko: ['표시', '숨기기'], 'zh-CN': ['显示', '隐藏'], 'zh-TW': ['顯示', '隱藏'], ar: ['إظهار', 'إخفاء'], hi: ['दिखाएँ', 'छिपाएँ'] };
+const GL = { en: 'Games and licenses', de: 'Spiele und Lizenzen', fr: 'Jeux et licences', es: 'Juegos y licencias', it: 'Giochi e licenze', pt: 'Jogos e licenças', nl: 'Games en licenties', pl: 'Gry i licencje', tr: 'Oyunlar ve lisanslar', ru: 'Игры и лицензии', ja: 'ゲームとライセンス', ko: '게임과 라이선스', 'zh-CN': '游戏与许可证', 'zh-TW': '遊戲與授權' };
+for (const code of Object.keys(out)) { out[code].gamesLicenses = GL[code] || GL.en; }
 for (const code of Object.keys(out)) { const [a, b] = SHOW[code] || SHOW.en; out[code].showCode = a; out[code].hideCode = b; }
 module.exports = out;

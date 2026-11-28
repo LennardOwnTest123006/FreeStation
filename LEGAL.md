@@ -63,7 +63,6 @@ FreeStation is built with free and open-source software. Thank you!
 | [chiaki-ng](https://github.com/chiaki-ng/chiaki-ng) | PS4/PS5 Remote Play, shipped unchanged as a separate program | AGPL-3.0-only with OpenSSL exception (source: github.com/chiaki-ng/chiaki-ng, also offered on request) |
 | [NSIS](https://nsis.sourceforge.io/) | Windows setup | zlib |
 | [resedit](https://github.com/jet2jet/resedit-js) | Setup icon and version info | MIT |
-| [Capacitor](https://capacitorjs.com/) | Android app | MIT |
 | [Supabase](https://supabase.com/) | Store, accounts, cloud saves | Apache-2.0 (client) |
 
 **Games in the store based on open-source projects**
@@ -71,7 +70,6 @@ FreeStation is built with free and open-source software. Thank you!
 | Game | Original | Author | License |
 |---|---|---|---|
 | 2048 | [2048](https://github.com/gabrielecirulli/2048) | Gabriele Cirulli | MIT |
-| Block Fall | [javascript-tetris](https://github.com/jakesgordon/javascript-tetris) | Jake Gordon | MIT |
 | Hextris | [Hextris](https://github.com/Hextris/hextris) | Logan Engstrom, Garrett Finucane, Noah Moroze, Michael Yang | GPL-3.0 |
 
 The FreeStation games Hop Isle, Neon Snake, Orbit Breaker, Pair Pop, Vektor Run and Prism Stack are original works by Lennard Pahl (CC BY-NC 4.0).

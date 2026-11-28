@@ -43,7 +43,7 @@ module.exports = {
       'Wireless (Miracast): press Windows + K or use "Connect wireless display", then pick your TV. The TV must support screen mirroring (Miracast).',
       'Turn on TV mode for bigger text. If edges are cut off, set the border (overscan) to 2–6 %.',
       'Sound plays on the TV automatically with HDMI. Otherwise choose the TV in Settings → Sound.',
-      'Note: FreeStation runs on Windows (and Android). It cannot be installed on a PlayStation or Xbox.',
+      'Note: FreeStation runs on Windows. It cannot be installed on a PlayStation or Xbox.',
     ] },
     publish: { title: 'Publish a game', steps: [
       'Make a folder with your game: index.html, your scripts and images, and a manifest.json (see docs/PUBLISHING.md).',
@@ -101,7 +101,7 @@ module.exports = {
       'Kabellos (Miracast): Windows + K drücken oder "Drahtlosen Bildschirm verbinden", dann den Fernseher wählen. Der Fernseher muss Bildschirmspiegelung (Miracast) können.',
       'TV-Modus einschalten für größere Schrift. Wenn Ränder abgeschnitten sind, den Rand (Overscan) auf 2–6 % stellen.',
       'Ton kommt per HDMI automatisch aus dem Fernseher. Sonst unter Einstellungen → Ton den Fernseher wählen.',
-      'Hinweis: FreeStation läuft unter Windows (und Android). Auf einer PlayStation oder Xbox lässt es sich nicht installieren.',
+      'Hinweis: FreeStation läuft unter Windows. Auf einer PlayStation oder Xbox lässt es sich nicht installieren.',
     ] },
     publish: { title: 'Spiel veröffentlichen', steps: [
       'Einen Ordner mit deinem Spiel anlegen: index.html, Skripte, Bilder und eine manifest.json (siehe docs/PUBLISHING.md).',

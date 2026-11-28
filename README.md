@@ -4,18 +4,17 @@
 
 <img src="logo.svg" width="96" align="right" alt="FreeStation FS logo">
 
-The free game console for **Windows** and **Android**. A black, grey and white console-style home screen with small orange, purple and green accents.
+The free game console for **Windows**. A black, grey and white console-style home screen with small orange, purple and green accents.
 
 ## Download
 
 - **Windows:** get **FreeStation-Setup.zip** from the [latest release](../../releases/latest), unzip it and run **FreeStation-Setup.exe**.
   The setup shows no version number: FreeStation installs the newest version by itself on first start and keeps itself up to date.
-- **Android:** **FreeStation-Mobile.apk** from the same release (allow "install unknown apps"). The Google Play bundle (AAB) is not published here; build and sign it yourself (`cd mobile/android && ./gradlew bundleRelease`).
 
 ## Features
 
 - **Free games only.** Every store game is checked: price 0, free license, no ads, no purchases, no tracking, no internet.
-  One game is preinstalled (Hop Isle); 9 games are in the store, including open-source classics (2048, Block Fall, Hextris).
+  One game is preinstalled (Hop Isle); 9 games are in the store, including open-source classics (2048, Hextris).
 - **Offline:** without internet the store is hidden and installed games keep working.
 - **PC games:** Steam, Epic and Minecraft Launcher are found automatically. Add your own `.exe` or copy a whole game folder from a laptop or USB stick.
 - **Virus scan:** every downloaded or added game is checked with Microsoft Defender first. Scanners can be wrong (false alarm),
@@ -31,7 +30,6 @@ The free game console for **Windows** and **Android**. A black, grey and white c
 - **YouTube** (TV interface, controller-friendly). **chiaki-ng** (PS4/PS5 Remote Play) is shipped with the Windows setup.
 - **44 languages**, system language by default, English as fallback.
 - **Self-updates** (signed, automatic rollback), **WebGPU** graphics for 2D, 2.5D and 3D.
-- **Android:** the same interface with touch controls, a virtual controller and a desktop mode for PC-only games
   (portrait, keyboard + touchpad in the lower half).
 
 ## Controls
@@ -40,7 +38,7 @@ The free game console for **Windows** and **Android**. A black, grey and white c
 |---|---|---|---|
 | Move | Arrow keys | D-pad / left stick | point / swipe |
 | Select / play | Enter | A | click / tap |
-| Back | Esc | B | ‹ button / Android back |
+| Back | Esc | B | ‹ button |
 | Games / PC / YouTube | Page up / down | L1 / R1 | tap the tab |
 | Quick menu (also in games) | F1 or Home | Guide / PS or Start | ☰ |
 | Leave a game | hold Esc | hold Select + Start | ✕ |
@@ -61,10 +59,9 @@ npm start          # run the app (F11 toggles fullscreen)
 npm test           # automated tests
 npm run validate   # check all games
 npm run dist       # dist/FreeStation-Setup.exe and dist/FreeStation-Setup.zip
-cd mobile && npm install && npm run android:init && cd android && ./gradlew assembleDebug   # Android APK
 ```
 
-GitHub Actions builds the Windows setup and the Android APK on every push. A commit message with `[release]` publishes a GitHub release.
+GitHub Actions builds the Windows setup on every push. A commit message with `[release]` publishes a GitHub release.
 
 ## Docs
 

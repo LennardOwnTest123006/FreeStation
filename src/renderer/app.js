@@ -176,7 +176,7 @@
     const list = items();
     let sel = Math.min(S.sel[S.tab] || 0, list.length - 1);
     list.forEach((item, i) => {
-      const tile = btn('tile' + (item.kind !== 'game' ? ' special' : ''), null, () => primary(item), 'shelf');
+      const tile = btn('tile' + (item.kind !== 'game' ? ' special' : ''), null, () => primary(item, i), 'shelf');
       tile.appendChild(tileArt(item)); tile.appendChild(el('span', 'label', itemName(item)));
       tile._onFocus = () => select(i);
       shelf.appendChild(tile);
@@ -198,8 +198,17 @@
   function showError(e) { try { console.error(e); if (S.platform === 'android') toast('⚠ ' + String(e && e.message || e).slice(0, 160)); } catch (x) { /* egal */ } }
   window.addEventListener('error', (ev) => showError(ev.error || ev.message));
   window.addEventListener('unhandledrejection', (ev) => showError(ev.reason));
-  function primary(item) {
-    if (item.kind === 'game') launch(item.g);
+  // Spiel antippen/anklicken: erst Infos anzeigen (Lizenz, Erfolge, Rangliste), gestartet wird erst mit "Spielen".
+  function focusPlay() { const pb = $('info').querySelector('.actions .btn'); if (pb) setFocus(pb); }
+  function showGameInfo(g) {
+    closeQuick(true);
+    if (S.inGame) quitGame();
+    S.tab = 'games'; showPage('home');
+    const i = items().findIndex((x) => x.kind === 'game' && x.g.id === g.id);
+    if (i >= 0) { S.sel.games = i; renderHome(); [...$('shelf').children][i] && setFocus($('shelf').children[i], true); focusPlay(); }
+  }
+  function primary(item, i) {
+    if (item.kind === 'game' || item.kind === 'pc') { select(i); focusPlay(); return; }
     else if (item.kind === 'store') showPage('store');
     else if (item.kind === 'media') openMedia(item.m);
     else if (item.kind === 'library') showPage('library');
@@ -220,6 +229,7 @@
       const g = item.g;
       if (g.logo) { const im = el('img', 'logo'); im.src = g.logo; im.alt = g.title; box.appendChild(im); } else box.appendChild(el('div', 'name', g.title));
       meta.appendChild(el('span', 'pill free', t('free')));
+      if (g.license) meta.appendChild(el('span', 'pill lic', '© ' + g.license));
       if (g.graphics) { meta.appendChild(el('span', 'pill', dimLabel(g))); meta.appendChild(el('span', 'pill gpu', g.graphics.api === 'webgpu' ? 'WebGPU' : g.graphics.api)); }
       meta.appendChild(el('span', '', g.author)); meta.appendChild(el('span', 'sep', '·'));
       meta.appendChild(el('span', '', (g.ageRating || 0) + '+')); meta.appendChild(el('span', 'sep', '·'));
@@ -317,7 +327,7 @@
   document.querySelectorAll('[data-back]').forEach((b) => { b._act = back; b.dataset.group = 'head'; });
 
   /* Filter: Handy, nur PC, Touch, Controller, Tastatur/Maus */
-  const FILTERS = ['all', 'mobile', 'desktopOnly', 'touch', 'gamepad', 'kbm'];
+  const FILTERS = ['all', 'touch', 'gamepad', 'kbm'];
   function matchFilter(g, f) {
     const pl = g.platforms || ['desktop'], c = g.controls || [];
     if (f === 'mobile') return pl.includes('mobile');
@@ -342,7 +352,7 @@
     const list = S.games.filter((g) => matchFilter(g, S.filter.lib || 'all'));
     if (!list.length) grid.appendChild(el('div', 'store-empty', '–'));
     list.forEach((g, i) => {
-      const c = btn('lib-card', null, () => launch(g), 'lib');
+      const c = btn('lib-card', null, () => showGameInfo(g), 'lib');
       if (i === 0) c.dataset.default = '1';
       const cover = el('div', 'cover');
       if (g.icon) { const im = el('img'); im.src = g.icon; im.alt = ''; cover.appendChild(im); }
@@ -624,7 +634,7 @@
     const tt = el('div', 'q-title', t('games')); tt.appendChild(el('small', '', String(S.games.length))); q.appendChild(tt);
     const games = el('div', 'q-games');
     S.games.forEach((g) => {
-      const b = btn('q-game', null, () => { if (S.inGame) quitGame(); launch(g); }, 'qgames');
+      const b = btn('q-game', null, () => showGameInfo(g), 'qgames');
       if (g.icon) { const im = el('img'); im.src = g.icon; im.alt = g.title; b.appendChild(im); }
       b.title = g.title; games.appendChild(b);
     });
@@ -1019,7 +1029,7 @@
   }
   async function storeAction(sg, force) {
     const state = storeState(sg);
-    if (state === 'installed' && !force) { const g = S.games.find((x) => x.id === sg.id); if (g) launch(g); return; }
+    if (state === 'installed' && !force) { const g = S.games.find((x) => x.id === sg.id); if (g) showGameInfo(g); return; }
     if (S.installing[sg.id]) return;
     S.installing[sg.id] = true; renderStore();
     const r = await window.fsapi.storeInstall(sg.id, force === true);
@@ -1042,7 +1052,6 @@
     if (!c.length || c.includes('gamepad')) ctl.appendChild(svgEl(I.pad));
     if (!c.length || c.includes('mouse') || c.includes('keyboard')) ctl.appendChild(svgEl(I.mouse));
     if (c.includes('touch')) ctl.appendChild(el('b', '', '👆'));
-    if (pl.includes('mobile')) ctl.appendChild(el('b', '', '📱'));
     return ctl;
   }
   // Virenscanner hat etwas gefunden: warnen, aber der Nutzer entscheidet (Scanner können sich irren).
@@ -1209,6 +1218,12 @@
     const kv = el('dl', 'kv');
     [['FreeStation', S.version], [t('impressum'), 'Lennard Pahl'], ['E-Mail', 'lenny.to.p@proton.me']].forEach(([k, v]) => { kv.appendChild(el('dt', '', k)); kv.appendChild(el('dd', '', v)); });
     body.appendChild(kv);
+    // Lizenzen der Spiele
+    body.appendChild(el('h3', 'legal-h', t('gamesLicenses')));
+    const gl = el('div', 'legal'); 
+    S.games.forEach((g) => gl.appendChild(el('p', 'legal-row', g.title + '  ·  ' + g.author + '  ·  ' + (g.license || '?') + '  ·  v' + g.version)));
+    (S.storeGames || []).filter((sg) => !S.games.some((g) => g.id === sg.id)).forEach((sg) => gl.appendChild(el('p', 'legal-row', sg.title + '  ·  ' + sg.author + '  ·  ' + (sg.license || '?') + '  (' + t('store') + ')')));
+    body.appendChild(gl);
     const md = await window.fsapi.legal();
     if (S.setCat !== 'about') return;
     const doc = el('div', 'legal');
