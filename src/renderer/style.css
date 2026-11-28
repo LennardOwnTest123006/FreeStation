@@ -125,6 +125,7 @@ img { -webkit-user-drag: none; }
 .set-body h2 { margin: 0 0 4px; font-size: 24px; font-weight: 600; }
 .set-body .note { color: var(--muted); font-size: 15px; margin: 0; line-height: 1.5; }
 .row-opt { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 14px 18px; border-radius: 10px; background: var(--panel); text-align: start; width: 100%; font-size: 18px; }
+.row-opt > .radio + span { flex: 1; text-align: start; }
 .row-opt .val { color: var(--muted); font-size: 16px; }
 .row-opt.focused { background: #fff; color: #000; }
 .row-opt.focused .val { color: #333; }
@@ -167,6 +168,9 @@ img { -webkit-user-drag: none; }
 [dir=rtl] #quick { animation-name: slideInR; }
 @keyframes slideIn { from { transform: translateX(-30px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes slideInR { from { transform: translateX(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+.q-clock { display: flex; flex-direction: column; gap: 2px; }
+.q-clock b { font-size: 54px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1; }
+.q-clock span { color: var(--muted); font-size: 16px; }
 .q-icons { display: flex; justify-content: space-between; }
 .q-icon { width: 58px; height: 52px; display: grid; place-items: center; border-radius: 10px; position: relative; color: #fff; }
 .q-icon svg { width: 28px; height: 28px; }
@@ -215,17 +219,17 @@ img { -webkit-user-drag: none; }
 
 /* Meldungen */
 #notes { position: fixed; z-index: 96; top: 22px; inset-inline-end: 22px; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
-.note { width: 380px; display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 14px; background: rgba(34, 34, 40, .96); backdrop-filter: blur(20px); box-shadow: 0 16px 50px rgba(0, 0, 0, .55); animation: noteIn .4s var(--ease) both; }
-.note.out { animation: noteOut .35s ease both; }
-.note .ic { width: 48px; height: 48px; border-radius: 10px; flex: none; display: grid; place-items: center; background: rgba(255, 255, 255, .1); overflow: hidden; }
-.note .ic img { width: 100%; height: 100%; object-fit: cover; }
-.note .ic svg { width: 28px; height: 28px; color: #fff; }
-.note .ic.gold { background: linear-gradient(135deg, #ff8a1f, #8b5cf6); }
-.note b { display: block; font-size: 16px; font-weight: 600; }
-.note span { display: block; font-size: 14px; color: var(--muted); margin-top: 2px; }
+.notice { width: 380px; display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 14px; background: rgba(34, 34, 40, .96); backdrop-filter: blur(20px); box-shadow: 0 16px 50px rgba(0, 0, 0, .55); animation: noteIn .4s var(--ease) both; }
+.notice.out { animation: noteOut .35s ease both; }
+.notice .ic { width: 48px; height: 48px; border-radius: 10px; flex: none; display: grid; place-items: center; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.notice .ic img { width: 100%; height: 100%; object-fit: cover; }
+.notice .ic svg { width: 28px; height: 28px; color: #fff; }
+.notice .ic.gold { background: linear-gradient(135deg, #ff8a1f, #8b5cf6); }
+.notice b { display: block; font-size: 16px; font-weight: 600; }
+.notice span { display: block; font-size: 14px; color: var(--muted); margin-top: 2px; }
 @keyframes noteIn { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes noteOut { to { transform: translateX(40px); opacity: 0; } }
-[dir=rtl] .note { animation-name: noteInR; }
+[dir=rtl] .notice { animation-name: noteInR; }
 @keyframes noteInR { from { transform: translateX(-40px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* Erfolge-Karte */

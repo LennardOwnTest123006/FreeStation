@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('fsapi', {
   boot: () => ipcRenderer.invoke('fs:boot'),
   setSettings: (patch) => ipcRenderer.invoke('fs:set-settings', patch),
   gpu: () => ipcRenderer.invoke('fs:gpu'),
+  system: () => ipcRenderer.invoke('fs:system'),
   restart: () => ipcRenderer.invoke('fs:restart'),
   setFullscreen: (on) => ipcRenderer.invoke('fs:set-fullscreen', on),
   gameOpen: (open) => ipcRenderer.invoke('fs:game-open', open),

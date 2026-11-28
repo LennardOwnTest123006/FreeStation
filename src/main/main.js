@@ -16,7 +16,7 @@ const CHIAKI_URL = 'https://github.com/chiaki-ng/chiaki-ng';
 
 /* ---------- Einstellungen ---------- */
 const DEFAULTS = { lang: 'system', sound: true, fullscreen: true, renderer: 'auto', highPerf: true, tutorialDone: false, chiakiPath: '',
-  vibration: true, vibStrength: 'medium', uiHaptics: true, saves: {}, achievements: {}, stats: {} };
+  vibration: true, vibStrength: 'medium', uiHaptics: true, clock: 'system', saves: {}, achievements: {}, stats: {} };
 function readSettings() {
   try { return Object.assign({}, DEFAULTS, JSON.parse(fs.readFileSync(settingsFile(), 'utf8'))); }
   catch (e) { return Object.assign({}, DEFAULTS); }
@@ -25,7 +25,16 @@ function writeSettings(s) {
   try { fs.mkdirSync(path.dirname(settingsFile()), { recursive: true }); fs.writeFileSync(settingsFile(), JSON.stringify(s, null, 1)); }
   catch (e) { console.error('Einstellungen nicht gespeichert:', e.message); }
 }
-function effectiveLang(s) { return s.lang === 'system' || !locales[s.lang] ? resolveLang(app.getLocale()) : s.lang; }
+// System-Sprache: die bevorzugten Windows-Sprachen der Reihe nach, die erste, die FreeStation kann.
+function systemLang() {
+  let list = [];
+  try { list = app.getPreferredSystemLanguages() || []; } catch (e) {}
+  for (const l of list) { const r = resolveLang(l); if (r !== 'en' || /^en/i.test(l)) return r; }
+  return resolveLang(app.getLocale());
+}
+// Regionales Format (Uhrzeit, Datum) aus den Windows-Einstellungen, z. B. de-DE = 24 Stunden.
+function systemLocale() { try { return app.getSystemLocale() || app.getLocale(); } catch (e) { return app.getLocale(); } }
+function effectiveLang(s) { return s.lang === 'system' || !locales[s.lang] ? systemLang() : s.lang; }
 
 /* ---------- Grafik: vor dem Start setzen ---------- */
 // WebGPU ist die Grafik der Spiele. Es läuft auf Vulkan, Direct3D 12 oder Metal (je nach System und Treiber).
@@ -174,7 +183,7 @@ function createWindow() {
 function setupIpc() {
   ipcMain.handle('fs:boot', () => {
     const s = readSettings();
-    return { settings: s, lang: effectiveLang(s), systemLang: resolveLang(app.getLocale()), locales, gameKeys: GAME_KEYS,
+    return { settings: s, lang: effectiveLang(s), systemLang: systemLang(), systemLocale: systemLocale(), locales, gameKeys: GAME_KEYS,
       games: gameList(), apps: appList(), fullscreen: win ? win.isFullScreen() : false, version: app.getVersion(), platform: process.platform };
   });
   ipcMain.handle('fs:set-settings', (_e, patch) => {
@@ -183,6 +192,7 @@ function setupIpc() {
       if (typeof patch.lang === 'string' && (patch.lang === 'system' || locales[patch.lang])) s.lang = patch.lang;
       for (const k of ['sound', 'fullscreen', 'highPerf', 'tutorialDone', 'vibration', 'uiHaptics']) if (typeof patch[k] === 'boolean') s[k] = patch[k];
       if (['low', 'medium', 'high'].includes(patch.vibStrength)) s.vibStrength = patch.vibStrength;
+      if (['system', '24', '12'].includes(patch.clock)) s.clock = patch.clock;
       if (patch.renderer === 'auto' || patch.renderer === 'vulkan') s.renderer = patch.renderer;
     }
     writeSettings(s);
@@ -194,6 +204,7 @@ function setupIpc() {
     const dev = (info.gpuDevice || []).find((d) => d.active) || (info.gpuDevice || [])[0] || {};
     return { status: app.getGPUFeatureStatus(), device: dev, renderer: readSettings().renderer, running: boot.renderer, highPerf: boot.highPerf };
   });
+  ipcMain.handle('fs:system', () => ({ systemLang: systemLang(), locale: systemLocale(), lang: effectiveLang(readSettings()) }));
   ipcMain.handle('fs:restart', () => { app.relaunch(); app.exit(0); });
   ipcMain.handle('fs:set-fullscreen', (_e, on) => { if (win) win.setFullScreen(!!on); return win ? win.isFullScreen() : false; });
   ipcMain.handle('fs:game-open', (_e, open) => { gameOpen = !!open; if (!gameOpen && escTimer) { clearTimeout(escTimer); escTimer = null; } });

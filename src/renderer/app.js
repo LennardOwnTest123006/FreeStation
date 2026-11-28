@@ -345,6 +345,12 @@
       body.appendChild(toggleRow(t('fullscreen') + '  (F11)', S.fullscreen, async () => {
         S.fullscreen = await window.fsapi.setFullscreen(!S.fullscreen); await saveSettings({ fullscreen: S.fullscreen }); renderSetBody(); refocus();
       }));
+      const sample = (fmt) => { const keep = S.settings.clock; S.settings.clock = fmt; const x = clockText(new Date(2026, 0, 1, 14, 30)); S.settings.clock = keep; return x; };
+      body.appendChild(el('p', 'note', '🕒 ' + clockText(new Date(), true)));
+      [['system', t('systemDefault')], ['24', '24 h'], ['12', '12 h']].forEach(([id, label]) => {
+        const r = optRow(label, sample(id), async () => { await saveSettings({ clock: id }); tickClock(); renderSetBody(); refocus(); }, (S.settings.clock || 'system') === id ? 'chosen' : '');
+        r.insertBefore(el('i', 'radio'), r.firstChild); body.appendChild(r);
+      });
       body.appendChild(el('p', 'note', t('renderer')));
       [['auto', t('auto') + ' · WebGPU (Vulkan / D3D12)'], ['vulkan', 'Vulkan']].forEach(([id, label]) => {
         const r = optRow(label, null, async () => { await saveSettings({ renderer: id }); renderSetBody(); refocus(); }, S.settings.renderer === id ? 'chosen' : '');
@@ -454,6 +460,7 @@
     top.appendChild(qIcon(I.upload, t('publish'), () => { quitGame(); closeQuick(); showPage('publish'); }));
     top.appendChild(qIcon(I.power, t('quit'), () => window.fsapi.quit()));
     q.appendChild(top);
+    const qc = el('div', 'q-clock'); qc.id = 'qClock'; qc.appendChild(el('b', '', clockText(new Date()))); qc.appendChild(el('span', '', dateText(new Date()))); q.appendChild(qc);
     if (S.inGame) {
       const g = S.inGame;
       const qt = el('div', 'q-title', g.title);
@@ -531,10 +538,34 @@
     const h = $('hints'); h.textContent = '';
     [[glyph('a'), 'OK'], [glyph('b'), t('back')], ['F1', t('home')]].forEach(([k, l]) => { const s = el('span'); s.appendChild(el('b', '', k)); s.appendChild(document.createTextNode(l)); h.appendChild(s); });
   }
-  function tickClock() {
-    let s; try { s = new Date().toLocaleTimeString(S.lang, { hour: '2-digit', minute: '2-digit' }); } catch (e) { s = new Date().toLocaleTimeString(); }
-    $('clock').textContent = s;
+  function clockText(d, withSec) {
+    const o = { hour: '2-digit', minute: '2-digit' };
+    if (S.settings.clock === '24') o.hourCycle = 'h23'; else if (S.settings.clock === '12') { o.hourCycle = 'h12'; o.hour = 'numeric'; }
+    if (withSec) o.second = '2-digit';
+    const loc = !S.settings.clock || S.settings.clock === 'system' ? S.systemLocale : S.lang;
+    try { return new Intl.DateTimeFormat(loc || undefined, o).format(d); } catch (e) { return d.toLocaleTimeString(); }
   }
+  function dateText(d) { try { return new Intl.DateTimeFormat(S.lang, { weekday: 'long', day: 'numeric', month: 'long' }).format(d); } catch (e) { return d.toDateString(); } }
+  // Uhr: genau zum Minutenwechsel aktualisieren, nach Systemzeit und Zeitzone von Windows.
+  let clockTimer = null;
+  function tickClock() {
+    const d = new Date();
+    $('clock').textContent = clockText(d);
+    const qc = document.getElementById('qClock'); if (qc) { qc.firstChild.textContent = clockText(d); qc.lastChild.textContent = dateText(d); }
+    clearTimeout(clockTimer); clockTimer = setTimeout(tickClock, 60000 - (d.getSeconds() * 1000 + d.getMilliseconds()) + 30);
+  }
+  // System-Standard folgt Windows automatisch (Sprache und Uhrzeit-Format), auch ohne Neustart.
+  async function syncSystem() {
+    try {
+      const r = await window.fsapi.system();
+      S.systemLocale = r.locale; S.systemLang = r.systemLang;
+      if (S.settings.lang === 'system' && r.lang !== S.lang && !S.inGame) { S.lang = r.lang; applyLang(); renderAll(); }
+      tickClock();
+    } catch (e) { /* nichts */ }
+  }
+  window.addEventListener('focus', syncSystem);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncSystem(); });
+
   let toastTimer = null;
   function toast(msg) { const n = $('toast'); n.textContent = msg; n.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { n.hidden = true; }, 2800); }
 
@@ -672,7 +703,7 @@
 
   /* ---------- Meldungen oben rechts ---------- */
   function notify(icon, title, sub, gold) {
-    const n = el('div', 'note'); const ic = el('div', 'ic' + (gold ? ' gold' : ''));
+    const n = el('div', 'notice'); const ic = el('div', 'ic' + (gold ? ' gold' : ''));
     if (icon && icon.startsWith('<svg')) ic.appendChild(svgEl(icon)); else if (icon) { const im = el('img'); im.src = icon; im.alt = ''; ic.appendChild(im); }
     n.appendChild(ic); const tx = el('div'); tx.appendChild(el('b', '', title)); if (sub) tx.appendChild(el('span', '', sub)); n.appendChild(tx);
     $('notes').appendChild(n);
@@ -754,9 +785,9 @@
   }
 
   window.fsapi.boot().then(async (d) => {
-    S.settings = d.settings; S.lang = d.lang; S.systemLang = d.systemLang; S.locales = d.locales; S.gameKeys = d.gameKeys;
+    S.settings = d.settings; S.lang = d.lang; S.systemLang = d.systemLang; S.systemLocale = d.systemLocale; S.locales = d.locales; S.gameKeys = d.gameKeys;
     S.games = d.games; S.apps = d.apps; S.fullscreen = d.fullscreen; S.version = d.version; S.platform = d.platform;
-    applyLang(); tickClock(); setInterval(tickClock, 10000); hints();
+    applyLang(); tickClock(); setInterval(syncSystem, 30000); hints();
     requestAnimationFrame(padLoop);
     sfx.boot();
     setTimeout(finishBoot, matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 2400);

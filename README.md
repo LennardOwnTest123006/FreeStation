@@ -8,8 +8,9 @@ mit kleinen Akzenten in Orange, Lila und Grün.
 - **Nur Gratis-Spiele.** Jedes Spiel wird geprüft: Preis 0, freie Lizenz, keine Werbung, keine Käufe, kein Tracking, kein Internet.
 - **Läuft als App auf dem Windows-Desktop** (kein Betriebssystem-Wechsel), startet im **Vollbild**. Spiele laufen **direkt im Fenster**.
 - **GPU-Grafik mit WebGPU** für 2D, 2.5D und 3D (kein WebGL). WebGPU nutzt je nach PC Vulkan oder Direct3D 12.
-- **44 Sprachen** plus **System-Standard**, auch Rechts-nach-links (Arabisch, Hebräisch, Persisch, Urdu).
+- **44 Sprachen** plus **System-Standard** (folgt Windows automatisch, auch ohne Neustart), auch Rechts-nach-links (Arabisch, Hebräisch, Persisch, Urdu).
 - **Steuerung** per Controller, Tastatur oder Maus. **Einführung** beim ersten Start.
+- **Uhr** nach Windows-Zeitzone und -Format (24 h oder 12 h), umschaltbar unter Anzeige & Grafik. Großes Datum und Uhrzeit im Schnellmenü.
 - **Controller:** Erkennt Controller automatisch (USB oder Bluetooth) mit Meldung oben rechts. Die Seite **Einstellungen → Controller** hat einen Live-Tastentest
   und einen Vibrationstest. Die Tasten-Symbole passen sich an (A/B oder ✕/○).
 - **Vibration:** Alle Spiele vibrieren bei Treffern, Punkten und Sprüngen. Die Stärke ist einstellbar (schwach, mittel, stark), dazu kommt auf Wunsch ein leichtes Vibrieren in den Menüs.
@@ -26,11 +27,21 @@ npm test           # 35 Tests
 npm run validate   # alle Spiele in games/ prüfen
 ```
 
-### Windows-Installer
+### Windows-Installer (FreeStation-Setup.exe)
 
-Der Installer (`FreeStation Setup x.y.z.exe`) und eine Portable-Version entstehen automatisch auf GitHub:
-Actions → „Windows-Installer bauen“ → Artefakt **FreeStation-Windows**. Mit einem Tag `v0.3.0` wird daraus ein Release.
-Lokal auf Windows: `npm run dist` (Ergebnis in `dist/`).
+```bash
+npm run dist       # baut dist/FreeStation-Setup-<version>.exe (läuft auf Windows, Linux und macOS, kein Wine nötig)
+```
+
+Der Installer hat einen modernen Assistenten in über 40 Sprachen (automatisch nach Windows), installiert **ohne Admin-Rechte**
+nach `%LOCALAPPDATA%\Programs\FreeStation`, legt Desktop- und Startmenü-Verknüpfung an, erscheint unter „Apps & Features“
+und hat ein Deinstallationsprogramm. Einstellungen und Spielstände in `%APPDATA%\FreeStation` bleiben beim Deinstallieren erhalten.
+
+Automatisch auf GitHub: Jeder Push baut den Installer (Actions → „Windows-Installer bauen“ → Artefakt **FreeStation-Setup**).
+Ein Tag `v0.4.0` macht daraus ein Release mit Download.
+
+Da der Installer nicht digital signiert ist, zeigt Windows SmartScreen beim ersten Start „Der Computer wurde durch Windows geschützt“.
+Dann auf **Weitere Informationen → Trotzdem ausführen** klicken.
 
 ## Bedienung
 
