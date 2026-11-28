@@ -34,10 +34,22 @@ jobs:
           path: |
             dist/FreeStation-Setup.exe
             dist/FreeStation-Setup.zip
-      - name: Release veröffentlichen (nur bei Tag v*)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Version lesen
+        id: ver
+        shell: bash
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Release veröffentlichen (bei Tag v* oder Commit mit [release])
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[release]'))
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: FreeStation
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          body: |
+            FreeStation – die Gratis-Spielekonsole für Windows.
+            Download: **FreeStation-Setup.zip** (entpacken, FreeStation-Setup.exe starten).
+            FreeStation installiert beim ersten Start automatisch die neueste Version.
           files: |
             dist/FreeStation-Setup.exe
             dist/FreeStation-Setup.zip
