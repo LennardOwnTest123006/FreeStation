@@ -37,7 +37,9 @@ jobs:
           ls vendor/chiaki-ng | head
       - name: App packen und FreeStation-Setup.exe bauen
         run: |
-          npx electron-builder --win nsis --x64 --publish never
+          # electron-builder packt die App und lädt NSIS herunter. Sein eigener NSIS-Schritt stößt sich an build/installer.nsi
+          # (erwartet, harmlos); den echten Installer baut danach tools/build-installer.js aus dist/win-unpacked.
+          npx electron-builder --win nsis --x64 --publish never; if (-not (Test-Path dist/win-unpacked/FreeStation.exe)) { exit 1 }
           node tools/build-installer.js
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
