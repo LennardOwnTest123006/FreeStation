@@ -7,7 +7,7 @@ const path = require('path');
 const { validateGame } = require('../src/shared/validate-game');
 
 const GOOD = {
-  id: 'test-game', title: { en: 'Test' }, description: { en: 'A test game' }, version: '1.0.0', author: 'Me',
+  id: 'test-game', title: 'Test', description: { en: 'A test game' }, version: '1.0.0', author: 'Me',
   entry: 'index.html', free: true, price: 0, license: 'MIT', assetsLicense: 'MIT', ageRating: 0, languages: ['en'],
 };
 
@@ -47,6 +47,21 @@ test('Bezahl-Bausteine werden erkannt', () => { assert.match(errs(makeGame({}, {
 test('Internet-Zugriff wird abgelehnt', () => { assert.match(errs(makeGame({}, { 'a.js': "fetch('https://example.org/data')" })), /Internet/); });
 test('externe Skripte im HTML werden abgelehnt', () => {
   assert.match(errs(makeGame({}, { 'index.html': '<script src="https://cdn.example/x.js"></script>' })), /Internet/);
+});
+test('übersetzter Titel wird abgelehnt (Name bleibt Name)', () => { assert.match(errs(makeGame({ title: { en: 'X', de: 'Y' } })), /title/); });
+test('ungültige graphics-Angabe wird abgelehnt', () => { assert.match(errs(makeGame({ graphics: { api: 'webgl', dimensions: '3d' } })), /graphics/); });
+test('gültige graphics-Angabe wird angenommen', () => { assert.equal(validateGame(makeGame({ graphics: { api: 'webgpu', dimensions: '2.5d' } })).ok, true); });
+test('fehlendes Banner-Bild wird abgelehnt', () => { assert.match(errs(makeGame({ banner: 'banner.png' })), /banner/); });
+test('Spiel-Übersetzungen werden geprüft', () => {
+  const dir = makeGame();
+  fs.mkdirSync(path.join(dir, 'locales'));
+  fs.writeFileSync(path.join(dir, 'locales', 'de.json'), JSON.stringify({ jump: 'Springen' }));
+  assert.equal(validateGame(dir).ok, true);
+  fs.writeFileSync(path.join(dir, 'locales', 'fr.json'), JSON.stringify({ jump: 5 }));
+  assert.match(errs(dir), /fr\.json/);
+  fs.unlinkSync(path.join(dir, 'locales', 'fr.json'));
+  fs.writeFileSync(path.join(dir, 'locales', 'deutsch.json'), '{}');
+  assert.match(errs(dir), /Sprachcode/);
 });
 test('fehlendes manifest wird abgelehnt', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fsg-'));

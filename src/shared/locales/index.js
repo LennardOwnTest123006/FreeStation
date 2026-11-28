@@ -5,6 +5,8 @@
  * Fehlt ein Schlüssel, nutzt FreeStation automatisch Englisch (siehe t()).
  */
 const locales = Object.assign({}, require('./part1'), require('./part2'));
+const v2 = require('./part3');
+for (const code of Object.keys(locales)) Object.assign(locales[code], v2[code] || {});
 const RTL = new Set(['ar', 'he', 'fa', 'ur']);
 
 /** Wählt die beste passende Sprache für einen Code wie "de-AT" oder "zh-Hant-TW". */
@@ -26,4 +28,7 @@ function t(lang, key) {
 
 function isRtl(lang) { return RTL.has(resolveLang(lang).split('-')[0]); }
 
-module.exports = { locales, resolveLang, t, isRtl, RTL };
+// Texte, die FreeStation jedem Spiel mitgibt, damit Spiele nichts selbst übersetzen müssen.
+const GAME_KEYS = ['score', 'best', 'start', 'gameOver', 'win', 'level', 'lives', 'moves', 'paused'];
+
+module.exports = { locales, resolveLang, t, isRtl, RTL, GAME_KEYS };

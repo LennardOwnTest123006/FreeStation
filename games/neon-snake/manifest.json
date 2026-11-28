@@ -1,11 +1,11 @@
 {
   "id": "neon-snake",
-  "title": { "en": "Neon Snake", "de": "Neon-Schlange" },
+  "title": "Neon Snake",
   "description": {
-    "en": "Eat the glowing orbs, grow longer, don't crash. Pure arcade.",
-    "de": "Sammle die leuchtenden Kugeln, werde länger, crashe nicht. Reines Arcade."
+    "en": "Eat the glowing orbs, grow longer, never hit the wall. Pure arcade in neon green.",
+    "de": "Sammle die leuchtenden Kugeln, werde länger und triff nie die Wand. Arcade pur in Neongrün."
   },
-  "version": "1.0.0",
+  "version": "2.0.0",
   "author": "FreeStation",
   "entry": "index.html",
   "free": true,
@@ -13,7 +13,23 @@
   "license": "MIT",
   "assetsLicense": "MIT",
   "ageRating": 0,
-  "languages": ["all"],
-  "tags": ["arcade", "classic"],
-  "controls": ["keyboard", "gamepad"]
+  "graphics": {
+    "api": "webgpu",
+    "dimensions": "2d"
+  },
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "logo": "logo.svg",
+  "languages": [
+    "all"
+  ],
+  "tags": [
+    "arcade",
+    "classic"
+  ],
+  "controls": [
+    "gamepad",
+    "keyboard",
+    "mouse"
+  ]
 }

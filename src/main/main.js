@@ -1,19 +1,55 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, protocol, dialog, Menu, session } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, dialog, Menu, session, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const { spawn } = require('child_process');
 const { validateGame } = require('../shared/validate-game');
-const { locales, resolveLang } = require('../shared/locales');
+const { locales, resolveLang, GAME_KEYS } = require('../shared/locales');
+
+// Eigener Datenordner für Tests (FS_USER_DATA), sonst der normale Windows-Ordner (%APPDATA%\FreeStation).
+if (process.env.FS_USER_DATA) app.setPath('userData', process.env.FS_USER_DATA);
+
+const BUNDLED_DIR = path.join(__dirname, '..', '..', 'games');
+const userGamesDir = () => path.join(app.getPath('userData'), 'games');
+const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
+const CHIAKI_URL = 'https://github.com/chiaki-ng/chiaki-ng';
+
+/* ---------- Einstellungen ---------- */
+const DEFAULTS = { lang: 'system', sound: true, fullscreen: true, renderer: 'auto', highPerf: true, tutorialDone: false, chiakiPath: '', saves: {} };
+function readSettings() {
+  try { return Object.assign({}, DEFAULTS, JSON.parse(fs.readFileSync(settingsFile(), 'utf8'))); }
+  catch (e) { return Object.assign({}, DEFAULTS); }
+}
+function writeSettings(s) {
+  try { fs.mkdirSync(path.dirname(settingsFile()), { recursive: true }); fs.writeFileSync(settingsFile(), JSON.stringify(s, null, 1)); }
+  catch (e) { console.error('Einstellungen nicht gespeichert:', e.message); }
+}
+function effectiveLang(s) { return s.lang === 'system' || !locales[s.lang] ? resolveLang(app.getLocale()) : s.lang; }
+
+/* ---------- Grafik: vor dem Start setzen ---------- */
+// WebGPU ist die Grafik der Spiele. Es läuft auf Vulkan, Direct3D 12 oder Metal (je nach System und Treiber).
+// "Vulkan" schaltet zusätzlich Chromiums eigene Grafik (ANGLE + Compositor) auf Vulkan.
+const boot = readSettings();
+const features = [];
+app.commandLine.appendSwitch('enable-unsafe-webgpu');
+if (process.platform === 'linux') features.push('Vulkan');
+if (boot.renderer === 'vulkan') {
+  features.push('Vulkan', 'VulkanFromANGLE', 'DefaultANGLEVulkan');
+  app.commandLine.appendSwitch('use-angle', 'vulkan');
+  app.commandLine.appendSwitch('use-vulkan');
+}
+if (boot.highPerf) {
+  app.commandLine.appendSwitch('force_high_performance_gpu');
+  app.commandLine.appendSwitch('disable-renderer-backgrounding');
+  app.commandLine.appendSwitch('disable-background-timer-throttling');
+}
+if (features.length) app.commandLine.appendSwitch('enable-features', [...new Set(features)].join(','));
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 // Spiele-Dateien werden über fsgame://<id>/<datei> geladen: in einer Sandbox, ohne Internet.
 protocol.registerSchemesAsPrivileged([
   { scheme: 'fsgame', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
 ]);
-app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
-
-const BUNDLED_DIR = path.join(__dirname, '..', '..', 'games');
-const userGamesDir = () => path.join(app.getPath('userData'), 'games');
-const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -21,7 +57,7 @@ const MIME = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif',
   '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav',
   '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.otf': 'font/otf', '.wasm': 'application/wasm',
-  '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.wgsl': 'text/plain; charset=utf-8',
 };
 // Spiele dürfen nur auf sich selbst zugreifen. Kein Internet = keine Werbung, kein Tracking.
 const GAME_CSP = "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; " +
@@ -33,22 +69,10 @@ let gameOpen = false;
 let escTimer = null;
 let games = new Map(); // id -> { dir, manifest, source }
 
-/* ---------- Einstellungen ---------- */
-function readSettings() {
-  const defaults = { lang: resolveLang(app.getLocale()), sound: true, fullscreen: true, saves: {} };
-  try { return Object.assign(defaults, JSON.parse(fs.readFileSync(settingsFile(), 'utf8'))); }
-  catch (e) { return defaults; }
-}
-function writeSettings(s) {
-  try { fs.mkdirSync(path.dirname(settingsFile()), { recursive: true }); fs.writeFileSync(settingsFile(), JSON.stringify(s)); }
-  catch (e) { console.error('Einstellungen nicht gespeichert:', e.message); }
-}
-
 /* ---------- Spiele finden und prüfen ---------- */
 function scanGames() {
   const found = new Map();
-  const roots = [[BUNDLED_DIR, 'bundled'], [userGamesDir(), 'user']];
-  for (const [root, source] of roots) {
+  for (const [root, source] of [[BUNDLED_DIR, 'bundled'], [userGamesDir(), 'user']]) {
     if (!fs.existsSync(root)) continue;
     for (const e of fs.readdirSync(root, { withFileTypes: true })) {
       if (!e.isDirectory()) continue;
@@ -63,22 +87,52 @@ function scanGames() {
 }
 function publicGame(id, g) {
   const m = g.manifest;
-  const hasIcon = ['icon.svg', 'icon.png', 'icon.jpg', 'icon.webp', 'thumbnail.png', 'thumbnail.jpg']
-    .find((f) => fs.existsSync(path.join(g.dir, f)));
+  const url = (f) => (f && fs.existsSync(path.join(g.dir, f)) ? `fsgame://${id}/${f.split('/').map(encodeURIComponent).join('/')}` : null);
+  const icon = m.icon || ['icon.svg', 'icon.png', 'icon.jpg', 'icon.webp', 'thumbnail.png'].find((f) => fs.existsSync(path.join(g.dir, f)));
+  const ldir = path.join(g.dir, 'locales');
+  const own = fs.existsSync(ldir) ? fs.readdirSync(ldir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)) : [];
   return {
     id, title: m.title, description: m.description, author: m.author, version: m.version, license: m.license,
-    ageRating: m.ageRating, tags: m.tags || [], entry: m.entry, source: g.source,
-    icon: hasIcon ? `fsgame://${id}/${hasIcon}` : null,
+    ageRating: m.ageRating, tags: m.tags || [], entry: m.entry, source: g.source, controls: m.controls || [],
+    graphics: m.graphics || null, locales: own,
+    icon: url(icon), banner: url(m.banner), logo: url(m.logo),
   };
+}
+const gameList = () => [...games].map(([id, g]) => publicGame(id, g));
+
+/* ---------- Apps: chiaki-ng (Remote Play) ----------
+ * chiaki-ng ist ein eigenes, freies Programm (AGPL-3.0). FreeStation enthält keinen Code davon,
+ * es startet das installierte Programm nur, so wie ein Startmenü. */
+function chiakiCandidates() {
+  const s = readSettings();
+  const list = [];
+  if (s.chiakiPath) list.push({ cmd: s.chiakiPath, args: [] });
+  if (process.platform === 'win32') {
+    for (const base of [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs')]) {
+      if (base) list.push({ cmd: path.join(base, 'chiaki-ng', 'chiaki.exe'), args: [] });
+    }
+  } else if (process.platform === 'darwin') {
+    list.push({ cmd: '/Applications/chiaki-ng.app/Contents/MacOS/chiaki', args: [] });
+  } else {
+    list.push({ cmd: '/usr/bin/chiaki', args: [] }, { cmd: '/usr/local/bin/chiaki', args: [] });
+    const flat = ['/var/lib/flatpak/app/io.github.streetpea.Chiaki4deck', path.join(app.getPath('home'), '.local/share/flatpak/app/io.github.streetpea.Chiaki4deck')];
+    if (flat.some((p) => fs.existsSync(p))) list.push({ cmd: '/usr/bin/flatpak', args: ['run', 'io.github.streetpea.Chiaki4deck'], marker: true });
+  }
+  return list;
+}
+function findChiaki() { return chiakiCandidates().find((c) => c.marker || fs.existsSync(c.cmd)) || null; }
+function appList() {
+  const c = findChiaki();
+  return [{ id: 'chiaki-ng', name: 'chiaki-ng', installed: !!c, path: c ? c.cmd : '', website: CHIAKI_URL, license: 'AGPL-3.0' }];
 }
 
 /* ---------- Fenster ---------- */
 function createWindow() {
   const settings = readSettings();
   win = new BrowserWindow({
-    width: 1280, height: 720, minWidth: 800, minHeight: 500,
+    width: 1280, height: 720, minWidth: 960, minHeight: 540,
     fullscreen: settings.fullscreen !== false,
-    backgroundColor: '#0f0a1a',
+    backgroundColor: '#0b0b0f',
     title: 'FreeStation',
     icon: path.join(__dirname, '..', '..', 'build', 'icon.png'),
     autoHideMenuBar: true,
@@ -86,20 +140,23 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true,
+      backgroundThrottling: !settings.highPerf,
     },
   });
   Menu.setApplicationMenu(null);
   win.once('ready-to-show', () => win.show());
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 
-  // Neue Fenster und fremde Seiten sind verboten.
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file://')) e.preventDefault(); });
 
-  // Tasten, die auch aus dem Spiel heraus funktionieren sollen.
+  // Tasten, die auch aus dem Spiel heraus funktionieren.
   win.webContents.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown' && input.key === 'F11') { win.setFullScreen(!win.isFullScreen()); event.preventDefault(); return; }
     if (input.type === 'keyDown' && input.control && input.key.toLowerCase() === 'q') { app.quit(); return; }
+    if (input.type === 'keyDown' && !input.isAutoRepeat && (input.key === 'F1' || input.key === 'Home')) {
+      win.webContents.send('fs:home'); event.preventDefault(); return;
+    }
     if (input.key === 'Escape' && gameOpen) {
       if (input.type === 'keyDown' && !input.isAutoRepeat && !escTimer) {
         escTimer = setTimeout(() => { escTimer = null; if (win && !win.isDestroyed()) win.webContents.send('fs:exit-game'); }, 700);
@@ -113,58 +170,84 @@ function createWindow() {
 
 /* ---------- Kommunikation mit der Oberfläche ---------- */
 function setupIpc() {
-  ipcMain.handle('fs:boot', () => ({
-    settings: readSettings(),
-    locales,
-    games: [...games].map(([id, g]) => publicGame(id, g)),
-    fullscreen: win ? win.isFullScreen() : false,
-    version: app.getVersion(),
-  }));
+  ipcMain.handle('fs:boot', () => {
+    const s = readSettings();
+    return { settings: s, lang: effectiveLang(s), systemLang: resolveLang(app.getLocale()), locales, gameKeys: GAME_KEYS,
+      games: gameList(), apps: appList(), fullscreen: win ? win.isFullScreen() : false, version: app.getVersion(), platform: process.platform };
+  });
   ipcMain.handle('fs:set-settings', (_e, patch) => {
     const s = readSettings();
     if (patch && typeof patch === 'object') {
-      if (typeof patch.lang === 'string' && locales[patch.lang]) s.lang = patch.lang;
-      if (typeof patch.sound === 'boolean') s.sound = patch.sound;
-      if (typeof patch.fullscreen === 'boolean') s.fullscreen = patch.fullscreen;
+      if (typeof patch.lang === 'string' && (patch.lang === 'system' || locales[patch.lang])) s.lang = patch.lang;
+      for (const k of ['sound', 'fullscreen', 'highPerf', 'tutorialDone']) if (typeof patch[k] === 'boolean') s[k] = patch[k];
+      if (patch.renderer === 'auto' || patch.renderer === 'vulkan') s.renderer = patch.renderer;
     }
-    writeSettings(s); return s;
+    writeSettings(s);
+    return { settings: s, lang: effectiveLang(s) };
   });
+  ipcMain.handle('fs:gpu', async () => {
+    let info = {};
+    try { info = await app.getGPUInfo('basic'); } catch (e) {}
+    const dev = (info.gpuDevice || []).find((d) => d.active) || (info.gpuDevice || [])[0] || {};
+    return { status: app.getGPUFeatureStatus(), device: dev, renderer: readSettings().renderer, running: boot.renderer, highPerf: boot.highPerf };
+  });
+  ipcMain.handle('fs:restart', () => { app.relaunch(); app.exit(0); });
   ipcMain.handle('fs:set-fullscreen', (_e, on) => { if (win) win.setFullScreen(!!on); return win ? win.isFullScreen() : false; });
   ipcMain.handle('fs:game-open', (_e, open) => { gameOpen = !!open; if (!gameOpen && escTimer) { clearTimeout(escTimer); escTimer = null; } });
   ipcMain.handle('fs:save-game', (_e, id, data) => {
     if (!games.has(id) || !data || typeof data !== 'object') return false;
     const s = readSettings();
     const merged = Object.assign({}, s.saves[id] || {}, data);
-    if (JSON.stringify(merged).length > 20000) return false; // Spielstände bleiben klein
+    if (JSON.stringify(merged).length > 20000) return false;
     s.saves[id] = merged; writeSettings(s); return true;
   });
   ipcMain.handle('fs:quit', () => app.quit());
 
-  // Spiel hinzufügen = lokal veröffentlichen. Nur Gratis-Spiele kommen durch die Prüfung.
   ipcMain.handle('fs:add-game', async () => {
     const pick = await dialog.showOpenDialog(win, { properties: ['openDirectory'], title: 'FreeStation' });
     if (pick.canceled || !pick.filePaths[0]) return { canceled: true };
-    const src = pick.filePaths[0];
-    const r = validateGame(src);
+    const r = validateGame(pick.filePaths[0]);
     if (!r.ok) return { ok: false, errors: r.errors, warnings: r.warnings };
     if (games.has(r.manifest.id)) return { ok: false, errors: ['Ein Spiel mit der id "' + r.manifest.id + '" gibt es schon.'], warnings: [] };
-    const target = path.join(userGamesDir(), r.manifest.id);
     fs.mkdirSync(userGamesDir(), { recursive: true });
-    fs.cpSync(src, target, { recursive: true, dereference: false });
+    fs.cpSync(pick.filePaths[0], path.join(userGamesDir(), r.manifest.id), { recursive: true, dereference: false });
     scanGames();
-    return { ok: true, warnings: r.warnings, game: publicGame(r.manifest.id, games.get(r.manifest.id)),
-      games: [...games].map(([id, g]) => publicGame(id, g)) };
+    return { ok: true, warnings: r.warnings, game: publicGame(r.manifest.id, games.get(r.manifest.id)), games: gameList() };
   });
+
+  ipcMain.handle('fs:apps', () => appList());
+  ipcMain.handle('fs:locate-app', async () => {
+    const filters = process.platform === 'win32' ? [{ name: 'chiaki-ng', extensions: ['exe'] }] : [];
+    const pick = await dialog.showOpenDialog(win, { properties: ['openFile'], title: 'chiaki-ng', filters });
+    if (pick.canceled || !pick.filePaths[0]) return appList();
+    const s = readSettings(); s.chiakiPath = pick.filePaths[0]; writeSettings(s);
+    return appList();
+  });
+  ipcMain.handle('fs:launch-app', (_e, id) => {
+    if (id !== 'chiaki-ng') return { ok: false };
+    const c = findChiaki();
+    if (!c) return { ok: false, error: 'notFound' };
+    return new Promise((resolve) => {
+      let child;
+      try { child = spawn(c.cmd, c.args, { detached: true, stdio: 'ignore', windowsHide: false }); }
+      catch (e) { resolve({ ok: false, error: e.message }); return; }
+      child.once('error', (e) => resolve({ ok: false, error: e.message }));
+      child.once('spawn', () => {
+        if (win) { if (win.isFullScreen()) win.setFullScreen(false); win.minimize(); }
+        resolve({ ok: true });
+      });
+      child.once('exit', () => { if (win && !win.isDestroyed()) { win.restore(); win.focus(); if (readSettings().fullscreen) win.setFullScreen(true); } });
+    });
+  });
+  ipcMain.handle('fs:open-website', (_e, id) => { if (id === 'chiaki-ng') shell.openExternal(CHIAKI_URL); });
 }
 
 /* ---------- Start ---------- */
-const gotLock = app.requestSingleInstanceLock();
-if (!gotLock) app.quit();
+if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(() => {
     scanGames();
-
     protocol.handle('fsgame', async (request) => {
       try {
         const url = new URL(request.url);
@@ -180,11 +263,9 @@ else {
         } });
       } catch (e) { return new Response('Not found', { status: 404 }); }
     });
-
-    // Gamepad und Ton erlauben, alles andere (Kamera, Mikro, Standort ...) verbieten.
+    // Kamera, Mikrofon, Standort usw. sind verboten. Nur Vollbild ist erlaubt.
     session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'fullscreen'));
     session.defaultSession.setPermissionCheckHandler(() => false);
-
     setupIpc();
     createWindow();
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });

@@ -1,0 +1,38 @@
+{
+  "id": "vektor-run",
+  "title": "Vektor Run",
+  "description": {
+    "en": "A 3D runner at full speed. Switch lanes, jump the bars, grab the green cubes.",
+    "de": "Ein 3D-Runner mit Vollgas. Wechsle die Spur, spring über Balken, sammle grüne Würfel."
+  },
+  "version": "2.0.0",
+  "author": "FreeStation",
+  "entry": "index.html",
+  "free": true,
+  "price": 0,
+  "license": "MIT",
+  "assetsLicense": "MIT",
+  "ageRating": 6,
+  "graphics": {
+    "api": "webgpu",
+    "dimensions": "3d"
+  },
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "logo": "logo.svg",
+  "languages": [
+    "en",
+    "de",
+    "ja",
+    "es"
+  ],
+  "tags": [
+    "action",
+    "runner"
+  ],
+  "controls": [
+    "gamepad",
+    "keyboard",
+    "mouse"
+  ]
+}

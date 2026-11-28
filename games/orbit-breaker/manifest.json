@@ -1,11 +1,11 @@
 {
   "id": "orbit-breaker",
-  "title": { "en": "Orbit Breaker", "de": "Orbit-Brecher" },
+  "title": "Orbit Breaker",
   "description": {
-    "en": "Bounce the orb, smash every brick, keep it in play.",
-    "de": "Lenke die Kugel, zerschlage alle Steine, lass sie nicht fallen."
+    "en": "Bounce the orb, smash every brick, chase the multiball. Gets faster every level.",
+    "de": "Lenke die Kugel, zerschlage jeden Stein, jage den Multiball. Jedes Level wird schneller."
   },
-  "version": "1.0.0",
+  "version": "2.0.0",
   "author": "FreeStation",
   "entry": "index.html",
   "free": true,
@@ -13,7 +13,23 @@
   "license": "MIT",
   "assetsLicense": "MIT",
   "ageRating": 0,
-  "languages": ["all"],
-  "tags": ["arcade", "breakout"],
-  "controls": ["keyboard", "gamepad"]
+  "graphics": {
+    "api": "webgpu",
+    "dimensions": "2d"
+  },
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "logo": "logo.svg",
+  "languages": [
+    "all"
+  ],
+  "tags": [
+    "arcade",
+    "breakout"
+  ],
+  "controls": [
+    "gamepad",
+    "keyboard",
+    "mouse"
+  ]
 }

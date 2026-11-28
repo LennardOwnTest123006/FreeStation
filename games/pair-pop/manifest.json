@@ -1,11 +1,11 @@
 {
   "id": "pair-pop",
-  "title": { "en": "Pair Pop", "de": "Paar-Pop" },
+  "title": "Pair Pop",
   "description": {
-    "en": "Find all matching pairs with as few moves as you can.",
-    "de": "Finde alle passenden Paare mit möglichst wenigen Zügen."
+    "en": "Flip the cards and find all eight pairs in as few moves as you can.",
+    "de": "Dreh die Karten um und finde alle acht Paare mit möglichst wenigen Zügen."
   },
-  "version": "1.0.0",
+  "version": "2.0.0",
   "author": "FreeStation",
   "entry": "index.html",
   "free": true,
@@ -13,7 +13,23 @@
   "license": "MIT",
   "assetsLicense": "MIT",
   "ageRating": 0,
-  "languages": ["all"],
-  "tags": ["puzzle", "memory"],
-  "controls": ["keyboard", "gamepad"]
+  "graphics": {
+    "api": "webgpu",
+    "dimensions": "2d"
+  },
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "logo": "logo.svg",
+  "languages": [
+    "all"
+  ],
+  "tags": [
+    "puzzle",
+    "memory"
+  ],
+  "controls": [
+    "gamepad",
+    "keyboard",
+    "mouse"
+  ]
 }

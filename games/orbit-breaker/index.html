@@ -1,4 +1,17 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orbit Breaker</title>
-<style>html,body{margin:0;height:100%;background:#0f0a1a;overflow:hidden}canvas,#root{position:absolute;inset:0;width:100%;height:100%;display:block}</style></head>
-<body><canvas id="c"></canvas><script src="fs-sdk.js"></script><script src="game.js"></script></body></html>
+<style>
+html,body{margin:0;height:100%;background:#0b0b0f;overflow:hidden;color:#fff;font-family:"Segoe UI Variable","Segoe UI",system-ui,sans-serif;user-select:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;top:20px;left:28px;right:28px;display:flex;justify-content:space-between;gap:24px;font-weight:600;font-size:20px;pointer-events:none;text-shadow:0 2px 10px rgba(0,0,0,.8);font-variant-numeric:tabular-nums}
+.hud span:last-child{opacity:.7}
+.msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(6,6,10,.66);text-align:center;padding:24px}
+.msg[hidden]{display:none}
+.msg h1{margin:0;font-size:52px;font-weight:700;letter-spacing:-.02em}
+.msg p{margin:0;font-size:20px;opacity:.85}
+.msg .keys{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:15px;opacity:.75}
+.msg .keys b{border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:3px 10px;font-weight:600}
+.gpu{position:absolute;bottom:12px;right:16px;font-size:12px;opacity:.4}
+</style></head>
+<body><canvas id="c"></canvas><div class="hud" id="hud"></div><div class="msg" id="msg"></div><div class="gpu" id="gpu"></div>
+<script src="fs-sdk.js"></script><script src="fs-gpu.js"></script><script src="game.js"></script></body></html>

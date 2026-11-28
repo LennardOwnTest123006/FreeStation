@@ -17,7 +17,7 @@ const LICENSES = [
 const AGE_RATINGS = [0, 6, 12, 16, 18];
 const ALLOWED_EXT = new Set([
   '.html', '.htm', '.css', '.js', '.mjs', '.json', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg',
-  '.mp3', '.ogg', '.wav', '.woff', '.woff2', '.ttf', '.otf', '.txt', '.md', '.wasm', '.ico',
+  '.mp3', '.ogg', '.wav', '.woff', '.woff2', '.ttf', '.otf', '.txt', '.md', '.wasm', '.ico', '.wgsl',
 ]);
 const FORBIDDEN_EXT = new Set([
   '.exe', '.dll', '.bat', '.cmd', '.msi', '.ps1', '.sh', '.scr', '.com', '.jar', '.vbs', '.lnk', '.apk',
@@ -29,6 +29,8 @@ const FORBIDDEN_CODE = [
   { re: /stripe\.com|paypal\.com|js\.stripe|paddle\.com|in[-_ ]?app[-_ ]?purchase|\bmicrotransaction/i, why: 'Bezahlung / Käufe im Spiel' },
 ];
 const MAX_BYTES = 100 * 1024 * 1024; // 100 MB pro Spiel
+const GRAPHICS_API = ['webgpu', 'canvas2d', 'dom'];
+const DIMENSIONS = ['2d', '2.5d', '3d'];
 const ID_RE = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 
 function walk(dir, base = dir, out = []) {
@@ -67,7 +69,8 @@ function validateGame(dir) {
 
   // --- Pflichtfelder ---
   if (typeof manifest.id !== 'string' || !ID_RE.test(manifest.id)) errors.push('id: nur a-z, 0-9 und "-", 3 bis 40 Zeichen');
-  if (!localized(manifest.title)) errors.push('title fehlt (Text oder Objekt mit "en")');
+  if (typeof manifest.title !== 'string' || !manifest.title.trim()) errors.push('title fehlt: der Spielname ist ein fester Text (z. B. "WindIt") und wird nie übersetzt');
+  else if (manifest.title.length > 40) errors.push('title ist länger als 40 Zeichen');
   if (!localized(manifest.description)) errors.push('description fehlt (Text oder Objekt mit "en")');
   if (typeof manifest.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(manifest.version)) errors.push('version muss wie 1.0.0 aussehen');
   if (typeof manifest.author !== 'string' || !manifest.author.trim()) errors.push('author fehlt');
@@ -84,6 +87,34 @@ function validateGame(dir) {
   if (!AGE_RATINGS.includes(manifest.ageRating)) errors.push('ageRating muss 0, 6, 12, 16 oder 18 sein');
   if (!Array.isArray(manifest.languages) || manifest.languages.length === 0) warnings.push('languages fehlt: gib an, welche Sprachen das Spiel kann (z. B. ["en","de"])');
   if (manifest.assetsLicense === undefined) warnings.push('assetsLicense fehlt: nenne die Lizenz von Bildern und Tönen');
+
+  // --- Bilder: Cover (quadratisch), Banner (16:9), Logo-Schriftzug ---
+  for (const key of ['icon', 'banner', 'logo']) {
+    if (manifest[key] === undefined) continue;
+    const v = manifest[key];
+    if (typeof v !== 'string' || v.includes('..') || path.isAbsolute(v) || !/\.(png|jpe?g|webp|svg)$/i.test(v)) errors.push(key + ' muss ein Bild im Spiele-Ordner sein (png, jpg, webp, svg)');
+    else if (!fs.existsSync(path.join(dir, v))) errors.push(key + '-Datei fehlt: ' + v);
+  }
+  if (!manifest.banner) warnings.push('banner fehlt: ohne Banner zeigt FreeStation einen einfarbigen Hintergrund');
+
+  // --- Grafik ---
+  if (manifest.graphics === undefined) warnings.push('graphics fehlt: gib an, z. B. { "api": "webgpu", "dimensions": "3d" }');
+  else if (!manifest.graphics || !GRAPHICS_API.includes(manifest.graphics.api) || !DIMENSIONS.includes(manifest.graphics.dimensions)) {
+    errors.push('graphics: api muss ' + GRAPHICS_API.join(' / ') + ' sein, dimensions ' + DIMENSIONS.join(' / '));
+  }
+
+  // --- Eigene Übersetzungen (optional): locales/<code>.json ---
+  const ldir = path.join(dir, 'locales');
+  if (fs.existsSync(ldir)) {
+    for (const f of fs.readdirSync(ldir)) {
+      const m = /^([a-z]{2,3}(?:-[A-Za-z]{2,4})?)\.json$/.exec(f);
+      if (!m) { errors.push('locales/' + f + ': Dateiname muss ein Sprachcode sein, z. B. de.json'); continue; }
+      try {
+        const data = JSON.parse(fs.readFileSync(path.join(ldir, f), 'utf8'));
+        if (!data || typeof data !== 'object' || Array.isArray(data) || Object.values(data).some((x) => typeof x !== 'string')) errors.push('locales/' + f + ': nur Texte erlaubt, z. B. { "jump": "Springen" }');
+      } catch (e) { errors.push('locales/' + f + ': kein gültiges JSON'); }
+    }
+  }
 
   // --- Dateien ---
   let total = 0;
@@ -106,7 +137,7 @@ function validateGame(dir) {
     }
   }
   if (total > MAX_BYTES) errors.push('Spiel ist größer als 100 MB');
-  if (!files.some((f) => /^(icon|thumbnail)\.(png|jpg|jpeg|webp|svg)$/i.test(f.rel))) warnings.push('Kein icon.svg/icon.png gefunden: ohne Bild bekommt das Spiel eine Standard-Kachel');
+  if (!manifest.icon && !files.some((f) => /^(icon|thumbnail)\.(png|jpg|jpeg|webp|svg)$/i.test(f.rel))) warnings.push('Kein Cover (icon) gefunden: ohne Bild bekommt das Spiel eine Standard-Kachel');
 
   return { ok: errors.length === 0, errors, warnings, manifest };
 }
@@ -118,4 +149,4 @@ function pickText(v, lang) {
   return v[lang] || v[base] || v.en || Object.values(v)[0] || '';
 }
 
-module.exports = { validateGame, pickText, LICENSES, AGE_RATINGS, ALLOWED_EXT, MAX_BYTES };
+module.exports = { validateGame, pickText, LICENSES, AGE_RATINGS, ALLOWED_EXT, MAX_BYTES, GRAPHICS_API, DIMENSIONS };

@@ -44,10 +44,32 @@ test('Rechts-nach-links-Sprachen sind markiert', () => {
   assert.equal(isRtl('de'), false);
 });
 
-test('das SDK in jedem Spiel ist identisch mit sdk/fs-sdk.js', () => {
-  const master = fs.readFileSync(path.join(__dirname, '..', 'sdk', 'fs-sdk.js'), 'utf8');
+test('SDK und GPU-Bibliothek in jedem Spiel sind identisch mit sdk/', () => {
   const root = path.join(__dirname, '..', 'games');
-  for (const g of fs.readdirSync(root)) assert.equal(fs.readFileSync(path.join(root, g, 'fs-sdk.js'), 'utf8'), master, g);
+  for (const f of ['fs-sdk.js', 'fs-gpu.js']) {
+    const master = fs.readFileSync(path.join(__dirname, '..', 'sdk', f), 'utf8');
+    for (const g of fs.readdirSync(root)) assert.equal(fs.readFileSync(path.join(root, g, f), 'utf8'), master, g + '/' + f);
+  }
+});
+
+test('Spieltitel sind Namen und werden nie übersetzt', () => {
+  const root = path.join(__dirname, '..', 'games');
+  for (const g of fs.readdirSync(root)) assert.equal(typeof JSON.parse(fs.readFileSync(path.join(root, g, 'manifest.json'), 'utf8')).title, 'string', g);
+});
+
+test('jedes Spiel nutzt WebGPU und hat Cover, Banner und Logo', () => {
+  const root = path.join(__dirname, '..', 'games');
+  for (const g of fs.readdirSync(root)) {
+    const m = JSON.parse(fs.readFileSync(path.join(root, g, 'manifest.json'), 'utf8'));
+    assert.equal(m.graphics.api, 'webgpu', g);
+    for (const k of ['icon', 'banner', 'logo']) assert.ok(fs.existsSync(path.join(root, g, m[k])), g + ' ' + k);
+    assert.ok(!/getContext\(['"]webgl/.test(fs.readFileSync(path.join(root, g, 'game.js'), 'utf8')), g + ' nutzt WebGL');
+  }
+});
+
+test('alle Sprachen haben die Spiel-Standardtexte', () => {
+  const { GAME_KEYS } = require('../src/shared/locales');
+  for (const [code, l] of Object.entries(locales)) for (const k of GAME_KEYS) assert.ok(l[k], code + ' ' + k);
 });
 
 test('das Logo in der App ist identisch mit logo.svg', () => {

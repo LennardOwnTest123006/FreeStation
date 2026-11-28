@@ -1,0 +1,35 @@
+{
+  "id": "hop-isle",
+  "title": "Hop Isle",
+  "description": {
+    "en": "Hop across a floating isometric island and paint every tile green before the orange cube catches you.",
+    "de": "Hüpf über eine schwebende Insel und färbe jedes Feld grün, bevor dich der orange Würfel erwischt."
+  },
+  "version": "2.0.0",
+  "author": "FreeStation",
+  "entry": "index.html",
+  "free": true,
+  "price": 0,
+  "license": "MIT",
+  "assetsLicense": "MIT",
+  "ageRating": 0,
+  "graphics": {
+    "api": "webgpu",
+    "dimensions": "2.5d"
+  },
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "logo": "logo.svg",
+  "languages": [
+    "all"
+  ],
+  "tags": [
+    "puzzle",
+    "arcade"
+  ],
+  "controls": [
+    "gamepad",
+    "keyboard",
+    "mouse"
+  ]
+}

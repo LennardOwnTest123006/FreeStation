@@ -8,33 +8,58 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <canvas id="bg" aria-hidden="true"></canvas>
+  <!-- Hintergrund: Banner des gewählten Spiels, weich überblendet -->
+  <div id="bg" aria-hidden="true"><div class="hero-img" id="bgA"></div><div class="hero-img" id="bgB"></div><div class="shade"></div></div>
 
   <div id="boot" aria-hidden="true">
-    <img src="assets/logo.svg" alt="" width="160" height="160">
-    <div class="boot-name"><span class="o">Free</span><span class="p">Sta</span><span class="g">tion</span></div>
-    <div class="boot-tag" id="bootTag"></div>
+    <img src="assets/logo.svg" alt="" width="132" height="132">
+    <div class="boot-name">FreeStation</div>
   </div>
 
   <div id="app" hidden>
-    <header class="top">
-      <div class="brand"><img src="assets/logo.svg" alt="FreeStation" width="44" height="44"><span class="brand-name"><span class="o">Free</span><span class="p">Sta</span><span class="g">tion</span></span></div>
-      <nav class="tabs" id="tabs" role="tablist"></nav>
-      <div class="status">
-        <span id="pad" class="pad" title="Gamepad"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 8h10a5 5 0 0 1 4.8 6.4l-.9 3.1a2.6 2.6 0 0 1-4.4 1l-2-2.3H9.5l-2 2.3a2.6 2.6 0 0 1-4.4-1l-.9-3.1A5 5 0 0 1 7 8z" fill="currentColor"/></svg></span>
-        <span id="clock" class="clock"></span>
-      </div>
-    </header>
+    <!-- Startbildschirm -->
+    <section id="home" class="page">
+      <header class="top">
+        <nav class="tabs" id="tabs"></nav>
+        <div class="status">
+          <button class="icon-btn f" id="btnSettings" type="button" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zm8.3 4.6-.1-2.4 2-1.6-2-3.4-2.4.9a8 8 0 0 0-2-1.2L15.4 3h-3.9l-.4 2.5a8 8 0 0 0-2 1.2l-2.4-1-2 3.5 2 1.6a8 8 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-.9a8 8 0 0 0 2 1.2l.4 2.5h3.9l.4-2.5a8 8 0 0 0 2-1.2l2.4.9 2-3.4z" fill="currentColor"/></svg></button>
+          <button class="avatar f" id="btnQuick" type="button" aria-label="Quick menu"><img src="assets/logo.svg" alt="" width="40" height="40"><i class="dot" id="padDot"></i></button>
+          <span class="clock" id="clock"></span>
+        </div>
+      </header>
+      <div class="shelf" id="shelf"></div>
+      <div class="info" id="info"></div>
+      <div class="cards" id="cards"></div>
+    </section>
 
-    <main id="stage"></main>
+    <section id="library" class="page" hidden>
+      <header class="page-head"><button class="back f" type="button" data-back>‹</button><h1 id="libTitle"></h1></header>
+      <div class="lib-grid" id="libGrid"></div>
+    </section>
+
+    <section id="settings" class="page" hidden>
+      <header class="page-head"><button class="back f" type="button" data-back>‹</button><h1 id="setTitle"></h1></header>
+      <div class="set-wrap"><nav class="set-nav" id="setNav"></nav><div class="set-body" id="setBody"></div></div>
+    </section>
+
+    <section id="publish" class="page" hidden>
+      <header class="page-head"><button class="back f" type="button" data-back>‹</button><h1 id="pubTitle"></h1></header>
+      <div class="pub" id="pubBody"></div>
+    </section>
 
     <footer class="hints" id="hints"></footer>
   </div>
 
   <div id="game" hidden>
     <iframe id="frame" title="Game" sandbox="allow-scripts" allow="gamepad *; autoplay *"></iframe>
-    <div id="gameBar"><button id="gameBack" type="button"></button><span id="gameHint"></span></div>
+    <div id="gameBar"><span id="gameHint"></span></div>
   </div>
+
+  <!-- Schnellmenü (Home / F1 / Guide-Taste) -->
+  <aside id="quick" hidden></aside>
+
+  <!-- Einführung beim ersten Start -->
+  <div id="tutorial" hidden></div>
 
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <script src="app.js"></script>
