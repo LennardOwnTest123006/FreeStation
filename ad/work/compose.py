@@ -13,16 +13,16 @@ def esc(s): return s.replace('\\','\\\\').replace(':','\\:').replace("'","\u2019
 def cap_filter(text,d):
     if not text: return ''
     a=f"if(lt(t,0.35),0,if(lt(t,0.8),(t-0.35)/0.45,if(lt(t,{d-0.4:.2f}),1,max(0,({d:.2f}-t)/0.4))))"
-    y=f"h-150+if(lt(t,0.8),(0.8-t)*22,0)"
-    return (f",drawtext=fontfile={SEMI}:text='{esc(text.upper())}':fontsize=26:fontcolor=white:alpha='{a}':x=96:y='{y}':box=1:boxcolor=black@0.55:boxborderw=22"
-            f",drawbox=x=96:y=h-100:w='60*min(1,max(0,(t-0.5)/0.5))*({a})':h=4:color={ORANGE}@1:t=fill")
+    y=f"h-92+if(lt(t,0.8),(0.8-t)*22,0)"
+    return (f",drawtext=fontfile={SEMI}:text='{esc(text.upper())}':fontsize=22:fontcolor=white:alpha='{a}':x=40:y='{y}':box=1:boxcolor=black@0.55:boxborderw=14"
+            f",drawbox=x=40:y=h-40:w='60*min(1,max(0,(t-0.5)/0.5))*({a})':h=4:color={ORANGE}@1:t=fill")
 def seg_clip(i,clip,ss,d,cap):
     out=f'seg/s{i:03d}.mp4'; src=f'clips/{clip}.mp4'; avail=dur(src)-ss
     # reicht der Clip nicht, wird er leicht gedehnt (max 1.35x), danach letztes Bild halten
     st=1.0
     if avail<d: st=min(1.35,d/max(avail,0.1))
     # sanfter Kameraflug: leichter Zoom + Drift (Crop auf vergrößertem Bild)
-    z=1.0+0.06
+    z=1.0
     pan=f"crop={W}:{H}:x='(in_w-{W})*min(1,t/{d:.3f})*{0.35 if i%2 else 0.65}+(in_w-{W})*{0.325 if i%2 else 0.175}':y='(in_h-{H})*(0.5-0.35*min(1,t/{d:.3f}))'"
     vf=(f"setpts={st}*PTS,tpad=stop_mode=clone:stop_duration=3,scale={int(W*z)}:{int(H*z)}:flags=lanczos,{pan},fps={FPS},setsar=1,format=yuv420p"
         f",fade=t=in:st=0:d=0.10:color=black{cap_filter(cap,d)}")
@@ -72,7 +72,7 @@ def build(name,segs,vo,music,total):
 V=lambda n: f'vo_t/{n}.wav'
 which=sys.argv[1]
 if which=='20':
-    plan=[('boot',0.2,3.0,None),('home',1.2,3.2,'Pick a game'),('play_vektor',0.6,2.3,'Free games'),('play_hop',1.5,2.0,None),('play_snake',1.0,2.0,None),('store',2.5,2.2,'The store'),('tv',3.0,2.5,'On your TV')]
+    plan=[('boot',0.2,3.0,None),('home',1.2,3.2,'Pick a game'),('play_vektor',4.3,2.3,'Free games'),('play_hop',4.2,2.0,None),('play_snake',4.2,2.0,None),('store',2.5,2.2,'The store'),('tv',3.0,2.5,'On your TV')]
     segs=[seg_clip(i,*p) for i,p in enumerate(plan)]; segs.append(seg_end(len(segs),2.8))
     build('20s',segs,[(V('a01'),0.5),(V('a02'),3.3),(V('n01'),6.3),(V('n02'),12.6),(V('n03'),17.5)],'assets/music20.wav',20.0)
 else:
@@ -82,18 +82,18 @@ else:
           2:('card',[('It just doesn\u2019t feel',  'white'),('like one.',ORANGE)]),
           3:('clips',[('boot',0.0),('home',0.6)],'This is FreeStation'),
           4:('clips',[('home',2.5),('hero',0.0)],'Controller · keyboard · mouse · phone'),
-          5:('clips',[('hero',0.0),('play_hop',1.5),('play_vektor',0.6)],'Pick. Play.'),
-          6:('clips',[('play_vektor',3.0),('play_snake',1.0),('play_prism',1.0)],'No ads · No purchases · No tracking'),
+          5:('clips',[('hero',0.5),('play_hop',4.2),('play_vektor',4.2)],'Pick. Play.'),
+          6:('clips',[('play_vektor',6.6),('play_snake',4.2),('play_prism',4.1)],'No ads · No purchases · No tracking'),
           7:('clips',[('store',0.0)],'The store'),
-          8:('clips',[('account',0.5),('play_2048',1.5)],'Saves follow you'),
-          9:('clips',[('play_orbit',0.5)],'Leaderboards'),
-          10:('clips',[('pc',0.3),('play_snake',3.5)],'Steam · Epic · your own games'),
+          8:('clips',[('account',0.5),('quick',0.4)],'Saves follow you'),
+          9:('clips',[('home',4.6)],'Leaderboards'),
+          10:('clips',[('pc',0.0)],'Steam · Epic · your own games'),
           11:('clips',[('tv',0.0),('setup',0.5)],'Console setup'),
           12:('clips',[('osk',0.4),('quick',0.2)],'Controller ready'),
-          13:('clips',[('media',0.0),('play_2048',3.5)],'YouTube · Web in dark mode'),
+          13:('clips',[('media',0.0)],'YouTube · Web in dark mode'),
           14:('clips',[('lang',0.0)],'44 languages'),
           15:('clips',[('about',0.0),('home',3.0)],'Updates itself'),
-          16:('clips',[('play_prism',2.5),('play_hop',3.5),('hero',0.5)],'Your PC finally feels like a console'),
+          16:('clips',[('play_prism',4.1),('play_hop',5.8),('hero',0.5)],'Your PC finally feels like a console'),
           17:('end',)}
     segs=[]; vo=[]; t=0.0; i=0
     segs.append(seg_card(i,[('FreeStation','white')],1.4)); i+=1; t+=1.4
