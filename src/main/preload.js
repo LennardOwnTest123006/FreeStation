@@ -62,6 +62,7 @@ contextBridge.exposeInMainWorld('fsapi', {
   mediaVisible: (v) => ipcRenderer.invoke('fs:media-visible', v),
   mediaKey: (code) => ipcRenderer.invoke('fs:media-key', code),
   onMediaState: (cb) => ipcRenderer.on('fs:media-state', (_e, st) => cb(st)),
+  onGames: (cb) => ipcRenderer.on('fs:games', (_e, d) => cb(d)),
   onSynced: (cb) => ipcRenderer.on('fs:synced', (_e, d) => cb(d)),
   onPresence: (cb) => ipcRenderer.on('fs:presence', (_e, d) => cb(d)),
   quit: () => ipcRenderer.invoke('fs:quit'),

@@ -1595,6 +1595,8 @@
     r.appendChild(el('span', '', label)); r.appendChild(el('i', 'sw')); return r;
   }
   window.fsapi.onSynced((d) => { S.settings = d.settings; if (S.page === 'home' && !S.inGame) renderHome(); });
+  // Spiele wurden im Hintergrund aktualisiert / aus dem Konto geladen
+  window.fsapi.onGames((d) => { S.games = d.games; if (S.page === 'home' && !S.inGame) renderHome(); else if (S.page === 'library') renderLibrary(); notify(I.bag, t('updateReady'), (d.done || []).join(', ')); });
   window.fsapi.onPresence((p) => { S.presence = p; });
 
   /* ---------- Start ---------- */

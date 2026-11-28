@@ -165,6 +165,19 @@ async function handle(p: Record<string, unknown>, ip: string) {
       return { saved: rows.length };
     }
 
+    /* ---------- Bibliothek im Konto: welche Store-Spiele installiert sind ---------- */
+    case 'library_get': {
+      const a = await auth(p.token);
+      const { data } = await db.from('fs_accounts').select('installed_games').eq('id', a.id).single();
+      return { games: Array.isArray(data?.installed_games) ? data!.installed_games : [] };
+    }
+    case 'library_put': {
+      const a = await auth(p.token);
+      const list = Array.isArray(p.games) ? [...new Set(p.games.map(String).filter((id: string) => GAME_RE.test(id)))].slice(0, 200) : [];
+      await db.from('fs_accounts').update({ installed_games: list }).eq('id', a.id);
+      return { saved: list.length };
+    }
+
     /* ---------- Online: Ranglisten und wer gerade spielt ---------- */
     case 'score_submit': {
       const a = await auth(p.token); const game = String(p.game_id || ''), score = Number(p.score);

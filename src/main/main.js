@@ -75,6 +75,39 @@ async function sync(pull) {
     if (e.code === 'not_logged_in') { s.account = null; writeSettings(s); }
   }
 }
+/* ---------- Spiele aktuell halten und im Konto merken ----------
+ * Beim Start (und alle 30 Minuten): installierte Store-Spiele auf die neueste Version bringen. Mit Konto zusätzlich alle Spiele laden,
+ * die dort gemerkt sind (z. B. auf einem neuen PC). Die Liste der installierten Store-Spiele liegt im Konto (fs_accounts.installed_games). */
+let gamesBusy = false;
+const storeInstalledIds = () => [...games].filter(([, g]) => g.source === 'user').map(([id]) => id);
+async function pushLibrary() {
+  const s = readSettings(); if (!s.account || s.cloud === false) return;
+  try { await account.api('library_put', { token: s.account.token, games: storeInstalledIds() }); } catch (e) { /* offline: später */ }
+}
+async function manageGames(pull) {
+  if (gamesBusy) return; gamesBusy = true;
+  try {
+    const s = readSettings();
+    const catalog = await store.catalog();
+    const byId = new Map(catalog.map((g) => [g.id, g]));
+    const wanted = new Set(storeInstalledIds());
+    if (pull && s.account && s.cloud !== false) {
+      try { const r = await account.api('library_get', { token: s.account.token }); for (const id of r.games || []) if (byId.has(id)) wanted.add(id); } catch (e) { /* ohne Konto-Liste weiter */ }
+    }
+    const done = [];
+    for (const id of wanted) {
+      const row = byId.get(id), local = games.get(id);
+      if (!row || (local && !semver.gt(row.version, local.manifest.version))) continue;
+      try {
+        const scan = s.defenderScan !== false ? (dir) => system.scan(dir) : null;
+        await store.install(id, userGamesDir(), path.join(app.getPath('userData'), 'tmp'), () => {}, { scan });
+        done.push(row.title + ' ' + row.version);
+      } catch (e) { /* nächstes Mal wieder */ }
+    }
+    if (done.length) { scanGames(); if (win && !win.isDestroyed()) win.webContents.send('fs:games', { games: gameList(), done }); }
+    await pushLibrary();
+  } catch (e) { /* offline */ } finally { gamesBusy = false; }
+}
 function submitScore(id, score) {
   const s = readSettings();
   if (!s.account || s.online === false || gameOpt(s, id, 'online') === false) return;
@@ -244,7 +277,7 @@ function createWindow() {
     },
   });
   Menu.setApplicationMenu(null);
-  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); startupUpdate(); setTimeout(autoUpdate, 30000); setTimeout(() => { sync(true); heartbeat(); }, 2500); setInterval(() => sync(false), 5 * 60000); });
+  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); startupUpdate(); setTimeout(autoUpdate, 30000); setTimeout(() => { sync(true); heartbeat(); }, 2500); setTimeout(() => manageGames(true), 5000); setInterval(() => manageGames(false), 30 * 60000); setInterval(() => sync(false), 5 * 60000); });
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -349,7 +382,7 @@ function setupIpc() {
     const opts = { force: force === true, scan: s.defenderScan !== false ? (dir) => system.scan(dir) : null };
     try {
       const version = await store.install(id, userGamesDir(), path.join(app.getPath('userData'), 'tmp'), (p, phase) => { if (win && !win.isDestroyed()) win.webContents.send('fs:store-progress', { id, p, phase }); }, opts);
-      scanGames();
+      scanGames(); pushLibrary();
       return { ok: true, version, scan: opts.scanResult || 'off', game: games.has(id) ? publicGame(id, games.get(id)) : null, games: gameList() };
     } catch (e) { return { ok: false, error: e.code === 'threat' ? 'threat' : e.message, threats: e.threats }; }
   });
@@ -405,7 +438,7 @@ function setupIpc() {
   ipcMain.handle('fs:uninstall', (_e, id) => {
     const g = games.get(id);
     if (!g || g.source !== 'user') return { ok: false };
-    fs.rmSync(g.dir, { recursive: true, force: true }); scanGames();
+    fs.rmSync(g.dir, { recursive: true, force: true }); scanGames(); pushLibrary();
     return { ok: true, games: gameList() };
   });
 
@@ -421,7 +454,7 @@ function setupIpc() {
   ipcMain.handle('fs:account', () => { const s = readSettings(); return { account: pubAccount(s), cloud: s.cloud !== false, online: s.online !== false, lastSync: s.lastSync, syncError, presence: lastPresence }; });
   async function signedIn(r) {
     const s = readSettings(); s.account = { token: r.token, username: r.account.username, displayName: r.account.displayName, isAdmin: r.account.isAdmin }; writeSettings(s);
-    await sync(true); heartbeat();
+    await sync(true); heartbeat(); manageGames(true);
     const s2 = readSettings(); return { ok: true, account: pubAccount(s2), lastSync: s2.lastSync };
   }
   ipcMain.handle('fs:login', async (_e, username, password) => {
