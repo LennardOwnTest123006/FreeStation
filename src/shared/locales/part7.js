@@ -638,4 +638,16 @@ const SHOW = { en: ['Show', 'Hide'], de: ['Anzeigen', 'Verbergen'], fr: ['Affich
 const GL = { en: 'Games and licenses', de: 'Spiele und Lizenzen', fr: 'Jeux et licences', es: 'Juegos y licencias', it: 'Giochi e licenze', pt: 'Jogos e licenças', nl: 'Games en licenties', pl: 'Gry i licencje', tr: 'Oyunlar ve lisanslar', ru: 'Игры и лицензии', ja: 'ゲームとライセンス', ko: '게임과 라이선스', 'zh-CN': '游戏与许可证', 'zh-TW': '遊戲與授權' };
 for (const code of Object.keys(out)) { out[code].gamesLicenses = GL[code] || GL.en; }
 for (const code of Object.keys(out)) { const [a, b] = SHOW[code] || SHOW.en; out[code].showCode = a; out[code].hideCode = b; }
+// 0.8: Browser, Berechtigungen, Suche, Kategorien, Auto-Lautsprecher, Handy-Fernbedienung (Englisch als Rückfall)
+const V8 = {
+  en: { address: 'Address', typeText: 'Type', permAsk: 'Allow access?', permMic: 'Microphone', permCam: 'Camera', permLoc: 'Location', permNotify: 'Notifications', allow: 'Allow', block: 'Block',
+    search: 'Search', chooseCategory: 'Is it a game or media?', audioAuto: 'Automatic: controller speaker if connected, otherwise normal',
+    phoneRemote: 'Phone as remote control', remoteInfo: 'Open this address on your phone (same Wi-Fi) and enter the code:', remoteCode: 'Code', remoteOff: 'Remote control off' },
+  de: { address: 'Adresse', typeText: 'Tippen', permAsk: 'Zugriff erlauben?', permMic: 'Mikrofon', permCam: 'Kamera', permLoc: 'Standort', permNotify: 'Benachrichtigungen', allow: 'Erlauben', block: 'Blockieren',
+    search: 'Suchen', chooseCategory: 'Ist es ein Spiel oder Medien?', audioAuto: 'Automatisch: Controller-Lautsprecher, wenn verbunden, sonst normal',
+    phoneRemote: 'Handy als Fernbedienung', remoteInfo: 'Diese Adresse am Handy öffnen (gleiches WLAN) und den Code eingeben:', remoteCode: 'Code', remoteOff: 'Fernbedienung aus' },
+  fr: { address: 'Adresse', typeText: 'Écrire', permAsk: 'Autoriser l’accès ?', permMic: 'Micro', permCam: 'Caméra', permLoc: 'Position', permNotify: 'Notifications', allow: 'Autoriser', block: 'Bloquer', search: 'Rechercher', chooseCategory: 'Jeu ou média ?', audioAuto: 'Automatique : haut-parleur de la manette si connectée, sinon normal', phoneRemote: 'Téléphone comme télécommande', remoteInfo: 'Ouvre cette adresse sur ton téléphone (même Wi-Fi) et saisis le code :', remoteCode: 'Code', remoteOff: 'Télécommande désactivée' },
+  es: { address: 'Dirección', typeText: 'Escribir', permAsk: '¿Permitir acceso?', permMic: 'Micrófono', permCam: 'Cámara', permLoc: 'Ubicación', permNotify: 'Notificaciones', allow: 'Permitir', block: 'Bloquear', search: 'Buscar', chooseCategory: '¿Juego o multimedia?', audioAuto: 'Automático: altavoz del mando si está conectado, si no normal', phoneRemote: 'Móvil como mando a distancia', remoteInfo: 'Abre esta dirección en el móvil (misma Wi-Fi) e introduce el código:', remoteCode: 'Código', remoteOff: 'Mando desactivado' },
+};
+for (const code of Object.keys(out)) Object.assign(out[code], V8.en, V8[code] || V8[code.split('-')[0]] || {});
 module.exports = out;

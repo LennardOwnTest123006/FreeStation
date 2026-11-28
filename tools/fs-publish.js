@@ -71,7 +71,7 @@ async function publishToStore(dir, buf, manifest, token) {
     tags: manifest.tags || [], languages: manifest.languages || [], achievements: (manifest.achievements || []).length,
     package_path: pkg, package_sha256: sha(buf), package_size: buf.length, status: 'approved',
     leaderboard_order: manifest.leaderboard && manifest.leaderboard.order === 'asc' ? 'asc' : 'desc',
-    platforms: manifest.platforms || ['desktop'], controls: manifest.controls || [], source_url: manifest.source || null,
+    platforms: manifest.platforms || ['desktop'], category: manifest.category === 'media' ? 'media' : 'game', controls: manifest.controls || [], source_url: manifest.source || null,
   }, imgs);
   await sb.api('admin_upsert_game', { token, game });
   return game;

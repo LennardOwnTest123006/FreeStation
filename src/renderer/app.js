@@ -72,6 +72,7 @@
     if (!$('tutorial').hidden) return $('tutorial');
     if (!$('quick').hidden) return $('quick');
     if (!$('dialog').hidden) return $('dialog');
+    if (S.inApp && S.barMode) return $('appbar');
     if (S.inGame || S.inApp) return null;
     return $(S.page);
   }
@@ -119,6 +120,7 @@
     if (!$('tutorial').hidden) { closeTutorial(); return; }
     if (!$('quick').hidden) { closeQuick(); return; }
     if (!$('dialog').hidden) { if (!S.dialogLocked) closeDialog(); return; }
+    if (S.inApp && S.barMode) { exitBar(); return; }
     if (S.inGame || S.inApp) return;
     if (S.page !== 'home') { showPage('home'); sfx.back(); return; }
     const shelfSel = $('shelf').querySelector('.tile.sel');
@@ -136,10 +138,10 @@
 
   /* ---------- Startbildschirm ---------- */
   function items() {
-    if (S.tab === 'media') return MEDIA.map((m) => ({ kind: 'media', m })).concat(S.apps.map((a) => ({ kind: 'app', a })));
+    if (S.tab === 'media') return MEDIA.map((m) => ({ kind: 'media', m })).concat(S.games.filter((g) => g.category === 'media').map((g) => ({ kind: 'game', g })), S.apps.map((a) => ({ kind: 'app', a })));
     if (S.tab === 'pc') return (S.pcGames || []).map((p) => ({ kind: 'pc', p })).concat([{ kind: 'pcadd' }]);
     const st = S.settings.stats || {};
-    const sorted = S.games.slice().sort((a, b) => ((st[b.id] || {}).last || 0) - ((st[a.id] || {}).last || 0) || a.title.localeCompare(b.title));
+    const sorted = S.games.filter((g) => g.category !== 'media').sort((a, b) => ((st[b.id] || {}).last || 0) - ((st[a.id] || {}).last || 0) || a.title.localeCompare(b.title));
     // Offline: kein Store, nur installierte Spiele.
     return (S.offline ? [] : [{ kind: 'store' }]).concat(sorted.map((g) => ({ kind: 'game', g })), [{ kind: 'library' }]);
   }
@@ -157,6 +159,7 @@
     const art = el('div', 'art');
     if (item.kind === 'game' && item.g.icon) { const im = el('img'); im.src = item.g.icon; im.alt = ''; art.appendChild(im); }
     else if (item.kind === 'game') art.appendChild(el('b', '', item.g.title.charAt(0)));
+    else if (item.kind === 'media' && item.m.svg && item.m.id === 'browser') { const w = el('span', 'yt-logo web-logo'); w.appendChild(svgEl(item.m.svg)); art.appendChild(w); art.style.background = item.m.bg; }
     else if (item.kind === 'media' && item.m.svg) { const w = el('span', 'yt-logo'); w.appendChild(svgEl(item.m.svg)); art.appendChild(w); art.style.background = item.m.bg; }
     else if (item.kind === 'media') { art.appendChild(el('span', 'media-art', item.m.mark)); art.style.background = item.m.bg; }
     else if (item.kind === 'pc' && item.p.image) { const im = el('img'); im.src = fileUrl(item.p.image); im.alt = ''; art.appendChild(im); }
@@ -266,9 +269,9 @@
     } else if (item.kind === 'media') {
       const m = item.m;
       box.appendChild(el('div', 'name', mediaName(m)));
-      meta.appendChild(el('span', 'pill', m.inside ? 'FreeStation' : '↗ ' + t('openExternal'))); if (m.tv) meta.appendChild(el('span', 'pill gpu', 'TV'));
+      meta.appendChild(el('span', 'pill free', t('free'))); meta.appendChild(el('span', 'pill', 'FreeStation')); if (m.tv) meta.appendChild(el('span', 'pill gpu', 'TV'));
       box.appendChild(meta);
-      if (!m.inside) box.appendChild(el('p', 'desc', t('drmNote')));
+      box.appendChild(el('p', 'desc', m.id === 'browser' ? 'Y ' + t('address') + ' · X ' + t('typeText') + ' · L-Stick 🖱 · A ' + t('select') + ' · R-Stick ↕ · ' + glyph('b') + ' ' + t('back') : glyph('a') + ' ' + t('select') + ' · ' + glyph('b') + ' ' + t('back') + ' · ' + t('hintExit')));
       const pb = btn('btn', null, () => openMedia(m), 'actions'); pb.appendChild(svgEl(I.play)); pb.appendChild(el('span', '', t('play'))); actions.appendChild(pb);
     } else {
       const a = item.a;
@@ -327,30 +330,48 @@
   document.querySelectorAll('[data-back]').forEach((b) => { b._act = back; b.dataset.group = 'head'; });
 
   /* Filter: Handy, nur PC, Touch, Controller, Tastatur/Maus */
-  const FILTERS = ['all', 'touch', 'gamepad', 'kbm'];
+  const FILTERS = ['all', 'games', 'media', 'gamepad', 'kbm', 'touch'];
   function matchFilter(g, f) {
     const pl = g.platforms || ['desktop'], c = g.controls || [];
     if (f === 'mobile') return pl.includes('mobile');
     if (f === 'desktopOnly') return !pl.includes('mobile');
+    if (f === 'games') return (g.category || 'game') !== 'media';
+    if (f === 'media') return g.category === 'media';
     if (f === 'touch') return c.includes('touch');
     if (f === 'gamepad') return !c.length || c.includes('gamepad');
     if (f === 'kbm') return !c.length || c.includes('keyboard') || c.includes('mouse');
     return true;
   }
-  function filterName(f) { return f === 'all' ? t('all') : f === 'mobile' ? '📱 ' + t('mobile') : f === 'desktopOnly' ? '🖥 ' + t('desktopOnly') : f === 'touch' ? '👆 Touch' : f === 'gamepad' ? '🎮 ' + t('controller') : '⌨ ' + t('kbm'); }
+  function filterName(f) { return f === 'games' ? '🎮 ' + t('games') : f === 'media' ? '▶ ' + t('media') : f === 'all' ? t('all') : f === 'mobile' ? '📱 ' + t('mobile') : f === 'desktopOnly' ? '🖥 ' + t('desktopOnly') : f === 'touch' ? '👆 Touch' : f === 'gamepad' ? '🎮 ' + t('controller') : '⌨ ' + t('kbm'); }
+  S.search = {};
+  function searchHit(g, key) { const q = (S.search[key] || '').trim().toLowerCase(); if (!q) return true; return [g.title, g.name, g.author, (g.tags || []).join(' ')].filter(Boolean).join(' ').toLowerCase().includes(q); }
   function renderFilters(box, key, rerender) {
     box.textContent = '';
+    // Suche: tippen (Tastatur) oder mit Controller A drücken -> Bildschirmtastatur
+    const sl = el('label', 'search'); sl.appendChild(svgEl('<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'));
+    const si = el('input', 'inp f'); si.type = 'search'; si.placeholder = t('search'); si.value = S.search[key] || ''; si.dataset.group = key + 'filter'; si.spellcheck = false;
+    si._act = () => { si.focus(); if (wantsOsk()) openOsk(si); };
+    si._submit = () => { S.search[key] = si.value; rerender(true); };
+    si.addEventListener('input', () => { S.search[key] = si.value; rerender(true); });
+    sl.appendChild(si); box.appendChild(sl);
     FILTERS.forEach((f) => {
-      const b = btn('chip' + ((S.filter[key] || 'all') === f ? ' on' : ''), filterName(f), () => { S.filter[key] = f; rerender(); const again = box.querySelector('[data-f="' + f + '"]'); if (again) setFocus(again, true); }, key + 'filter');
+      const b = btn('chip' + ((S.filter[key] || 'all') === f ? ' on' : ''), filterName(f), () => { S.filter[key] = f; [...box.querySelectorAll('.chip')].forEach((x) => x.classList.toggle('on', x.dataset.f === f)); rerender(true); const again = box.querySelector('[data-f="' + f + '"]'); if (again) setFocus(again, true); }, key + 'filter');
       b.dataset.f = f; box.appendChild(b);
     });
   }
-  function renderLibrary() {
+  function renderLibrary(gridOnly) {
     $('libTitle').textContent = t('library');
-    renderFilters($('libFilters'), 'lib', renderLibrary);
+    if (gridOnly !== true) renderFilters($('libFilters'), 'lib', renderLibrary);
     const grid = $('libGrid'); grid.textContent = '';
-    const list = S.games.filter((g) => matchFilter(g, S.filter.lib || 'all'));
-    if (!list.length) grid.appendChild(el('div', 'store-empty', '–'));
+    // Medien-Apps (YouTube, Browser) stehen auch in der Bibliothek.
+    MEDIA.filter((m) => matchFilter(m, S.filter.lib || 'all') && searchHit({ title: mediaName(m) }, 'lib')).forEach((m) => {
+      const c = btn('lib-card', null, () => openMedia(m), 'lib');
+      const cover = el('div', 'cover'); cover.style.background = m.bg; const im = el('img', 'lib-logo'); im.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(m.svg); im.alt = ''; cover.appendChild(im); c.appendChild(cover);
+      const bar = el('div', 'bar', mediaName(m)); bar.appendChild(el('small', '', t('free') + ' · ' + t('media'))); c.appendChild(bar);
+      c._onFocus = () => setBg(null); grid.appendChild(c);
+    });
+    const list = S.games.filter((g) => matchFilter(g, S.filter.lib || 'all') && searchHit(g, 'lib'));
+    if (!list.length && !grid.children.length) grid.appendChild(el('div', 'store-empty', '–'));
     list.forEach((g, i) => {
       const c = btn('lib-card', null, () => showGameInfo(g), 'lib');
       if (i === 0) c.dataset.default = '1';
@@ -367,6 +388,17 @@
     });
   }
 
+  // Beim Hochladen wählen: Spiel oder Medien (bestimmt Reiter und Filter).
+  function chooseCategory(done) {
+    const d = $('dialog'); d.textContent = ''; d.hidden = false;
+    const box = el('div', 'dlg'); box.appendChild(el('h2', '', t('chooseCategory')));
+    const row = el('div', 'tut-modes'); row.style.gridTemplateColumns = '1fr 1fr';
+    [['game', '🎮', t('games')], ['media', '▶', t('media')]].forEach(([id, ic, name]) => {
+      const b = btn('tut-mode', null, () => { closeDialog(); done(id); }, 'dlg'); b.appendChild(el('div', 'tut-auto', ic)); b.appendChild(el('b', '', name));
+      if (id === 'game') b.dataset.default = '1'; row.appendChild(b);
+    });
+    box.appendChild(row); d.appendChild(box); S.focus = null; ensureFocus();
+  }
   function renderPublish() {
     $('pubTitle').textContent = t('publish');
     const b = $('pubBody'); b.textContent = '';
@@ -375,8 +407,8 @@
     ['price = 0', 'free license', 'offline', 'no ads', 'no purchases', 'WebGPU / 2D · 2.5D · 3D', 'locales/*.json (optional)'].forEach((x) => rules.appendChild(el('span', 'key', '✓ ' + x)));
     b.appendChild(rules);
     const out = el('div');
-    const add = btn('btn', '+ ' + t('addGame'), () => {
-      window.fsapi.addGame().then((res) => {
+    const add = btn('btn', '+ ' + t('addGame'), () => chooseCategory((cat) => {
+      window.fsapi.addGame(cat).then((res) => {
         out.textContent = '';
         if (!res || res.canceled) return;
         const box = el('div', 'result ' + (res.ok ? 'ok' : 'bad'));
@@ -384,9 +416,9 @@
         const list = (res.ok ? res.warnings : res.errors) || [];
         if (list.length) { const ul = el('ul'); list.forEach((x) => ul.appendChild(el('li', '', x))); box.appendChild(ul); }
         out.appendChild(box);
-        if (res.ok) { S.games = res.games; sfx.open(); notify(res.game.icon || I.plus, t('added'), res.game.title); }
+        if (res.ok) { S.games = res.games; sfx.open(); notify(res.game.icon || I.plus, t('added'), res.game.title + ' · ' + (res.game.category === 'media' ? t('media') : t('games'))); }
       });
-    }, 'pub');
+    }), 'pub');
     add.dataset.default = '1'; add.style.alignSelf = 'flex-start';
     b.appendChild(add); b.appendChild(out);
   }
@@ -470,8 +502,8 @@
       body.appendChild(el('p', 'note', t('audioOut')));
       const outs = el('div'); outs.style.cssText = 'display:flex;flex-direction:column;gap:8px'; body.appendChild(outs);
       listOutputs().then((devs) => {
-        [{ label: '', name: t('systemDefault') }].concat(devs.map((d) => ({ label: d.label, name: d.label + (/wireless controller|dualsense|dualshock/i.test(d.label) ? '  🎮' : '') }))).forEach((d) => {
-          const r = optRow(d.name, null, async () => { await saveSettings({ audioOut: d.label }); applySink(); sfx.ok(); renderSetBody(); refocus(); }, (S.settings.audioOut || '') === d.label ? 'chosen' : '');
+        [{ label: 'auto', name: '✨ ' + t('audioAuto') + (S.autoSink ? ' · 🎮 ' + S.autoSink : '') }, { label: '', name: t('systemDefault') }].concat(devs.map((d) => ({ label: d.label, name: d.label + (/wireless controller|dualsense|dualshock/i.test(d.label) ? '  🎮' : '') }))).forEach((d) => {
+          const r = optRow(d.name, null, async () => { await saveSettings({ audioOut: d.label }); applySink(); sfx.ok(); renderSetBody(); refocus(); }, (S.settings.audioOut == null ? 'auto' : S.settings.audioOut) === d.label ? 'chosen' : '');
           r.insertBefore(el('i', 'radio'), r.firstChild); outs.appendChild(r);
         });
       });
@@ -560,7 +592,7 @@
     const entry = g.entry.split('/').map(encodeURIComponent).join('/');
     const url = (g.base || 'fsgame://' + g.id + '/') + entry + '?lang=' + encodeURIComponent(S.lang) + '&gl=' + own + '&gf=' + fallback +
       '&pad=' + padKind(firstPad()) + '&vib=' + (S.settings.vibration && gameOpt(g.id, 'vibration') !== false ? (STRENGTH[S.settings.vibStrength] || 0.75) : 0) +
-      '&vol=' + (S.settings.sound === false ? 0 : (S.settings.volume != null ? S.settings.volume : 0.8)) + '&sink=' + encodeURIComponent(S.settings.audioOut || '') + '&t=' + encodeURIComponent(JSON.stringify(strings)) + '&s=' + encodeURIComponent(JSON.stringify((S.settings.saves || {})[g.id] || {}));
+      '&vol=' + (S.settings.sound === false ? 0 : (S.settings.volume != null ? S.settings.volume : 0.8)) + '&sink=' + encodeURIComponent(sinkLabel()) + '&t=' + encodeURIComponent(JSON.stringify(strings)) + '&s=' + encodeURIComponent(JSON.stringify((S.settings.saves || {})[g.id] || {}));
     closeQuick(true);
     S.inGame = g; S.gameStart = Date.now(); $('game').classList.remove('dim');
     $('frame').src = url; window.fsapi.gameOpen(true, g.id); sfx.open(); rumble(0.2, 0.4, 120);
@@ -568,11 +600,10 @@
     setTimeout(() => { if (S.inGame === g) { $('game').hidden = false; $('launch').hidden = true; $('frame').focus(); } }, g.icon ? 850 : 0);
     $('gameHint').textContent = t('tutHome') + '  ·  ' + t('hintExit');
     $('gameBar').classList.add('show'); clearTimeout(barTimer); barTimer = setTimeout(() => $('gameBar').classList.remove('show'), 4200);
-    mobileStart(g);
   }
   function quitGame() {
     if (!S.inGame) return;
-    const g = S.inGame; S.inGame = null; mobileStop(); $('frame').src = 'about:blank'; $('game').hidden = true; $('launch').hidden = true; window.fsapi.gameOpen(false);
+    const g = S.inGame; S.inGame = null; $('frame').src = 'about:blank'; $('game').hidden = true; $('launch').hidden = true; window.fsapi.gameOpen(false);
     window.fsapi.played(g.id, Date.now() - (S.gameStart || Date.now())).then((st) => { if (st) S.settings.stats = st; if (S.page === 'home' && !S.inGame) { S.sel.games = 1; renderHome(); S.focus = null; ensureFocus(); } });
     closeQuick(true); window.focus(); sfx.back(); S.focus = null; ensureFocus();
   }
@@ -644,6 +675,7 @@
     bottom.appendChild(qIcon(I.full, t('fullscreen'), async () => { S.fullscreen = await window.fsapi.setFullscreen(!S.fullscreen); S.focus.classList.toggle('on', S.fullscreen); }, S.fullscreen ? 'on' : ''));
     bottom.appendChild(qIcon(I.globe, t('language'), () => { quitGame(); closeQuick(); S.setCat = 'language'; showPage('settings'); }));
     bottom.appendChild(qIcon(I.remote, t('remotePlay'), () => { quitGame(); closeQuick(); S.tab = 'media'; showPage('home'); }));
+    bottom.appendChild(qIcon('<svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 21h8M12 17v4" stroke="currentColor" stroke-width="2"/></svg>', t('tvMode'), () => { quitGame(); if (S.inApp) closeMedia(); closeQuick(); S.setCat = 'tv'; showPage('settings'); }));
     [...bottom.children].forEach((b) => { b.dataset.group = 'qbottom'; });
     q.appendChild(bottom);
     if (S.inGame) { $('game').classList.add('dim'); postGame('fs-pause'); $('frame').blur(); }
@@ -756,7 +788,8 @@
     S.lastInput = 'keyboard';
     if (!$('osk').hidden && e.key.length === 1 && !e.ctrlKey && !e.altKey) { oskType(e.key); e.preventDefault(); return; }
     if (!$('osk').hidden && e.key === 'Backspace') { oskType('\b'); e.preventDefault(); return; }
-    if ((S.inGame || S.inApp) && $('quick').hidden) return; // im Spiel / in der App bekommt das Spiel die Tasten
+    if (!$('osk').hidden && e.key === 'Enter') { const ok = $('osk').querySelector('.osk-k.ok'); if (ok) ok._act(); e.preventDefault(); return; }
+    if ((S.inGame || S.inApp) && $('quick').hidden && $('osk').hidden && $('dialog').hidden && !S.barMode) return; // im Spiel / in der App bekommt das Spiel die Tasten
     const k = e.key; let used = true;
     if (e.target && e.target.tagName === 'INPUT' && e.target.id !== 'abUrl') {
       if (k === 'ArrowUp') { move(0, -1); e.preventDefault(); }
@@ -800,14 +833,17 @@
       if (p.buttons.some((x) => x.pressed) || p.axes.some((v) => Math.abs(v) > 0.6)) S.lastInput = 'gamepad';
       if (!$('osk').hidden) { edge(2, () => oskType('\b')); edge(3, () => { S.osk.shift = S.osk.shift ? false : 1; keepKey('shift'); }); }
       edge(16, toggleQuick);
-      if (S.inApp && $('quick').hidden) {
-        const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
-        const dirs = { Left: b(14) || ax < -0.55, Right: b(15) || ax > 0.55, Up: b(12) || ay < -0.55, Down: b(13) || ay > 0.55 };
-        for (const d of Object.keys(dirs)) {
-          if (!dirs[d]) { held[d] = 0; continue; }
-          if (!held[d]) { held[d] = now + 380; window.fsapi.mediaKey(d); } else if (now >= held[d]) { held[d] = now + 120; window.fsapi.mediaKey(d); }
+      if (S.inApp && $('quick').hidden && $('osk').hidden && $('dialog').hidden && !S.barMode) {
+        if (S.inApp.id === 'browser') browserPad(p, b, edge, now);
+        else {
+          const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+          const dirs = { Left: b(14) || ax < -0.55, Right: b(15) || ax > 0.55, Up: b(12) || ay < -0.55, Down: b(13) || ay > 0.55 };
+          for (const d of Object.keys(dirs)) {
+            if (!dirs[d]) { held[d] = 0; continue; }
+            if (!held[d]) { held[d] = now + 380; window.fsapi.mediaKey(d); } else if (now >= held[d]) { held[d] = now + 120; window.fsapi.mediaKey(d); }
+          }
+          edge(0, () => window.fsapi.mediaKey('Enter')); edge(1, () => window.fsapi.mediaKey('Escape'));
         }
-        edge(0, () => window.fsapi.mediaKey('Enter')); edge(1, () => window.fsapi.mediaKey('Escape'));
         edge(9, toggleQuick);
         if (b(8) && b(9)) { combo = combo || now; if (now - combo > 700) { combo = 0; closeMedia(); } } else combo = 0;
       } else if (S.inGame && $('quick').hidden) {
@@ -996,17 +1032,17 @@
     return cmpVer(sg.version, local.version) > 0 ? 'update' : 'installed';
   }
   function cmpVer(a, b) { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0) ? 1 : -1; } return 0; }
-  async function renderStore() {
+  async function renderStore(gridOnly) {
     $('storeTitle').textContent = t('store');
     const pub = $('storePublish'); pub.textContent = '+ ' + t('publish'); pub._act = () => showPage('publish'); pub.dataset.group = 'head';
     const grid = $('storeGrid');
     if (!S.storeGames) { grid.textContent = ''; grid.appendChild(el('div', 'store-empty', '…')); await loadStore(); if (S.page !== 'store') return; }
-    $('storeFilters').textContent = '';
+    if (gridOnly !== true) $('storeFilters').textContent = '';
     grid.textContent = '';
     $('storeSub').textContent = S.storeGames ? S.storeGames.length + ' ' + t('games') + ' · ' + t('free') : '';
     if (!S.storeGames) { grid.appendChild(el('div', 'store-empty', t('offline'))); const rb = btn('btn', '↻', async () => { S.storeGames = null; renderStore(); }, 'store'); rb.dataset.default = '1'; grid.appendChild(rb); S.focus = null; ensureFocus(); return; }
-    renderFilters($('storeFilters'), 'store', renderStore);
-    S.storeGames.filter((sg) => matchFilter(sg, S.filter.store || 'all')).forEach((sg, i) => {
+    if (gridOnly !== true) renderFilters($('storeFilters'), 'store', renderStore);
+    S.storeGames.filter((sg) => matchFilter(sg, S.filter.store || 'all') && searchHit(sg, 'store')).forEach((sg, i) => {
       const state = storeState(sg);
       const c = btn('lib-card', null, () => storeAction(sg), 'store');
       if (i === 0) c.dataset.default = '1';
@@ -1143,7 +1179,7 @@
     last.appendChild(btn('osk-k space', t('space'), () => oskType(' '), 'osk'));
     last.appendChild(btn('osk-k wide', '⌫', () => oskType('\b'), 'osk'));
     last.appendChild(btn('osk-k wide', '⇥', () => { const tgt = S.osk.target; closeOsk(true); setFocus(tgt, true); S.oskClosed = 0; move(0, 1); }, 'osk'));
-    const ok = btn('osk-k wide ok', '✓', () => { const tgt = S.osk.target; closeOsk(true); const sub = tgt.dataset.submit && document.getElementById(tgt.dataset.submit); if (sub) { setFocus(sub, true); sub._act(); } else { setFocus(tgt, true); move(0, 1); } }, 'osk');
+    const ok = btn('osk-k wide ok', '✓', () => { const tgt = S.osk.target; closeOsk(true); if (tgt._submit) { tgt._submit(); return; } const sub = tgt.dataset.submit && document.getElementById(tgt.dataset.submit); if (sub) { setFocus(sub, true); sub._act(); } else { setFocus(tgt, true); move(0, 1); } }, 'osk');
     last.appendChild(ok);
     kb.appendChild(last); o.appendChild(kb);
     const hint = el('div', 'osk-hint', glyph('a') + ' ' + t('select') + ' · ' + glyph('b') + ' ' + t('back') + ' · X ⌫ · Y ⇧'); o.appendChild(hint);
@@ -1153,6 +1189,7 @@
   function closeOsk(silent) {
     if ($('osk').hidden) return;
     const back = S.osk && S.osk.target; S.oskClosed = Date.now(); $('osk').hidden = true; $('osk').textContent = ''; S.osk = null; S.focus = null;
+    if (S.inApp) { if (S.barMode && back === $('abUrl')) setFocus(back, true); else { S.barMode = false; $('appbar').classList.remove('bar-mode'); window.fsapi.mediaVisible(true); } if (!silent) sfx.back(); return; }
     if (back && document.body.contains(back)) setFocus(back, true); else ensureFocus();
     if (!silent) sfx.back();
   }
@@ -1183,6 +1220,18 @@
     if (ds && ds.length > 1) {
       body.appendChild(el('p', 'note', t('moveHere')));
       ds.forEach((d) => body.appendChild(optRow(t('screen') + ' ' + d.index + (d.label ? ' · ' + d.label : '') + ' · ' + d.width + '×' + d.height + (d.internal ? '' : ' 📺'), d.current ? '✓' : '›', async () => { await window.fsapi.moveDisplay(d.id); }, d.current ? 'chosen' : '')));
+    }
+    // Handy als Fernbedienung
+    body.appendChild(el('p', 'note', '📱 ' + t('phoneRemote')));
+    const ri = await window.fsapi.remoteInfo();
+    if (S.setCat !== 'tv') return;
+    body.appendChild(toggleRow(t('phoneRemote'), ri.on, async () => { await window.fsapi.remoteToggle(!ri.on); renderSetBody(); refocus(); }));
+    if (ri.on) {
+      const box = el('div', 'remote-box');
+      box.appendChild(el('p', '', t('remoteInfo')));
+      (ri.urls.length ? ri.urls : ['http://<PC>:' + ri.port]).forEach((u) => box.appendChild(el('div', 'remote-url', u)));
+      box.appendChild(el('div', 'code-big', ri.code.replace(/(\d{3})(\d{3})/, '$1 $2')));
+      body.appendChild(box);
     }
     body.appendChild(optRow(guideTitle('tv'), '›', () => openGuide('tv')));
   }
@@ -1262,116 +1311,20 @@
   async function listOutputs() {
     try { return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput' && d.deviceId !== 'default' && d.deviceId !== 'communications' && d.label); } catch (e) { return []; }
   }
+  // "auto": Lautsprecher/Kopfhörer am PlayStation-Controller, wenn verbunden, sonst der normale Windows-Lautsprecher.
+  const PAD_AUDIO = /wireless controller|dualsense|dualshock|ps5 controller|ps4 controller/i;
+  S.autoSink = '';
+  async function refreshAutoSink() { const devs = await listOutputs(); const d = devs.find((x) => PAD_AUDIO.test(x.label)); const nv = d ? d.label : ''; if (nv !== S.autoSink) { S.autoSink = nv; applySink(); if (nv) notify(I.pad, t('sound'), '🎮 ' + nv); } }
+  function sinkLabel() { const v = S.settings.audioOut == null ? 'auto' : S.settings.audioOut; return v === 'auto' ? S.autoSink : v; }
+  try { navigator.mediaDevices.addEventListener('devicechange', refreshAutoSink); } catch (e) { /* alt */ }
+  setTimeout(refreshAutoSink, 1500);
   async function applySink() {
     if (!ac || !ac.setSinkId) return;
-    const want = S.settings.audioOut || '';
+    const want = sinkLabel();
     try { if (!want) { await ac.setSinkId(''); return; } const d = (await listOutputs()).find((x) => x.label === want); if (d) await ac.setSinkId(d.deviceId); } catch (e) { /* Gerät weg: Standard bleibt */ }
   }
 
 
-  /* ---------- Handy / Touch: virtueller Controller und Desktop-Modus ----------
-   * Spiele mit Touch-Steuerung: direkt antippen (Controller-Knopf blendet bei Bedarf einen Pad ein).
-   * Spiele für Handy ohne Touch: virtueller Controller unten.
-   * Nur-PC-Spiele: Hochformat, oben das Spiel, unten Tastatur (QWERTZ/QWERTY wie das System) mit Touchpad oder ein Controller. */
-  function isTouchDevice() { return S.platform === 'android' || S.platform === 'ios' || (S.settings.inputMode || 'auto') === 'touch' || (S.lastInput === 'touch' && (S.settings.inputMode || 'auto') === 'auto'); }
-  const M = { mode: null, vpad: { x: 0, y: 0, a: false, b: false, start: false }, cur: { x: 0.5, y: 0.5 } };
-  function toGame(msg) { try { $('frame').contentWindow.postMessage(msg, '*'); } catch (e) { /* Spiel lädt noch */ } }
-  function sendPad() { toGame({ type: 'fs-vpad', pad: Object.assign({}, M.vpad) }); }
-  function holdBtn(label, cls, down, up) {
-    const b = el('button', 'mk ' + (cls || ''), label); b.type = 'button';
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); down(); if (navigator.vibrate) navigator.vibrate(8); });
-    const end = (e) => { if (!b.classList.contains('on')) return; b.classList.remove('on'); up(); };
-    b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end); b.addEventListener('lostpointercapture', end);
-    return b;
-  }
-  function keyBtn(label, key, cls) { return holdBtn(label, cls, () => toGame({ type: 'fs-key', key, down: true }), () => toGame({ type: 'fs-key', key, down: false })); }
-  function padPanel() {
-    const p = el('div', 'm-pad');
-    const dpad = el('div', 'm-dpad');
-    [['▲', 'u', 0, -1], ['◀', 'l', -1, 0], ['▶', 'r', 1, 0], ['▼', 'd', 0, 1]].forEach(([s, c, dx, dy]) => dpad.appendChild(holdBtn(s, 'd-' + c,
-      () => { if (dx) M.vpad.x = dx; if (dy) M.vpad.y = dy; sendPad(); }, () => { if (dx && M.vpad.x === dx) M.vpad.x = 0; if (dy && M.vpad.y === dy) M.vpad.y = 0; sendPad(); })));
-    p.appendChild(dpad);
-    const mid = el('div', 'm-mid');
-    mid.appendChild(holdBtn('☰', 'small', () => {}, () => toggleQuick()));
-    mid.appendChild(holdBtn('START', 'small', () => { M.vpad.start = true; sendPad(); }, () => { M.vpad.start = false; sendPad(); }));
-    p.appendChild(mid);
-    const abxy = el('div', 'm-abxy');
-    abxy.appendChild(keyBtn('Y', 'y', 'b-y'));
-    abxy.appendChild(keyBtn('X', 'x', 'b-x'));
-    abxy.appendChild(holdBtn('B', 'b-b', () => { M.vpad.b = true; sendPad(); }, () => { M.vpad.b = false; sendPad(); }));
-    abxy.appendChild(holdBtn('A', 'b-a', () => { M.vpad.a = true; sendPad(); }, () => { M.vpad.a = false; sendPad(); }));
-    p.appendChild(abxy);
-    return p;
-  }
-  function kbPanel() {
-    const p = el('div', 'm-kb');
-    let shift = false;
-    const rows = OSK_ROWS[oskLayout()];
-    const keys = el('div', 'm-keys');
-    const draw = () => {
-      keys.textContent = '';
-      rows.forEach((r) => { const line = el('div', 'm-row'); [...r].forEach((ch) => { const c = shift ? ch.toUpperCase() : ch; line.appendChild(keyBtn(c, c)); }); keys.appendChild(line); });
-      const last = el('div', 'm-row');
-      last.appendChild(keyBtn('Esc', 'Escape', 'w')); last.appendChild(holdBtn('⇧', 'w' + (shift ? ' sel' : ''), () => toGame({ type: 'fs-key', key: 'Shift', down: true }), () => { toGame({ type: 'fs-key', key: 'Shift', down: false }); shift = !shift; draw(); }));
-      last.appendChild(keyBtn(t('space'), ' ', 'space')); last.appendChild(keyBtn('⌫', 'Backspace', 'w')); last.appendChild(keyBtn('⏎', 'Enter', 'w'));
-      keys.appendChild(last);
-    };
-    draw(); p.appendChild(keys);
-    // Touchpad: Finger bewegt den Mauszeiger, kurz tippen = Klick. Daneben Pfeiltasten.
-    const side = el('div', 'm-side');
-    const pad = el('div', 'm-touchpad', t('touchpad'));
-    let last = null, moved = 0, downAt = 0;
-    pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pad.setPointerCapture(e.pointerId); last = { x: e.clientX, y: e.clientY }; moved = 0; downAt = Date.now(); });
-    pad.addEventListener('pointermove', (e) => {
-      if (!last) return; const r = $('frame').getBoundingClientRect();
-      const dx = (e.clientX - last.x) * 1.6 / r.width, dy = (e.clientY - last.y) * 1.6 / r.height; last = { x: e.clientX, y: e.clientY }; moved += Math.abs(dx) + Math.abs(dy);
-      M.cur.x = Math.max(0, Math.min(1, M.cur.x + dx)); M.cur.y = Math.max(0, Math.min(1, M.cur.y + dy)); showCursor();
-      toGame({ type: 'fs-pointer', kind: 'pointermove', x: M.cur.x, y: M.cur.y });
-    });
-    pad.addEventListener('pointerup', () => { if (last && moved < 0.01 && Date.now() - downAt < 300) clickCursor(); last = null; });
-    side.appendChild(pad);
-    const btns = el('div', 'm-mouse');
-    btns.appendChild(holdBtn(t('select'), 'w', () => toGame({ type: 'fs-pointer', kind: 'pointerdown', x: M.cur.x, y: M.cur.y }), () => toGame({ type: 'fs-pointer', kind: 'pointerup', x: M.cur.x, y: M.cur.y })));
-    const arrows = el('div', 'm-arrows');
-    [['▲', 'ArrowUp', 'au'], ['◀', 'ArrowLeft', 'al'], ['▼', 'ArrowDown', 'ad'], ['▶', 'ArrowRight', 'ar']].forEach(([s, k, c]) => arrows.appendChild(keyBtn(s, k, c)));
-    btns.appendChild(arrows); side.appendChild(btns);
-    p.appendChild(side);
-    return p;
-  }
-  function showCursor() {
-    let c = $('mCursor'); if (!c) { c = el('div', 'm-cursor'); c.id = 'mCursor'; $('game').appendChild(c); }
-    const r = $('frame').getBoundingClientRect();
-    c.style.left = (r.left + M.cur.x * r.width) + 'px'; c.style.top = (r.top + M.cur.y * r.height) + 'px'; c.hidden = false;
-  }
-  function clickCursor() { toGame({ type: 'fs-pointer', kind: 'pointerdown', x: M.cur.x, y: M.cur.y }); setTimeout(() => toGame({ type: 'fs-pointer', kind: 'pointerup', x: M.cur.x, y: M.cur.y }), 40); }
-  function setMobileMode(mode) {
-    M.mode = mode;
-    const g = S.inGame; const box = $('mobilePanel'); box.textContent = '';
-    const touchOk = g && (g.controls || []).includes('touch');
-    const desktopOnly = g && !(g.platforms || ['desktop']).includes('mobile');
-    $('game').classList.toggle('split', mode === 'kb' || mode === 'pad');
-    $('game').classList.remove('padover');
-    if (window.fsapi.setOrientation) window.fsapi.setOrientation(desktopOnly ? 'portrait' : 'any');
-    const tabs = el('div', 'm-tabs');
-    const tab = (id, label) => { const b = el('button', 'm-tab' + (mode === id ? ' sel' : ''), label); b.type = 'button'; b.addEventListener('click', () => setMobileMode(id)); tabs.appendChild(b); };
-    if (touchOk) tab('touch', '👆 Touch');
-    tab('pad', '🎮 ' + t('vpad'));
-    tab('kb', '⌨ ' + t('keyboard'));
-    const x = el('button', 'm-tab exit', '✕'); x.type = 'button'; x.addEventListener('click', () => quitGame()); tabs.appendChild(x);
-    if (mode === 'touch') { box.appendChild(tabs); box.classList.add('mini'); const c = $('mCursor'); if (c) c.hidden = true; return; }
-    box.classList.remove('mini');
-    box.appendChild(tabs);
-    box.appendChild(mode === 'kb' ? kbPanel() : padPanel());
-    if (mode === 'kb') showCursor(); else { const c = $('mCursor'); if (c) c.hidden = true; }
-  }
-  function mobileStart(g) {
-    const box = $('mobilePanel');
-    if (!isTouchDevice()) { box.hidden = true; $('game').classList.remove('split', 'padover'); return; }
-    box.hidden = false; M.vpad = { x: 0, y: 0, a: false, b: false, start: false }; M.cur = { x: 0.5, y: 0.5 };
-    const touchOk = (g.controls || []).includes('touch'), desktopOnly = !(g.platforms || ['desktop']).includes('mobile');
-    setMobileMode(touchOk && !desktopOnly ? 'touch' : desktopOnly && (g.controls || []).some((c) => c === 'keyboard' || c === 'mouse') && !(g.controls || []).includes('gamepad') ? 'kb' : 'pad');
-  }
-  function mobileStop() { $('mobilePanel').hidden = true; $('mobilePanel').textContent = ''; $('game').classList.remove('split', 'padover'); const c = $('mCursor'); if (c) c.remove(); if (window.fsapi.setOrientation) window.fsapi.setOrientation('any'); }
 
   /* ---------- Updates für FreeStation ---------- */
   function showUpdateButton(v) {
@@ -1408,35 +1361,83 @@
   }
 
 
-  /* ---------- Medien-Apps: Browser, YouTube, Twitch, Netflix … ---------- */
-  // Nur YouTube (TV-Oberfläche, mit Controller bedienbar). Andere Dienste wurden entfernt.
+  /* ---------- Medien-Apps: YouTube (startet wie ein Spiel) und Browser (jede Website, mit Controller) ---------- */
+  const YT_SVG = '<svg viewBox="0 0 28 20" aria-label="YouTube"><path d="M27.4 3.1A3.5 3.5 0 0 0 25 .6C22.8 0 14 0 14 0S5.2 0 3 .6A3.5 3.5 0 0 0 .6 3.1C0 5.3 0 10 0 10s0 4.7.6 6.9A3.5 3.5 0 0 0 3 19.4C5.2 20 14 20 14 20s8.8 0 11-.6a3.5 3.5 0 0 0 2.4-2.5C28 14.7 28 10 28 10s0-4.7-.6-6.9z" fill="#f00"/><path d="M11.2 14.3 18.5 10l-7.3-4.3z" fill="#fff"/></svg>';
+  const WEB_SVG = '<svg viewBox="0 0 24 24" aria-label="Browser"><circle cx="12" cy="12" r="10" fill="#1a73e8"/><path d="M2 12h20M12 2c3 3.2 3 16.8 0 20M12 2c-3 3.2-3 16.8 0 20M4.5 6.5h15M4.5 17.5h15" stroke="#fff" stroke-width="1.4" fill="none"/></svg>';
   const MEDIA = [
-    { id: 'youtube', name: 'YouTube', mark: '▶', svg: '<svg viewBox="0 0 28 20" aria-label="YouTube"><path d="M27.4 3.1A3.5 3.5 0 0 0 25 .6C22.8 0 14 0 14 0S5.2 0 3 .6A3.5 3.5 0 0 0 .6 3.1C0 5.3 0 10 0 10s0 4.7.6 6.9A3.5 3.5 0 0 0 3 19.4C5.2 20 14 20 14 20s8.8 0 11-.6a3.5 3.5 0 0 0 2.4-2.5C28 14.7 28 10 28 10s0-4.7-.6-6.9z" fill="#f00"/><path d="M11.2 14.3 18.5 10l-7.3-4.3z" fill="#fff"/></svg>', bg: '#0f0f0f', inside: true, tv: true },
+    { id: 'youtube', name: 'YouTube', svg: YT_SVG, bg: '#0f0f0f', tv: true, category: 'media' },
+    { id: 'browser', name: null, svg: WEB_SVG, bg: 'linear-gradient(135deg,#16233a,#0d1420)', category: 'media' },
   ];
   function mediaName(m) { return m.name || t('browser'); }
+  S.mediaState = {}; S.barMode = false;
   async function openMedia(m) {
+    if (S.inApp) return;
+    closeQuick(true); if (S.inGame) quitGame();
+    // Startbild wie bei einem Spiel, dann die App im Vollbild.
+    $('launchImg').src = 'data:image/svg+xml;utf8,' + encodeURIComponent(m.svg); $('launch').hidden = false; sfx.open(); rumble(0.2, 0.4, 120);
+    await new Promise((r) => setTimeout(r, 750));
     const r = await window.fsapi.mediaOpen(m.id);
+    $('launch').hidden = true;
     if (!r || !r.ok) return;
-    if (r.external) { notify(I.globe, mediaName(m), t('openExternal')); return; }
-    S.inApp = m; $('appbar').hidden = false; $('abName').textContent = mediaName(m);
-    $('abUrl').hidden = m.id !== 'browser'; $('abHint').textContent = 'F1 / ' + glyph('a') + ' ' + glyph('b') + ' · ' + t('home');
-    sfx.open(); window.fsapi.gameOpen(true, null);
+    S.inApp = m; S.barMode = false; S.appStart = Date.now();
+    const isWeb = m.id === 'browser';
+    $('appbar').hidden = !isWeb; $('abName').textContent = mediaName(m); $('abUrl').hidden = !isWeb;
+    $('abHint').textContent = isWeb ? 'Y ' + t('address') + ' · X ' + t('typeText') + ' · ' + glyph('b') + ' ' + t('back') : '';
+    window.fsapi.gameOpen(true, null);
+    const st = S.settings.stats || (S.settings.stats = {}); const k = 'media-' + m.id; st[k] = Object.assign({}, st[k], { last: Date.now() });
+  }
+  function cleanupMedia() {
+    S.inApp = null; S.barMode = false; $('appbar').hidden = true; $('appbar').classList.remove('bar-mode');
+    closeOsk(true); window.fsapi.gameOpen(false, null); window.focus(); closeQuick(true); S.focus = null; ensureFocus();
   }
   async function closeMedia() {
     if (!S.inApp) return;
-    S.inApp = null; $('appbar').hidden = true; await window.fsapi.mediaClose(); window.fsapi.gameOpen(false, null);
-    window.focus(); S.focus = null; ensureFocus(); sfx.back();
+    const m = S.inApp; cleanupMedia(); await window.fsapi.mediaClose(); sfx.back();
+    if (S.page === 'home') { S.tab = 'media'; renderHome(); const i = items().findIndex((x) => x.kind === 'media' && x.m.id === m.id); if (i >= 0) { S.sel.media = i; select(i); setFocus($('shelf').children[i], true); } }
   }
-  document.querySelectorAll('#appbar [data-nav]').forEach((b) => b.addEventListener('click', () => window.fsapi.mediaNav(b.dataset.nav)));
-  $('abClose').addEventListener('click', closeMedia);
-  $('abUrl').addEventListener('keydown', (e) => { if (e.key === 'Enter') { window.fsapi.mediaNav('go', $('abUrl').value); $('abUrl').blur(); window.fsapi.mediaNav('focus'); } e.stopPropagation(); });
+  // Leiste oben (nur Browser): mit Controller erreichbar (Y), Pfeile wählen, A drückt, B zurück zur Seite.
+  function enterBar() { if (!S.inApp || S.inApp.id !== 'browser') return; S.barMode = true; $('appbar').classList.add('bar-mode'); S.focus = null; setFocus($('abUrl'), true); }
+  function exitBar() { S.barMode = false; $('appbar').classList.remove('bar-mode'); if (S.focus) S.focus.classList.remove('focused'); S.focus = null; window.fsapi.mediaVisible(true); window.fsapi.mediaNav('focus'); }
+  document.querySelectorAll('#appbar [data-nav]').forEach((b) => { b.classList.add('f'); b.dataset.group = 'bar'; b._act = () => window.fsapi.mediaNav(b.dataset.nav); b.addEventListener('click', () => window.fsapi.mediaNav(b.dataset.nav)); });
+  $('abClose').classList.add('f'); $('abClose').dataset.group = 'bar'; $('abClose')._act = closeMedia; $('abClose').addEventListener('click', closeMedia);
+  $('abUrl').classList.add('f'); $('abUrl').dataset.group = 'bar';
+  $('abUrl')._act = () => { window.fsapi.mediaVisible(false); $('abUrl').select(); openOsk($('abUrl')); };
+  $('abUrl')._submit = () => { window.fsapi.mediaNav('go', $('abUrl').value); exitBar(); };
+  $('abUrl').addEventListener('keydown', (e) => { if (e.key === 'Enter') { window.fsapi.mediaNav('go', $('abUrl').value); $('abUrl').blur(); exitBar(); } e.stopPropagation(); });
+  // Unsichtbares Feld für Text, der in die Website geschrieben wird (X: Bildschirmtastatur).
+  const pageType = el('input', 'inp'); pageType.id = 'pageType'; pageType.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+  pageType._submit = () => { window.fsapi.mediaText(pageType.value); pageType.value = ''; };
+  document.body.appendChild(pageType);
+  function typeIntoPage() { window.fsapi.mediaVisible(false); pageType.value = ''; openOsk(pageType); }
   window.fsapi.onMediaState((st) => {
-    // Die Seite hat sich selbst geschlossen (z. B. B / Escape auf der Startseite von YouTube): alles aufräumen.
-    if (!st.open) { if (S.inApp) { S.inApp = null; $('appbar').hidden = true; window.fsapi.gameOpen(false, null); window.focus(); closeQuick(true); S.focus = null; ensureFocus(); sfx.back(); } return; }
-    if (document.activeElement !== $('abUrl')) $('abUrl').value = st.url || '';
+    S.mediaState = st || {};
+    // Die App hat sich selbst geschlossen (z. B. B auf der Startseite von YouTube): alles sauber aufräumen, keine Leiste bleibt stehen.
+    if (!st.open) { if (S.inApp) { cleanupMedia(); sfx.back(); } return; }
+    if (document.activeElement !== $('abUrl') && $('osk').hidden) $('abUrl').value = st.url || '';
     $('appbar').querySelector('[data-nav="back"]').disabled = !st.canBack;
     $('appbar').querySelector('[data-nav="forward"]').disabled = !st.canForward;
   });
+  // Controller im Browser: linker Stick = Mauszeiger, A = Klick, rechter Stick = Scrollen, Steuerkreuz = Pfeiltasten,
+  // B = zurück (auf der ersten Seite: Browser schließen), L1/R1 = zurück/vor, Y = Adressleiste, X = Text tippen.
+  let lastPadT = 0;
+  function browserPad(p, b, edge, now) {
+    const dt = Math.min(0.05, (now - (lastPadT || now)) / 1000); lastPadT = now;
+    const dz = (v) => (Math.abs(v) < 0.15 ? 0 : Math.sign(v) * Math.pow((Math.abs(v) - 0.15) / 0.85, 1.6));
+    const lx = dz(p.axes[0] || 0), ly = dz(p.axes[1] || 0), rx = dz(p.axes[2] || 0), ry = dz(p.axes[3] || 0);
+    if (lx || ly) window.fsapi.mediaPointer(lx * 1100 * dt, ly * 1100 * dt);
+    if (rx || ry) window.fsapi.mediaScroll(rx * 1400 * dt, ry * 1400 * dt);
+    const dirs = { Left: b(14), Right: b(15), Up: b(12), Down: b(13) };
+    for (const d of Object.keys(dirs)) {
+      if (!dirs[d]) { held['w' + d] = 0; continue; }
+      if (!held['w' + d]) { held['w' + d] = now + 380; window.fsapi.mediaKey(d); } else if (now >= held['w' + d]) { held['w' + d] = now + 90; window.fsapi.mediaKey(d); }
+    }
+    edge(0, () => { window.fsapi.mediaClick('left'); rumble(0, 0.15, 25, true); });
+    edge(1, () => { if (S.mediaState.canBack) window.fsapi.mediaNav('back'); else closeMedia(); });
+    edge(2, typeIntoPage);
+    edge(3, enterBar);
+    edge(4, () => window.fsapi.mediaNav('back'));
+    edge(5, () => window.fsapi.mediaNav('forward'));
+  }
 
   /* ---------- Spieloptionen: Vibration, Online, Auto-Speichern ---------- */
   function gameOpt(id, k) { return ((S.settings.gameOpts || {})[id] || {})[k]; }
@@ -1597,6 +1598,31 @@
   window.fsapi.onSynced((d) => { S.settings = d.settings; if (S.page === 'home' && !S.inGame) renderHome(); });
   // Spiele wurden im Hintergrund aktualisiert / aus dem Konto geladen
   window.fsapi.onGames((d) => { S.games = d.games; if (S.page === 'home' && !S.inGame) renderHome(); else if (S.page === 'library') renderLibrary(); notify(I.bag, t('updateReady'), (d.done || []).join(', ')); });
+  const PERM_NAMES = { microphone: 'permMic', camera: 'permCam', geolocation: 'permLoc', notifications: 'permNotify' };
+  window.fsapi.onPermAsk((d) => {
+    const dlg = $('dialog'); dlg.textContent = ''; dlg.hidden = false; S.dialogLocked = true;
+    const box = el('div', 'dlg'); box.appendChild(el('h2', '', '🔐 ' + t('permAsk')));
+    box.appendChild(el('p', '', (d.origin || '?') + ' → ' + (PERM_NAMES[d.perm] ? t(PERM_NAMES[d.perm]) : d.perm)));
+    const row = el('div', 'dlg-row');
+    const answer = (ok) => { window.fsapi.permAnswer(d.id, ok); closeDialog(); if (S.inApp) window.fsapi.mediaVisible(true); };
+    const no = btn('btn', t('block'), () => answer(false), 'dlg'); no.dataset.default = '1';
+    row.appendChild(no); row.appendChild(btn('btn ghost', t('allow'), () => answer(true), 'dlg'));
+    box.appendChild(row); dlg.appendChild(box); S.focus = null; ensureFocus(); sfx.open();
+  });
+  // Handy-Fernbedienung: Tasten wie Controller, Text in Bildschirmtastatur oder Textfeld
+  const REMOTE_KEYS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', ok: 'Enter', back: 'Escape', x: 'x', y: 'y' };
+  window.fsapi.onRemote((ev) => {
+    S.lastInput = 'gamepad';
+    if (ev.text) {
+      if (!$('osk').hidden) { [...ev.text].forEach((ch) => oskType(ch)); return; }
+      const a = document.activeElement; if (a && a.tagName === 'INPUT') { a.value += ev.text; a.dispatchEvent(new Event('input', { bubbles: true })); }
+      return;
+    }
+    if (S.inGame && $('quick').hidden) { const k = REMOTE_KEYS[ev.key]; if (k) { toGame({ type: 'fs-key', key: k, down: true }); setTimeout(() => toGame({ type: 'fs-key', key: k, down: false }), 90); } return; }
+    if (ev.key === 'up') move(0, -1); else if (ev.key === 'down') move(0, 1); else if (ev.key === 'left') move(-1, 0); else if (ev.key === 'right') move(1, 0);
+    else if (ev.key === 'ok') activate(); else if (ev.key === 'back') back();
+  });
+  function toGame(msg) { try { $('frame').contentWindow.postMessage(msg, '*'); } catch (e) { /* lädt */ } }
   window.fsapi.onPresence((p) => { S.presence = p; });
 
   /* ---------- Start ---------- */

@@ -43,7 +43,7 @@ function rowToGame(r) {
     id: r.id, title: r.title, description: r.description, author: r.author, version: r.version, license: r.license,
     ageRating: r.age_rating, graphics: r.graphics, tags: r.tags || [], languages: r.languages || [], achievements: r.achievements,
     size: Number(r.package_size), downloads: Number(r.downloads), updatedAt: r.updated_at,
-    platforms: r.platforms || ['desktop'], controls: r.controls || [], sourceUrl: r.source_url || null,
+    platforms: r.platforms || ['desktop'], category: r.category === 'media' ? 'media' : 'game', controls: r.controls || [], sourceUrl: r.source_url || null,
     icon: r.icon_path ? publicUrl(r.icon_path) : null, banner: r.banner_path ? publicUrl(r.banner_path) : null, logo: r.logo_path ? publicUrl(r.logo_path) : null,
   };
 }

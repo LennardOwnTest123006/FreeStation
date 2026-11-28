@@ -13,6 +13,7 @@ const updater = require('./updater');
 const account = require('./account');
 const media = require('./media');
 const system = require('./system');
+const remote = require('./remote');
 // Version dieses App-Pakets (nach einem Update die neue Version, nicht die installierte).
 const VERSION = require('../../package.json').version;
 
@@ -28,7 +29,7 @@ const CHIAKI_URL = 'https://github.com/chiaki-ng/chiaki-ng';
 const DEFAULTS = { lang: 'system', sound: true, fullscreen: true, renderer: 'auto', highPerf: true, tutorialDone: false, chiakiPath: '',
   vibration: true, vibStrength: 'medium', uiHaptics: true, clock: 'system', autoUpdate: true, saves: {}, achievements: {}, stats: {},
   account: null, cloud: true, online: true, gameOpts: {}, saveTimes: {}, lastSync: null,
-  volume: 0.8, audioOut: '', tvMode: false, overscan: 0, inputMode: 'auto', oskLayout: 'auto', autostart: false, defenderScan: true, pcGames: [] };
+  volume: 0.8, audioOut: 'auto', tvMode: false, overscan: 0, inputMode: 'auto', oskLayout: 'auto', autostart: false, defenderScan: true, pcGames: [], remoteOn: false };
 function readSettings() {
   try { return Object.assign({}, DEFAULTS, JSON.parse(fs.readFileSync(settingsFile(), 'utf8'))); }
   catch (e) { return Object.assign({}, DEFAULTS); }
@@ -216,7 +217,7 @@ function publicGame(id, g) {
   const own = fs.existsSync(ldir) ? fs.readdirSync(ldir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)) : [];
   return {
     id, title: m.title, description: m.description, author: m.author, version: m.version, license: m.license,
-    ageRating: m.ageRating, tags: m.tags || [], entry: m.entry, source: g.source, controls: m.controls || [], platforms: m.platforms || ['desktop'],
+    ageRating: m.ageRating, tags: m.tags || [], entry: m.entry, source: g.source, controls: m.controls || [], platforms: m.platforms || ['desktop'], category: m.category === 'media' ? 'media' : 'game',
     graphics: m.graphics || null, locales: own,
     achievements: Array.isArray(m.achievements) ? m.achievements.map((a) => ({ id: a.id, name: a.name, description: a.description || '' })) : [],
     icon: url(icon), banner: url(m.banner), logo: url(m.logo),
@@ -251,6 +252,28 @@ function findChiaki() { return chiakiCandidates().find((c) => c.marker || fs.exi
 function appList() {
   const c = findChiaki();
   return [{ id: 'chiaki-ng', name: 'chiaki-ng', installed: !!c, path: c ? c.cmd : '', website: CHIAKI_URL, license: 'AGPL-3.0' }];
+}
+
+/* ---------- Berechtigungen: immer nachfragen (Dialog in FreeStation, mit Controller bedienbar) ---------- */
+let askSeq = 0; const askWaiting = new Map();
+function askPermission(req) {
+  return new Promise((resolve) => {
+    if (!win || win.isDestroyed()) return resolve(false);
+    const id = ++askSeq; askWaiting.set(id, resolve);
+    win.webContents.send('fs:perm-ask', Object.assign({ id }, req));
+    setTimeout(() => { if (askWaiting.has(id)) { askWaiting.delete(id); resolve(false); } }, 60000);
+  });
+}
+
+/* ---------- Handy-Fernbedienung ---------- */
+const MEDIA_KEYS = { up: 'Up', down: 'Down', left: 'Left', right: 'Right', ok: 'Enter', back: 'Escape' };
+function onRemote(ev) {
+  if (!win || win.isDestroyed()) return;
+  const st = media.state();
+  if (st.open && !ev.text && MEDIA_KEYS[ev.key]) { media.key(MEDIA_KEYS[ev.key]); return; }
+  if (st.open && ev.text) { media.insertText(ev.text); return; }
+  if (ev.key === 'home' || ev.key === 'menu') { win.webContents.send('fs:home'); return; }
+  win.webContents.send('fs:remote', ev);
 }
 
 /* ---------- Fenster ---------- */
@@ -302,7 +325,7 @@ function createWindow() {
   win.on('enter-full-screen', () => win.webContents.send('fs:fullscreen', true));
   win.on('leave-full-screen', () => win.webContents.send('fs:fullscreen', false));
   win.on('closed', () => { win = null; });
-  media.setup(win, (st) => { if (win && !win.isDestroyed()) win.webContents.send('fs:media-state', st); }, () => { if (win && !win.isDestroyed()) win.webContents.send('fs:home'); });
+  media.setup(win, (st) => { if (win && !win.isDestroyed()) win.webContents.send('fs:media-state', st); }, () => { if (win && !win.isDestroyed()) win.webContents.send('fs:home'); }, askPermission);
 }
 
 /* ---------- Kommunikation mit der Oberfläche ---------- */
@@ -434,6 +457,8 @@ function setupIpc() {
   ipcMain.handle('fs:pc-rename', (_e, id, name) => { const s = readSettings(); const g = (s.pcGames || []).find((x) => x.id === id); if (g && typeof name === 'string' && name.trim()) g.name = name.trim().slice(0, 40); writeSettings(s); return { ok: true }; });
   // TV-Modus: Oberfläche größer, passend zur Bildschirmhöhe (1080p → 1,2×; 720p bleibt 1×, sonst wird es zu eng).
   ipcMain.handle('fs:zoom', (_e, f) => { tvZoom = typeof f === 'number' && f > 1; applyZoom(); return true; });
+  ipcMain.handle('fs:remote-info', () => remote.info());
+  ipcMain.handle('fs:remote-toggle', (_e, on) => { const s = readSettings(); s.remoteOn = !!on; writeSettings(s); return on ? remote.start(onRemote) : remote.stop(); });
   ipcMain.handle('fs:legal', () => { try { return fs.readFileSync(path.join(__dirname, '..', '..', 'LEGAL.md'), 'utf8'); } catch (e) { return ''; } });
   ipcMain.handle('fs:uninstall', (_e, id) => {
     const g = games.get(id);
@@ -517,12 +542,17 @@ function setupIpc() {
   ipcMain.handle('fs:media-close', () => { media.close(); gameOpen = false; return { ok: true }; });
   ipcMain.handle('fs:media-nav', (_e, cmd, arg) => media.nav(cmd, typeof arg === 'string' ? arg.slice(0, 2000) : ''));
   ipcMain.handle('fs:media-visible', (_e, v) => media.setVisible(v));
-  ipcMain.handle('fs:media-key', (_e, code) => { if (['Up', 'Down', 'Left', 'Right', 'Enter', 'Escape', 'Backspace', 'Space', 'Tab'].includes(code)) media.key(code); });
+  ipcMain.handle('fs:perm-answer', (_e, id, ok) => { const r = askWaiting.get(id); if (r) { askWaiting.delete(id); r(ok === true); } return true; });
+  ipcMain.handle('fs:media-pointer', (_e, dx, dy) => media.pointer(+dx || 0, +dy || 0));
+  ipcMain.handle('fs:media-click', (_e, b) => media.click(b));
+  ipcMain.handle('fs:media-scroll', (_e, dx, dy) => media.scroll(+dx || 0, +dy || 0));
+  ipcMain.handle('fs:media-text', (_e, t) => media.insertText(String(t || '')));
+  ipcMain.handle('fs:media-key', (_e, code) => { if (['Up', 'Down', 'Left', 'Right', 'Enter', 'Escape', 'Backspace', 'Space', 'Tab', 'PageUp', 'PageDown', 'Home', 'End'].includes(code)) media.key(code); });
 
   ipcMain.handle('fs:quit', () => app.quit());
   ipcMain.handle('fs:copy', (_e, text) => { if (typeof text === 'string' && text.length < 200) clipboard.writeText(text); return true; });
 
-  ipcMain.handle('fs:add-game', async () => {
+  ipcMain.handle('fs:add-game', async (_e, category) => {
     const pick = await dialog.showOpenDialog(win, { properties: ['openDirectory'], title: 'FreeStation' });
     if (pick.canceled || !pick.filePaths[0]) return { canceled: true };
     const r = validateGame(pick.filePaths[0]);
@@ -531,6 +561,11 @@ function setupIpc() {
     if (games.has(r.manifest.id)) return { ok: false, errors: ['Ein Spiel mit der id "' + r.manifest.id + '" gibt es schon.'], warnings: [] };
     fs.mkdirSync(userGamesDir(), { recursive: true });
     fs.cpSync(pick.filePaths[0], path.join(userGamesDir(), r.manifest.id), { recursive: true, dereference: false });
+    // Gewählte Kategorie (Spiel oder Medien) im installierten Manifest merken.
+    if (category === 'game' || category === 'media') {
+      const mf = path.join(userGamesDir(), r.manifest.id, 'manifest.json');
+      try { const m = JSON.parse(fs.readFileSync(mf, 'utf8')); m.category = category; fs.writeFileSync(mf, JSON.stringify(m, null, 2)); } catch (e) { /* bleibt Spiel */ }
+    }
     scanGames();
     return { ok: true, warnings: r.warnings, game: publicGame(r.manifest.id, games.get(r.manifest.id)), games: gameList() };
   });
@@ -587,12 +622,22 @@ else {
     });
     // Kamera, Mikrofon, Standort usw. sind verboten. Nur Vollbild ist erlaubt.
     // Lautsprecher-Auswahl (z. B. Ton über den Kopfhöreranschluss des PlayStation-Controllers) ist erlaubt; Mikrofon/Kamera nicht.
-    session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'fullscreen' || permission === 'speaker-selection'));
+    // Spiele: Mikrofon nur nach Nachfrage beim Spieler (immer fragen). Kamera, Standort usw. bleiben aus.
+    session.defaultSession.setPermissionRequestHandler((_wc, permission, cb, details) => {
+      if (permission === 'fullscreen' || permission === 'speaker-selection') return cb(true);
+      const fromGame = /^fsgame:/.test(String((details && details.requestingUrl) || ''));
+      if (permission === 'media' && fromGame && !((details.mediaTypes || []).includes('video'))) {
+        const g = currentGame && games.get(currentGame);
+        return askPermission({ origin: g ? g.manifest.title : 'Game', perm: 'microphone' }).then((ok) => cb(ok)).catch(() => cb(false));
+      }
+      cb(false);
+    });
     // "media"-Prüfung nur, damit die Namen der Lautsprecher sichtbar sind; Mikrofon-Anfragen lehnt der Handler oben ab.
     session.defaultSession.setPermissionCheckHandler((_wc, permission, origin) => permission === 'speaker-selection' || (permission === 'media' && /^(file:|fsgame:)/.test(String(origin || ''))));
     session.defaultSession.setDevicePermissionHandler(() => false);
     setupIpc();
     createWindow();
+    if (readSettings().remoteOn) remote.start(onRemote);
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
   });
   app.on('window-all-closed', () => app.quit());

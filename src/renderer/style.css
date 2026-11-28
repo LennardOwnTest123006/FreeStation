@@ -431,3 +431,18 @@ img { -webkit-user-drag: none; }
 .m-tab.sel { color: #111 !important; }
 .tile .art .yt-logo { width: 74%; } .tile .art .yt-logo svg { width: 100%; height: auto; }
 .pill.lic { background: rgba(255,138,31,.22); }
+
+/* Suche in Bibliothek und Store */
+.search { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 999px; background: var(--panel); min-width: 240px; }
+.search svg { width: 17px; height: 17px; color: var(--muted); flex: none; }
+.search .inp { background: transparent; border: 0; height: 34px; padding: 0; font-size: 15px; width: 100%; color: #fff; outline: none; }
+.search:has(.focused) { box-shadow: 0 0 0 2px #fff; }
+.cover img.lib-logo { position: absolute; left: 27%; top: 27%; width: 46% !important; height: 46% !important; object-fit: contain; }
+.web-logo { width: 58%; }
+/* Leiste über dem Browser: mit Controller bedienbar */
+#appbar.bar-mode { box-shadow: inset 0 -3px 0 var(--orange); }
+#appbar .f.focused { background: #fff; color: #0b0b0f; }
+#appbar .ab-url.focused { box-shadow: 0 0 0 3px #fff; }
+.remote-box { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border-radius: 14px; background: var(--panel); }
+.remote-box p { margin: 0; color: var(--muted); }
+.remote-url { font: 600 22px Consolas, monospace; color: #fff; }

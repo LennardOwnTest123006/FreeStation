@@ -257,7 +257,7 @@ async function handle(p: Record<string, unknown>, ip: string) {
     case 'admin_upsert_game': {
       await admin(p.token); const r = p.game as Record<string, unknown>;
       if (!r || !GAME_RE.test(String(r.id)) || !VER_RE.test(String(r.version)) || !SHA_RE.test(String(r.package_sha256))) throw new ApiError('bad_game');
-      const allowed = ['id', 'title', 'description', 'author', 'version', 'license', 'age_rating', 'graphics', 'tags', 'languages', 'achievements', 'package_path', 'package_sha256', 'package_size', 'icon_path', 'banner_path', 'logo_path', 'status', 'leaderboard_order', 'platforms', 'controls', 'source_url'];
+      const allowed = ['id', 'title', 'description', 'author', 'version', 'license', 'age_rating', 'graphics', 'tags', 'languages', 'achievements', 'package_path', 'package_sha256', 'package_size', 'icon_path', 'banner_path', 'logo_path', 'status', 'leaderboard_order', 'platforms', 'controls', 'source_url', 'category'];
       const row: Record<string, unknown> = { updated_at: new Date().toISOString() }; for (const k of allowed) if (r[k] !== undefined) row[k] = r[k];
       const { error } = await db.from('fs_games').upsert(row); if (error) throw new ApiError('db: ' + error.message, 400);
       return {};

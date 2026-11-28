@@ -12,7 +12,8 @@ module.exports = {
       'Guide / PS button or Start: quick menu (also inside games).',
       'Hold Select + Start: leave a game.',
       'Text fields: the on-screen keyboard opens by itself. X: delete, Y: capital letters.',
-      'Vibration and its strength: Settings → Controller. Sound through the controller: Settings → Sound.',
+      'Vibration and its strength: Settings → Controller. Sound: plays on the PlayStation controller speaker automatically when it is connected by USB, otherwise on your normal speakers.',
+      'Browser: left stick moves the pointer, A clicks, right stick scrolls, D-pad = arrow keys, Y = address bar (address or Google search), X = type text, B = back (on the first page: close).',
     ] },
     kbm: { title: 'Keyboard and mouse', steps: [
       'Arrow keys: move. Enter: select. Esc: back.',
@@ -43,6 +44,7 @@ module.exports = {
       'Wireless (Miracast): press Windows + K or use "Connect wireless display", then pick your TV. The TV must support screen mirroring (Miracast).',
       'Turn on TV mode for bigger text. If edges are cut off, set the border (overscan) to 2–6 %.',
       'Sound plays on the TV automatically with HDMI. Otherwise choose the TV in Settings → Sound.',
+      'Remote control: Settings → TV → "Phone as remote control". Open the shown address on your phone (same Wi-Fi) and enter the 6-digit code. Wireless and USB controllers work too.',
       'Note: FreeStation runs on Windows. It cannot be installed on a PlayStation or Xbox.',
     ] },
     publish: { title: 'Publish a game', steps: [
@@ -70,7 +72,8 @@ module.exports = {
       'Guide- / PS-Taste oder Start: Schnellmenü (auch im Spiel).',
       'Select + Start halten: Spiel verlassen.',
       'Textfelder: die Bildschirmtastatur öffnet sich von selbst. X: löschen, Y: Großbuchstaben.',
-      'Vibration und Stärke: Einstellungen → Controller. Ton über den Controller: Einstellungen → Ton.',
+      'Vibration und Stärke: Einstellungen → Controller. Ton: läuft automatisch über den Lautsprecher des PlayStation-Controllers, wenn er per USB verbunden ist, sonst über die normalen Lautsprecher.',
+      'Browser: linker Stick bewegt den Zeiger, A klickt, rechter Stick scrollt, Steuerkreuz = Pfeiltasten, Y = Adressleiste (Adresse oder Google-Suche), X = Text tippen, B = zurück (auf der ersten Seite: schließen).',
     ] },
     kbm: { title: 'Tastatur und Maus', steps: [
       'Pfeiltasten: bewegen. Enter: auswählen. Esc: zurück.',
@@ -101,6 +104,7 @@ module.exports = {
       'Kabellos (Miracast): Windows + K drücken oder "Drahtlosen Bildschirm verbinden", dann den Fernseher wählen. Der Fernseher muss Bildschirmspiegelung (Miracast) können.',
       'TV-Modus einschalten für größere Schrift. Wenn Ränder abgeschnitten sind, den Rand (Overscan) auf 2–6 % stellen.',
       'Ton kommt per HDMI automatisch aus dem Fernseher. Sonst unter Einstellungen → Ton den Fernseher wählen.',
+      'Fernbedienung: Einstellungen → TV → „Handy als Fernbedienung“. Die angezeigte Adresse am Handy öffnen (gleiches WLAN) und den 6-stelligen Code eingeben. Kabellose und USB-Controller gehen auch.',
       'Hinweis: FreeStation läuft unter Windows. Auf einer PlayStation oder Xbox lässt es sich nicht installieren.',
     ] },
     publish: { title: 'Spiel veröffentlichen', steps: [

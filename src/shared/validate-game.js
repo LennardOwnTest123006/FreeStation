@@ -114,6 +114,8 @@ function validateGame(dir) {
   if (manifest.platforms !== undefined && (!Array.isArray(manifest.platforms) || !manifest.platforms.length || manifest.platforms.some((x) => !['desktop', 'mobile'].includes(x)))) errors.push('platforms: nur "desktop" und/oder "mobile"');
   if (manifest.controls !== undefined && (!Array.isArray(manifest.controls) || manifest.controls.some((x) => !['gamepad', 'keyboard', 'mouse', 'touch'].includes(x)))) errors.push('controls: nur gamepad, keyboard, mouse, touch');
 
+  if (manifest.category !== undefined && !['game', 'media'].includes(manifest.category)) errors.push('category: "game" oder "media"');
+
   // --- Grafik ---
   if (manifest.graphics === undefined) warnings.push('graphics fehlt: gib an, z. B. { "api": "webgpu", "dimensions": "3d" }');
   else if (!manifest.graphics || !GRAPHICS_API.includes(manifest.graphics.api) || !DIMENSIONS.includes(manifest.graphics.dimensions)) {
