@@ -57,8 +57,8 @@ Das Setup beendet keine Programme mehr hart (kein `taskkill`), das vermeidet ein
 
 ### Android-App (FreeStation-Mobile.apk / .aab)
 
-GitHub Actions baut bei jedem Push die APK (direkt installierbar) und die AAB (Google Play). Für eine signierte AAB die Secrets
-`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` und `ANDROID_KEY_ALIAS` anlegen. Lokal: `cd mobile && npm install && npm run android:init`.
+GitHub Actions baut bei jedem Push die APK (direkt installierbar). Die AAB für Google Play wird absichtlich nicht öffentlich gebaut: lokal mit
+`cd mobile && npm install && npm run android:init && cd android && ./gradlew bundleRelease` bauen und mit deinem privaten Schlüssel signieren.
 
 ## Bedienung
 

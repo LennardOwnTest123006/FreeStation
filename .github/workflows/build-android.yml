@@ -36,34 +36,19 @@ jobs:
           CODE=$(node -p "const [a,b,c]=require('../package.json').version.split('.').map(Number); a*10000+b*100+c")
           sed -i "s/versionCode [0-9]*/versionCode $CODE/; s/versionName \"[^\"]*\"/versionName \"$VERSION\"/" android/app/build.gradle
           grep -n "versionCode\|versionName" android/app/build.gradle
-      - name: APK (installierbar) und AAB (Play Store) bauen
+      - name: APK bauen (installierbar)
         working-directory: mobile/android
-        env:
-          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug bundleRelease
+          ./gradlew --no-daemon assembleDebug
           mkdir -p ../../dist-mobile
           cp app/build/outputs/apk/debug/app-debug.apk ../../dist-mobile/FreeStation-Mobile.apk
-          AAB=app/build/outputs/bundle/release/app-release.aab
-          if [ -n "$KS_B64" ]; then
-            # Mit dem eigenen Upload-Schlüssel signieren (GitHub-Secrets), dann direkt im Play Store hochladbar.
-            echo "$KS_B64" | base64 -d > upload.jks
-            jarsigner -keystore upload.jks -storepass "$KS_PASS" -signedjar ../../dist-mobile/FreeStation-Mobile.aab "$AAB" "$KS_ALIAS"
-            rm upload.jks
-          else
-            echo "::warning::Kein Upload-Schlüssel (Secrets ANDROID_KEYSTORE_BASE64/_PASSWORD/ANDROID_KEY_ALIAS): AAB ist unsigniert."
-            cp "$AAB" ../../dist-mobile/FreeStation-Mobile.aab
-          fi
-          ls -la ../../dist-mobile
+      # Die AAB (Play Store) wird bewusst NICHT hier gebaut oder veröffentlicht: das Repository ist öffentlich,
+      # und die AAB gehört signiert mit privatem Schlüssel nur an dich. Lokal bauen: cd mobile/android && ./gradlew bundleRelease
       - uses: actions/upload-artifact@v4
         with:
           name: FreeStation-Mobile
-          path: |
-            dist-mobile/FreeStation-Mobile.apk
-            dist-mobile/FreeStation-Mobile.aab
+          path: dist-mobile/FreeStation-Mobile.apk
       - name: Version lesen
         id: ver
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
@@ -76,4 +61,3 @@ jobs:
           target_commitish: ${{ github.sha }}
           files: |
             dist-mobile/FreeStation-Mobile.apk
-            dist-mobile/FreeStation-Mobile.aab

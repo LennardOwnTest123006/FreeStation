@@ -10,7 +10,7 @@ The free game console for **Windows** and **Android**. A black, grey and white c
 
 - **Windows:** get **FreeStation-Setup.zip** from the [latest release](../../releases/latest), unzip it and run **FreeStation-Setup.exe**.
   The setup shows no version number: FreeStation installs the newest version by itself on first start and keeps itself up to date.
-- **Android:** **FreeStation-Mobile.apk** from the same release (allow "install unknown apps"). **FreeStation-Mobile.aab** is for Google Play.
+- **Android:** **FreeStation-Mobile.apk** from the same release (allow "install unknown apps"). The Google Play bundle (AAB) is not published here; build and sign it yourself (`cd mobile/android && ./gradlew bundleRelease`).
 
 ## Features
 
@@ -64,7 +64,7 @@ npm run dist       # dist/FreeStation-Setup.exe and dist/FreeStation-Setup.zip
 cd mobile && npm install && npm run android:init && cd android && ./gradlew assembleDebug   # Android APK
 ```
 
-GitHub Actions builds the Windows setup and the Android APK/AAB on every push. A commit message with `[release]` publishes a GitHub release.
+GitHub Actions builds the Windows setup and the Android APK on every push. A commit message with `[release]` publishes a GitHub release.
 
 ## Docs
 
