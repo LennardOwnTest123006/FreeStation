@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, protocol, dialog, Menu, session, shell, clipboard } = require('electron');
+const { app, nativeTheme, BrowserWindow, ipcMain, protocol, dialog, Menu, session, shell, clipboard } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -29,7 +29,7 @@ const CHIAKI_URL = 'https://github.com/chiaki-ng/chiaki-ng';
 const DEFAULTS = { lang: 'system', sound: true, fullscreen: true, renderer: 'auto', highPerf: true, tutorialDone: false, chiakiPath: '',
   vibration: true, vibStrength: 'medium', uiHaptics: true, clock: 'system', autoUpdate: true, saves: {}, achievements: {}, stats: {},
   account: null, cloud: true, online: true, gameOpts: {}, saveTimes: {}, lastSync: null,
-  volume: 0.8, audioOut: 'auto', tvMode: false, overscan: 0, inputMode: 'auto', oskLayout: 'auto', autostart: false, defenderScan: true, pcGames: [], remoteOn: false };
+  volume: 0.8, audioOut: 'auto', tvMode: false, overscan: 0, inputMode: 'auto', oskLayout: 'auto', autostart: false, defenderScan: true, pcGames: [], remoteOn: false, webDark: 'dark' };
 function readSettings() {
   try { return Object.assign({}, DEFAULTS, JSON.parse(fs.readFileSync(settingsFile(), 'utf8'))); }
   catch (e) { return Object.assign({}, DEFAULTS); }
@@ -343,6 +343,7 @@ function setupIpc() {
       if (['low', 'medium', 'high'].includes(patch.vibStrength)) s.vibStrength = patch.vibStrength;
       if (['system', '24', '12'].includes(patch.clock)) s.clock = patch.clock;
       if (patch.renderer === 'auto' || patch.renderer === 'vulkan') s.renderer = patch.renderer;
+      if (['dark', 'light', 'system'].includes(patch.webDark)) { s.webDark = patch.webDark; nativeTheme.themeSource = patch.webDark; media.setDark(patch.webDark !== 'light' && (patch.webDark === 'dark' || nativeTheme.shouldUseDarkColors)); }
       for (const k of ['tvMode', 'defenderScan']) if (typeof patch[k] === 'boolean') s[k] = patch[k];
       if (typeof patch.volume === 'number' && patch.volume >= 0 && patch.volume <= 1) s.volume = Math.round(patch.volume * 100) / 100;
       if (typeof patch.overscan === 'number' && patch.overscan >= 0 && patch.overscan <= 10) s.overscan = Math.round(patch.overscan);
@@ -635,6 +636,7 @@ else {
     // "media"-Prüfung nur, damit die Namen der Lautsprecher sichtbar sind; Mikrofon-Anfragen lehnt der Handler oben ab.
     session.defaultSession.setPermissionCheckHandler((_wc, permission, origin) => permission === 'speaker-selection' || (permission === 'media' && /^(file:|fsgame:)/.test(String(origin || ''))));
     session.defaultSession.setDevicePermissionHandler(() => false);
+    { const wd = readSettings().webDark || 'dark'; nativeTheme.themeSource = wd; media.setDark(wd !== 'light' && (wd === 'dark' || nativeTheme.shouldUseDarkColors)); }
     setupIpc();
     createWindow();
     if (readSettings().remoteOn) remote.start(onRemote);

@@ -474,6 +474,11 @@
         const r = optRow(label, sample(id), async () => { await saveSettings({ clock: id }); tickClock(); renderSetBody(); refocus(); }, (S.settings.clock || 'system') === id ? 'chosen' : '');
         r.insertBefore(el('i', 'radio'), r.firstChild); body.appendChild(r);
       });
+      body.appendChild(el('p', 'note', '🌙 ' + t('webDarkMode')));
+      [['dark', t('darkMode')], ['light', t('lightMode')], ['system', t('systemDefault')]].forEach(([id, label]) => {
+        const r = optRow(label, null, async () => { await saveSettings({ webDark: id }); renderSetBody(); refocus(); }, (S.settings.webDark || 'dark') === id ? 'chosen' : '');
+        r.insertBefore(el('i', 'radio'), r.firstChild); body.appendChild(r);
+      });
       body.appendChild(el('p', 'note', t('renderer')));
       [['auto', t('auto') + ' · WebGPU (Vulkan / D3D12)'], ['vulkan', 'Vulkan']].forEach(([id, label]) => {
         const r = optRow(label, null, async () => { await saveSettings({ renderer: id }); renderSetBody(); refocus(); }, S.settings.renderer === id ? 'chosen' : '');

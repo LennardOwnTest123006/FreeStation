@@ -16,7 +16,7 @@ const APPS = {
   browser: { url: 'https://www.google.com/', tv: false, bar: true, hosts: null },
 };
 let view = null, current = null, win = null, onState = () => {}, onHome = () => {}, onAsk = null;
-let cur = { x: 200, y: 200 }, curTimer = null;
+let cur = { x: 200, y: 200 }, curTimer = null, dark = true, forceOff = false;
 
 function setup(mainWin, stateCb, homeCb, askCb) {
   win = mainWin; onState = stateCb; onHome = homeCb; onAsk = askCb;
@@ -70,7 +70,8 @@ function open(appId, url) {
     try { const h = new URL(u); if (h.protocol === 'about:' || !a.hosts.test(h.hostname)) { wc.close(); gone(); } } catch (e) { /* ungültig */ }
   });
   for (const ev of ['did-navigate', 'did-navigate-in-page', 'page-title-updated', 'did-start-loading', 'did-stop-loading']) wc.on(ev, () => onState(state()));
-  wc.on('did-finish-load', () => { if (current === 'browser') drawCursor(); });
+  wc.on('did-finish-load', () => { if (current === 'browser') { drawCursor(); applyDark(); } });
+  wc.on('did-navigate', () => { forceOff = false; });
   wc.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown' && (input.key === 'F1' || input.key === 'Home') && !input.isAutoRepeat) { event.preventDefault(); onHome(); }
   });
@@ -94,6 +95,7 @@ function nav(cmd, arg) {
   else if (cmd === 'reload') wc.reload();
   else if (cmd === 'home') wc.loadURL(app().url);
   else if (cmd === 'go') { const u = toUrl(arg); if (u) wc.loadURL(u); }
+  else if (cmd === 'dark') toggleDark();
   else if (cmd === 'focus') wc.focus();
   return state();
 }
@@ -102,6 +104,24 @@ function setVisible(v) { if (view) { view.setVisible(!!v); if (v) view.webConten
 function key(code) { if (view) { const wc = view.webContents; wc.sendInputEvent({ type: 'keyDown', keyCode: code }); if (code.length === 1) wc.sendInputEvent({ type: 'char', keyCode: code }); wc.sendInputEvent({ type: 'keyUp', keyCode: code }); } }
 // Text in das gerade fokussierte Feld der Website schreiben (Bildschirmtastatur).
 function insertText(text) { if (view && typeof text === 'string' && text.length <= 2000) view.webContents.insertText(text); }
+
+/* ---------- Dunkler Modus für Websites ----------
+ * Standard: dunkel. Seiten mit eigenem dunklen Design folgen automatisch (prefers-color-scheme). Helle Seiten ohne Dunkel-Design
+ * werden zusätzlich abgedunkelt (Farben invertiert, Bilder und Videos bleiben normal). Pro Seite abschaltbar (🌙 in der Leiste). */
+const DARK_CSS = 'html{filter:invert(1) hue-rotate(180deg)!important;background:#fff!important}img,picture,video,canvas,svg image,iframe,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)!important}';
+let darkKey = null;
+function setDark(on) { dark = !!on; applyDark(); }
+async function applyDark() {
+  if (!view || current !== 'browser') return;
+  const wc = view.webContents;
+  try { if (darkKey) { await wc.removeInsertedCSS(darkKey); darkKey = null; } } catch (e) { darkKey = null; }
+  if (!dark || forceOff) return;
+  try {
+    const light = await wc.executeJavaScript(`(function(){var m=document.querySelector('meta[name=color-scheme]');if(m&&/dark/.test(m.content))return false;var c=getComputedStyle(document.body||document.documentElement).backgroundColor,x=getComputedStyle(document.documentElement).backgroundColor,p=function(s){var a=s.match(/[\d.]+/g);return a?{r:+a[0],g:+a[1],b:+a[2],a:a[3]===undefined?1:+a[3]}:{a:0}};var b=p(c);if(!b.a)b=p(x);if(!b.a)return true;return (0.299*b.r+0.587*b.g+0.114*b.b)>110;})()`);
+    if (light) darkKey = await wc.insertCSS(DARK_CSS);
+  } catch (e) { /* Seite weg */ }
+}
+function toggleDark() { forceOff = !forceOff; applyDark(); return !forceOff; }
 
 /* ---------- Mauszeiger für den Controller (Browser) ---------- */
 function drawCursor() {
@@ -129,4 +149,4 @@ function click(button) {
 }
 function scroll(dx, dy) { if (view) view.webContents.sendInputEvent({ type: 'mouseWheel', x: Math.round(cur.x), y: Math.round(cur.y), deltaX: -dx, deltaY: -dy, canScroll: true }); }
 
-module.exports = { setup, open, close, nav, setVisible, key, insertText, pointer, click, scroll, state, toUrl, APPS, BAR };
+module.exports = { setDark, toggleDark, setup, open, close, nav, setVisible, key, insertText, pointer, click, scroll, state, toUrl, APPS, BAR };
