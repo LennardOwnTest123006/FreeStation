@@ -16,3 +16,8 @@ vendor/chiaki-ng/*
 mobile/www/
 mobile/android/
 mobile/node_modules/
+
+# Android-Schlüssel: niemals einchecken
+*.jks
+*.keystore
+dist-mobile/
