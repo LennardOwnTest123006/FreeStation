@@ -105,11 +105,28 @@ Function DirLeave
     StrCpy $INSTDIR "$INSTDIR\FreeStation"
 FunctionEnd
 
+; Läuft FreeStation noch? Statt Prozesse hart zu beenden (taskkill, das Virenscanner oft als verdächtig melden)
+; prüfen wir, ob die Datei gesperrt ist, und bitten freundlich ums Schließen.
+!macro WaitForClose UN
+Function ${UN}WaitForClose
+  IfFileExists "$INSTDIR\FreeStation.exe" 0 done
+  retry:
+    ClearErrors
+    FileOpen $0 "$INSTDIR\FreeStation.exe" a
+    IfErrors 0 free
+    MessageBox MB_RETRYCANCEL|MB_ICONINFORMATION "FreeStation is still running. Please close it, then click Retry." IDRETRY retry
+    Abort
+  free:
+    FileClose $0
+  done:
+FunctionEnd
+!macroend
+!insertmacro WaitForClose ""
+!insertmacro WaitForClose "un."
+
 Section "FreeStation" SecMain
   SectionIn RO
-  nsExec::Exec 'taskkill /IM FreeStation.exe /F'
-  Pop $0
-  Sleep 400
+  Call WaitForClose
   SetOutPath "$INSTDIR"
   File /r "${SRC}\*.*"
   WriteUninstaller "$INSTDIR\Uninstall FreeStation.exe"
@@ -134,8 +151,7 @@ Function un.onInit
 FunctionEnd
 
 Section "Uninstall"
-  nsExec::Exec 'taskkill /IM FreeStation.exe /F'
-  Pop $0
+  Call un.WaitForClose
   Delete "$DESKTOP\FreeStation.lnk"
   Delete "$SMPROGRAMS\FreeStation.lnk"
   ; Nur löschen, wenn das wirklich der FreeStation-Ordner ist.

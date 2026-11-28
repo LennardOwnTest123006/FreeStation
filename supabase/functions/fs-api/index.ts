@@ -34,6 +34,22 @@ async function limited(key: string, max: number, minutes: number) {
   if ((count ?? 0) >= max) throw new ApiError('too_many_attempts', 429);
 }
 
+// Wiederherstellungscode: 16 Zeichen (ohne verwechselbare Zeichen wie 0/O, 1/I), angezeigt als XXXX-XXXX-XXXX-XXXX.
+// Gespeichert wird nur ein Hash. Jeder Code gilt genau einmal; nach Benutzung gibt es sofort einen neuen.
+const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function newRecoveryCode() {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  const raw = [...b].map((x) => CODE_ABC[x % 32]).join('');
+  return raw.match(/.{4}/g)!.join('-');
+}
+const normCode = (c: unknown) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const codeHash = (accountId: string, code: string) => sha256('fs-recovery:' + accountId + ':' + normCode(code));
+async function rotateRecovery(accountId: string) {
+  const code = newRecoveryCode();
+  await db.from('fs_accounts').update({ recovery_hash: await codeHash(accountId, code), recovery_created_at: new Date().toISOString() }).eq('id', accountId);
+  return code;
+}
+
 async function newSession(accountId: string) {
   const token = randomHex(32);
   await db.from('fs_sessions').insert({ token_hash: await sha256(token), account_id: accountId });
@@ -65,7 +81,7 @@ async function handle(p: Record<string, unknown>, ip: string) {
       const salt = randomHex(16);
       const { data: acc, error } = await db.from('fs_accounts').insert({ username, display_name: display, pw_salt: salt, pw_hash: await pbkdf2(pw, salt) }).select('id, username, display_name, is_admin, created_at').single();
       if (error) throw new ApiError(error.code === '23505' ? 'username_taken' : 'server_error', 409);
-      return { token: await newSession(acc.id), account: pub(acc as Account) };
+      return { token: await newSession(acc.id), account: pub(acc as Account), recoveryCode: await rotateRecovery(acc.id) };
     }
     case 'login': {
       const username = String(p.username || '').trim().toLowerCase(), pw = String(p.password || '');
@@ -74,6 +90,31 @@ async function handle(p: Record<string, unknown>, ip: string) {
       const ok = acc ? safeEqual(await pbkdf2(pw, acc.pw_salt), acc.pw_hash) : (await pbkdf2(pw, '00'.repeat(16)), false);
       if (!acc || !ok) throw new ApiError('wrong_login', 401);
       return { token: await newSession(acc.id), account: pub(acc) };
+    }
+    case 'reset_password': {
+      // Passwort vergessen: Benutzername + Wiederherstellungscode + neues Passwort.
+      const username = String(p.username || '').trim().toLowerCase(), code = normCode(p.code), np = String(p.newPassword || '');
+      await limited('reset:' + ip, 10, 60); await limited('reset-user:' + username, 5, 60);
+      if (code.length < 12 || code.length > 18) throw new ApiError('wrong_code', 401);
+      if (np.length < 8 || np.length > 128) throw new ApiError('bad_password');
+      const { data: acc } = await db.from('fs_accounts').select('*').eq('username', username).maybeSingle();
+      if (!acc || !acc.recovery_hash || !safeEqual(await codeHash(acc.id, code), acc.recovery_hash)) throw new ApiError('wrong_code', 401);
+      const salt = randomHex(16);
+      await db.from('fs_accounts').update({ pw_salt: salt, pw_hash: await pbkdf2(np, salt), recovery_hash: null }).eq('id', acc.id);
+      await db.from('fs_sessions').delete().eq('account_id', acc.id); // alle alten Anmeldungen beenden
+      return { token: await newSession(acc.id), account: pub(acc), recoveryCode: await rotateRecovery(acc.id) };
+    }
+    case 'recovery_new': {
+      // Neuen Code anlegen (alter wird ungültig). Braucht das Passwort.
+      const a = await auth(p.token);
+      const { data: acc } = await db.from('fs_accounts').select('pw_hash, pw_salt').eq('id', a.id).single();
+      if (!safeEqual(await pbkdf2(String(p.password || ''), acc!.pw_salt), acc!.pw_hash)) throw new ApiError('wrong_login', 401);
+      return { recoveryCode: await rotateRecovery(a.id) };
+    }
+    case 'recovery_status': {
+      const a = await auth(p.token);
+      const { data } = await db.from('fs_accounts').select('recovery_hash, recovery_created_at').eq('id', a.id).single();
+      return { hasCode: !!data?.recovery_hash, createdAt: data?.recovery_created_at || null };
     }
     case 'logout': { if (typeof p.token === 'string') await db.from('fs_sessions').delete().eq('token_hash', await sha256(p.token)); return {}; }
     case 'me': return { account: pub(await auth(p.token)) };
@@ -112,7 +153,7 @@ async function handle(p: Record<string, unknown>, ip: string) {
       for (const s of list as Record<string, unknown>[]) {
         const id = String(s.game_id); if (!GAME_RE.test(id)) continue;
         const data = s.data && typeof s.data === 'object' ? s.data : {}, stats = s.stats && typeof s.stats === 'object' ? s.stats : {};
-        if (JSON.stringify(data).length > 20000 || JSON.stringify(stats).length > 2000) throw new ApiError('save_too_big');
+        if (JSON.stringify(data).length > 60000 || JSON.stringify(stats).length > 2000) throw new ApiError('save_too_big');
         const ach = Array.isArray(s.achievements) ? s.achievements.filter((x) => typeof x === 'string' && x.length <= 32).slice(0, 50) : [];
         const at = new Date(String(s.updated_at || '')).getTime() || Date.now();
         const old = byId.get(id);
@@ -203,7 +244,7 @@ async function handle(p: Record<string, unknown>, ip: string) {
     case 'admin_upsert_game': {
       await admin(p.token); const r = p.game as Record<string, unknown>;
       if (!r || !GAME_RE.test(String(r.id)) || !VER_RE.test(String(r.version)) || !SHA_RE.test(String(r.package_sha256))) throw new ApiError('bad_game');
-      const allowed = ['id', 'title', 'description', 'author', 'version', 'license', 'age_rating', 'graphics', 'tags', 'languages', 'achievements', 'package_path', 'package_sha256', 'package_size', 'icon_path', 'banner_path', 'logo_path', 'status', 'leaderboard_order'];
+      const allowed = ['id', 'title', 'description', 'author', 'version', 'license', 'age_rating', 'graphics', 'tags', 'languages', 'achievements', 'package_path', 'package_sha256', 'package_size', 'icon_path', 'banner_path', 'logo_path', 'status', 'leaderboard_order', 'platforms', 'controls', 'source_url'];
       const row: Record<string, unknown> = { updated_at: new Date().toISOString() }; for (const k of allowed) if (r[k] !== undefined) row[k] = r[k];
       const { error } = await db.from('fs_games').upsert(row); if (error) throw new ApiError('db: ' + error.message, 400);
       return {};

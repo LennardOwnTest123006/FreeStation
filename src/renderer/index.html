@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' fsgame: data: https://fpuwmdlqhrsqmjzewywe.supabase.co; frame-src fsgame:; connect-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' file: fsgame: data: https://fpuwmdlqhrsqmjzewywe.supabase.co; frame-src fsgame:; connect-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FreeStation</title>
   <link rel="stylesheet" href="style.css">
@@ -36,6 +36,7 @@
 
     <section id="library" class="page" hidden>
       <header class="page-head"><button class="back f" type="button" data-back>‹</button><h1 id="libTitle"></h1></header>
+      <div class="filters" id="libFilters"></div>
       <div class="lib-grid" id="libGrid"></div>
     </section>
 
@@ -46,6 +47,7 @@
 
     <section id="store" class="page" hidden>
       <header class="page-head"><button class="back f" type="button" data-back>‹</button><h1 id="storeTitle"></h1><span class="head-sub" id="storeSub"></span><span class="head-gap"></span><button class="btn small f" type="button" id="storePublish"></button></header>
+      <div class="filters" id="storeFilters"></div>
       <div class="lib-grid" id="storeGrid"></div>
     </section>
 
@@ -67,7 +69,7 @@
     <div id="gameBar"><span id="gameHint"></span></div>
   </div>
 
-  <!-- Leiste über Medien-Apps (YouTube, Twitch, Browser) -->
+  <!-- Leiste über YouTube -->
   <div id="appbar" hidden>
     <button class="ab-btn" type="button" data-nav="back" aria-label="Back">‹</button>
     <button class="ab-btn" type="button" data-nav="forward" aria-label="Forward">›</button>
@@ -78,6 +80,9 @@
     <span class="ab-hint" id="abHint"></span>
     <button class="ab-btn ab-close" type="button" id="abClose" aria-label="Close">✕</button>
   </div>
+
+  <!-- Bildschirmtastatur (Controller / Touch) -->
+  <div id="osk" hidden></div>
 
   <!-- Dialog (Spieloptionen) -->
   <div id="dialog" hidden></div>

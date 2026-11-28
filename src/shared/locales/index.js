@@ -9,7 +9,8 @@ const v2 = require('./part3');
 const v3 = require('./part4');
 const v4 = require('./part5');
 const v5 = require('./part6');
-for (const code of Object.keys(locales)) Object.assign(locales[code], v2[code] || {}, v3[code] || {}, v4[code] || {}, v5[code] || {});
+const v6 = require('./part7');
+for (const code of Object.keys(locales)) Object.assign(locales[code], v2[code] || {}, v3[code] || {}, v4[code] || {}, v5[code] || {}, v6[code] || {});
 const RTL = new Set(['ar', 'he', 'fa', 'ur']);
 
 /** Wählt die beste passende Sprache für einen Code wie "de-AT" oder "zh-Hant-TW". */

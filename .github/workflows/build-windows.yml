@@ -22,6 +22,19 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run validate
+      - name: chiaki-ng (PS Remote Play) herunterladen, unverändert mitliefern
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh release download --repo chiaki-ng/chiaki-ng --pattern 'chiaki-ng-win_x64-MSYS2-portable-*.zip' --dir chiaki-dl || { echo "::warning::chiaki-ng nicht geladen"; exit 0; }
+          cd chiaki-dl && 7z x -y *.zip > /dev/null && cd ..
+          src=$(dirname "$(find chiaki-dl -iname chiaki.exe | head -1)")
+          cp -r "$src"/. vendor/chiaki-ng/
+          ls chiaki-dl/*.zip | sed 's#.*portable-##; s#\.zip##' > vendor/chiaki-ng/VERSION.txt
+          curl -sSL -o vendor/chiaki-ng/LICENSE.txt https://raw.githubusercontent.com/chiaki-ng/chiaki-ng/main/LICENSES/AGPL-3.0-only-OpenSSL.txt || true
+          ls vendor/chiaki-ng | head
       - name: App packen und FreeStation-Setup.exe bauen
         run: |
           npx electron-builder --win nsis --x64 --publish never

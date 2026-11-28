@@ -44,6 +44,23 @@
   var vib = Math.max(0, Math.min(1, parseFloat(q.get('vib') || '0.75'))), vol = Math.max(0, Math.min(1, parseFloat(q.get('vol') || '0.8')));
   var vpad = { x: 0, y: 0, a: false, b: false, start: false }; // virtueller Controller (Touch)
   var ac = null;
+  // Lautsprecher, den der Spieler in FreeStation gewählt hat (z. B. der Kopfhöreranschluss am Controller).
+  // Gefunden wird er über seinen Namen; jeder neue AudioContext des Spiels nutzt ihn automatisch.
+  var sinkName = q.get('sink') || '', sinkId = null, sinkWait = [];
+  function useSink(x) { try { if (sinkId && x && x.setSinkId) x.setSinkId(sinkId).catch(function () {}); else if (sinkName && x) sinkWait.push(x); } catch (e) {} }
+  if (sinkName && navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+    navigator.mediaDevices.enumerateDevices().then(function (list) {
+      for (var i = 0; i < list.length; i++) if (list[i].kind === 'audiooutput' && list[i].label === sinkName) { sinkId = list[i].deviceId; break; }
+      var w = sinkWait; sinkWait = []; if (sinkId) w.forEach(useSink);
+    }).catch(function () {});
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      var Wrapped = function (o) { var c = new AC(o); useSink(c); return c; };
+      Wrapped.prototype = AC.prototype;
+      try { window.AudioContext = Wrapped; window.webkitAudioContext = Wrapped; } catch (e) {}
+    }
+    document.addEventListener('play', function (e) { if (e.target && e.target.setSinkId) useSink(e.target); }, true);
+  }
   function tone(f, when, dur, type, v) {
     if (!vol) return;
     try {
@@ -146,8 +163,8 @@
       if (vib > 0) {
         var pads = navigator.getGamepads ? navigator.getGamepads() : [];
         for (var i = 0; i < pads.length; i++) {
-          var p = pads[i]; if (!p || !p.connected || !p.vibrationActuator) continue;
-          try { p.vibrationActuator.playEffect('dual-rumble', { startDelay: 0, duration: Math.max(10, Math.min(+ms || 100, 2000)), strongMagnitude: Math.min(1, (+strong || 0) * vib), weakMagnitude: Math.min(1, (+weak || 0) * vib) }).catch(function () {}); done = true; } catch (e) {}
+          var p = pads[i]; if (!p || !p.connected || !(p.vibrationActuator || (p.hapticActuators && p.hapticActuators.length))) continue;
+          try { if (!p.vibrationActuator && p.hapticActuators && p.hapticActuators[0]) { p.hapticActuators[0].pulse(Math.min(1, Math.max(+strong || 0, +weak || 0) * vib), +ms || 100); done = true; continue; } p.vibrationActuator.playEffect('dual-rumble', { startDelay: 0, duration: Math.max(10, Math.min(+ms || 100, 2000)), strongMagnitude: Math.min(1, (+strong || 0) * vib), weakMagnitude: Math.min(1, (+weak || 0) * vib) }).catch(function () {}); done = true; } catch (e) {}
         }
       }
       try { parent.postMessage({ type: 'fs-rumble', strong: +strong || 0, weak: +weak || 0, ms: +ms || 100, handled: done }, '*'); } catch (e) {}

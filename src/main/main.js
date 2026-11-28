@@ -1,15 +1,18 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, protocol, dialog, Menu, session, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, dialog, Menu, session, shell, clipboard } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { spawn } = require('child_process');
 const { validateGame } = require('../shared/validate-game');
 const { locales, resolveLang, GAME_KEYS } = require('../shared/locales');
+const guides = require('../shared/guides');
 const semver = require('../shared/semver');
 const store = require('./store');
 const updater = require('./updater');
 const account = require('./account');
 const media = require('./media');
+const system = require('./system');
 // Version dieses App-Pakets (nach einem Update die neue Version, nicht die installierte).
 const VERSION = require('../../package.json').version;
 
@@ -24,7 +27,8 @@ const CHIAKI_URL = 'https://github.com/chiaki-ng/chiaki-ng';
 /* ---------- Einstellungen ---------- */
 const DEFAULTS = { lang: 'system', sound: true, fullscreen: true, renderer: 'auto', highPerf: true, tutorialDone: false, chiakiPath: '',
   vibration: true, vibStrength: 'medium', uiHaptics: true, clock: 'system', autoUpdate: true, saves: {}, achievements: {}, stats: {},
-  account: null, cloud: true, online: true, gameOpts: {}, saveTimes: {}, lastSync: null };
+  account: null, cloud: true, online: true, gameOpts: {}, saveTimes: {}, lastSync: null,
+  volume: 0.8, audioOut: '', tvMode: false, overscan: 0, inputMode: 'auto', oskLayout: 'auto', autostart: false, defenderScan: true, pcGames: [] };
 function readSettings() {
   try { return Object.assign({}, DEFAULTS, JSON.parse(fs.readFileSync(settingsFile(), 'utf8'))); }
   catch (e) { return Object.assign({}, DEFAULTS); }
@@ -49,6 +53,8 @@ function systemLocale() {
 }
 const updatesDir = () => path.join(app.getPath('userData'), 'updates');
 let updateReady = null;
+let tvZoom = false;
+function applyZoom() { if (!win || win.isDestroyed()) return; const h = win.getContentSize()[1]; win.webContents.setZoomFactor(tvZoom ? Math.max(1, Math.min(1.25, h / 900)) : 1); }
 let currentGame = null, syncTimer = null, syncError = null, lastPresence = null;
 // Einstellungen für die Oberfläche: ohne Sitzungs-Token.
 function forRenderer(s) { const c = Object.assign({}, s); c.account = s.account ? { username: s.account.username, displayName: s.account.displayName, isAdmin: !!s.account.isAdmin } : null; return c; }
@@ -177,7 +183,7 @@ function publicGame(id, g) {
   const own = fs.existsSync(ldir) ? fs.readdirSync(ldir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)) : [];
   return {
     id, title: m.title, description: m.description, author: m.author, version: m.version, license: m.license,
-    ageRating: m.ageRating, tags: m.tags || [], entry: m.entry, source: g.source, controls: m.controls || [],
+    ageRating: m.ageRating, tags: m.tags || [], entry: m.entry, source: g.source, controls: m.controls || [], platforms: m.platforms || ['desktop'],
     graphics: m.graphics || null, locales: own,
     achievements: Array.isArray(m.achievements) ? m.achievements.map((a) => ({ id: a.id, name: a.name, description: a.description || '' })) : [],
     icon: url(icon), banner: url(m.banner), logo: url(m.logo),
@@ -186,12 +192,15 @@ function publicGame(id, g) {
 const gameList = () => [...games].map(([id, g]) => publicGame(id, g));
 
 /* ---------- Apps: chiaki-ng (Remote Play) ----------
- * chiaki-ng ist ein eigenes, freies Programm (AGPL-3.0). FreeStation enthält keinen Code davon,
- * es startet das installierte Programm nur, so wie ein Startmenü. */
+ * chiaki-ng ist ein eigenes, freies Programm (AGPL-3.0). Der Windows-Installer liefert das unveränderte
+ * Original-Programm mit (eigener Ordner resources/chiaki-ng, mit Lizenz und Link zum Quellcode).
+ * FreeStation startet es als eigenes Programm; es wird kein chiaki-ng-Code in FreeStation eingebaut. */
 function chiakiCandidates() {
   const s = readSettings();
   const list = [];
   if (s.chiakiPath) list.push({ cmd: s.chiakiPath, args: [] });
+  // Mit FreeStation mitgeliefert (resources/chiaki-ng), siehe Danksagungen.
+  if (process.resourcesPath) list.push({ cmd: path.join(process.resourcesPath, 'chiaki-ng', process.platform === 'win32' ? 'chiaki.exe' : 'chiaki'), args: [], bundled: true });
   if (process.platform === 'win32') {
     for (const base of [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs')]) {
       if (base) list.push({ cmd: path.join(base, 'chiaki-ng', 'chiaki.exe'), args: [] });
@@ -212,14 +221,20 @@ function appList() {
 }
 
 /* ---------- Fenster ---------- */
+// FS-Symbol für Fenster und Taskleiste: unter Windows die .ico (mehrere Größen), sonst das PNG.
+function appIcon() {
+  const dir = path.join(__dirname, '..', '..', 'build');
+  for (const f of process.platform === 'win32' ? ['icon.ico', 'icon.png'] : ['icon.png']) { const p = path.join(dir, f); if (fs.existsSync(p)) return p; }
+  return undefined;
+}
 function createWindow() {
   const settings = readSettings();
   win = new BrowserWindow({
     width: 1280, height: 720, minWidth: 960, minHeight: 540,
-    fullscreen: settings.fullscreen !== false,
+    fullscreen: settings.fullscreen !== false || process.argv.includes('--console'),
     backgroundColor: '#0b0b0f',
     title: 'FreeStation',
-    icon: path.join(__dirname, '..', '..', 'build', 'icon.png'),
+    icon: appIcon(),
     autoHideMenuBar: true,
     show: false,
     webPreferences: {
@@ -234,6 +249,8 @@ function createWindow() {
 
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file://')) e.preventDefault(); });
+  // Spiele dürfen ihren Rahmen nur auf eigene Dateien (fsgame://) lenken, nie ins Internet.
+  win.webContents.on('will-frame-navigate', (e) => { if (!e.isMainFrame && !/^(fsgame:|about:blank)/.test(e.url)) e.preventDefault(); });
 
   // Tasten, die auch aus dem Spiel heraus funktionieren.
   win.webContents.on('before-input-event', (event, input) => {
@@ -248,6 +265,7 @@ function createWindow() {
       } else if (input.type === 'keyUp' && escTimer) { clearTimeout(escTimer); escTimer = null; }
     }
   });
+  win.on('resize', applyZoom);
   win.on('enter-full-screen', () => win.webContents.send('fs:fullscreen', true));
   win.on('leave-full-screen', () => win.webContents.send('fs:fullscreen', false));
   win.on('closed', () => { win = null; });
@@ -259,7 +277,7 @@ function setupIpc() {
   ipcMain.handle('fs:boot', () => {
     const s = readSettings();
     return { settings: forRenderer(s), lang: effectiveLang(s), systemLang: systemLang(), systemLocale: systemLocale(), locales, gameKeys: GAME_KEYS,
-      games: gameList(), apps: appList(), fullscreen: win ? win.isFullScreen() : false, version: VERSION, platform: process.platform, storeUrl: require('../shared/store-config').url };
+      games: gameList(), apps: appList(), fullscreen: win ? win.isFullScreen() : false, version: VERSION, platform: process.env.FS_PLATFORM || process.platform, storeUrl: require('../shared/store-config').url, guides };
   });
   ipcMain.handle('fs:set-settings', (_e, patch) => {
     const s = readSettings();
@@ -269,6 +287,13 @@ function setupIpc() {
       if (['low', 'medium', 'high'].includes(patch.vibStrength)) s.vibStrength = patch.vibStrength;
       if (['system', '24', '12'].includes(patch.clock)) s.clock = patch.clock;
       if (patch.renderer === 'auto' || patch.renderer === 'vulkan') s.renderer = patch.renderer;
+      for (const k of ['tvMode', 'defenderScan']) if (typeof patch[k] === 'boolean') s[k] = patch[k];
+      if (typeof patch.volume === 'number' && patch.volume >= 0 && patch.volume <= 1) s.volume = Math.round(patch.volume * 100) / 100;
+      if (typeof patch.overscan === 'number' && patch.overscan >= 0 && patch.overscan <= 10) s.overscan = Math.round(patch.overscan);
+      if (typeof patch.audioOut === 'string' && patch.audioOut.length <= 200) s.audioOut = patch.audioOut;
+      if (['auto', 'gamepad', 'keyboard', 'touch'].includes(patch.inputMode)) s.inputMode = patch.inputMode;
+      if (['auto', 'qwertz', 'qwerty', 'azerty'].includes(patch.oskLayout)) s.oskLayout = patch.oskLayout;
+      if (typeof patch.autostart === 'boolean') { s.autostart = patch.autostart; try { app.setLoginItemSettings({ openAtLogin: patch.autostart, args: ['--console'] }); } catch (e) { /* nicht unterstützt */ } }
     }
     writeSettings(s);
     return { settings: forRenderer(s), lang: effectiveLang(s) };
@@ -318,14 +343,65 @@ function setupIpc() {
   ipcMain.handle('fs:store-catalog', async () => {
     try { return { ok: true, games: await store.catalog() }; } catch (e) { return { ok: false, error: e.message }; }
   });
-  ipcMain.handle('fs:store-install', async (_e, id) => {
+  ipcMain.handle('fs:store-install', async (_e, id, force) => {
     if (typeof id !== 'string' || !/^[a-z0-9-]{3,40}$/.test(id)) return { ok: false, error: 'id' };
+    const s = readSettings();
+    const opts = { force: force === true, scan: s.defenderScan !== false ? (dir) => system.scan(dir) : null };
     try {
-      const version = await store.install(id, userGamesDir(), path.join(app.getPath('userData'), 'tmp'), (p) => { if (win && !win.isDestroyed()) win.webContents.send('fs:store-progress', { id, p }); });
+      const version = await store.install(id, userGamesDir(), path.join(app.getPath('userData'), 'tmp'), (p, phase) => { if (win && !win.isDestroyed()) win.webContents.send('fs:store-progress', { id, p, phase }); }, opts);
       scanGames();
-      return { ok: true, version, game: games.has(id) ? publicGame(id, games.get(id)) : null, games: gameList() };
-    } catch (e) { return { ok: false, error: e.message }; }
+      return { ok: true, version, scan: opts.scanResult || 'off', game: games.has(id) ? publicGame(id, games.get(id)) : null, games: gameList() };
+    } catch (e) { return { ok: false, error: e.code === 'threat' ? 'threat' : e.message, threats: e.threats }; }
   });
+
+  /* ---------- System: WLAN, Bluetooth, Fernseher, Virenscan, PC-Spiele ---------- */
+  ipcMain.handle('fs:wifi-list', () => system.wifiList());
+  ipcMain.handle('fs:wifi-status', () => system.wifiStatus());
+  ipcMain.handle('fs:wifi-connect', (_e, ssid, pw) => system.wifiConnect(ssid, pw));
+  ipcMain.handle('fs:open-settings', (_e, page) => system.openSettings(page));
+  ipcMain.handle('fs:project', (_e, mode) => system.projectMode(mode));
+  ipcMain.handle('fs:displays', () => system.displays(win));
+  ipcMain.handle('fs:move-display', (_e, id) => system.moveToDisplay(win, Number(id)));
+  ipcMain.handle('fs:defender', () => ({ available: !!system.defenderPath() }));
+  ipcMain.handle('fs:pc-games', async () => system.pcGames(readSettings().pcGames));
+  ipcMain.handle('fs:pc-launch', async (_e, id) => {
+    const list = await system.pcGames(readSettings().pcGames); const g = list.find((x) => x.id === id);
+    const back = () => { if (win && !win.isDestroyed()) { win.restore(); win.focus(); if (readSettings().fullscreen) win.setFullScreen(true); } };
+    return system.launchPc(g, () => { if (win) { if (win.isFullScreen()) win.setFullScreen(false); win.minimize(); } }, back);
+  });
+  // Eigenes PC-Spiel: .exe auswählen (z. B. vom Laptop kopiert), vorher Virenscan.
+  ipcMain.handle('fs:pc-add', async (_e, force, picked) => {
+    let file = picked;
+    if (!file) {
+      const pick = await dialog.showOpenDialog(win, { title: 'FreeStation', properties: ['openFile'], filters: [{ name: 'Windows', extensions: ['exe'] }] });
+      if (pick.canceled || !pick.filePaths[0]) return { ok: false, canceled: true };
+      file = pick.filePaths[0];
+    }
+    if (typeof file !== 'string' || !/\.exe$/i.test(file) || !fs.existsSync(file)) return { ok: false, error: 'notFound' };
+    const s = readSettings();
+    let sc = { result: 'off' };
+    if (s.defenderScan !== false) { sc = await system.scan(path.dirname(file)); if (sc.result === 'threat' && force !== true) return { ok: false, error: 'threat', threats: sc.threats, file }; }
+    const name = path.basename(path.dirname(file)).replace(/[_.-]+/g, ' ').trim() || path.basename(file, '.exe');
+    s.pcGames = (s.pcGames || []).filter((x) => x.path !== file);
+    s.pcGames.push({ id: 'pc-' + crypto.createHash('sha1').update(file).digest('hex').slice(0, 10), name: name.slice(0, 40), path: file, scan: sc.result, added: new Date().toISOString() });
+    writeSettings(s); return { ok: true, scan: sc.result, games: await system.pcGames(s.pcGames) };
+  });
+  // Ganzen Spiele-Ordner übernehmen (z. B. vom Laptop über USB-Stick): kopieren, scannen, dann die .exe wählen.
+  ipcMain.handle('fs:pc-import', async () => {
+    const pick = await dialog.showOpenDialog(win, { title: 'FreeStation', properties: ['openDirectory'] });
+    if (pick.canceled || !pick.filePaths[0]) return { ok: false, canceled: true };
+    const src = pick.filePaths[0], dest = path.join(app.getPath('userData'), 'pc-games', path.basename(src).replace(/[^\w .-]/g, '_'));
+    if (fs.existsSync(dest)) return { ok: false, error: 'exists' };
+    await fs.promises.cp(src, dest, { recursive: true, dereference: false });
+    const exe = await dialog.showOpenDialog(win, { title: 'FreeStation', defaultPath: dest, properties: ['openFile'], filters: [{ name: 'Windows', extensions: ['exe'] }] });
+    if (exe.canceled || !exe.filePaths[0] || !exe.filePaths[0].startsWith(dest)) return { ok: false, canceled: true };
+    return { ok: true, file: exe.filePaths[0] };
+  });
+  ipcMain.handle('fs:pc-remove', (_e, id) => { const s = readSettings(); s.pcGames = (s.pcGames || []).filter((x) => x.id !== id); writeSettings(s); return { ok: true }; });
+  ipcMain.handle('fs:pc-rename', (_e, id, name) => { const s = readSettings(); const g = (s.pcGames || []).find((x) => x.id === id); if (g && typeof name === 'string' && name.trim()) g.name = name.trim().slice(0, 40); writeSettings(s); return { ok: true }; });
+  // TV-Modus: Oberfläche größer, passend zur Bildschirmhöhe (1080p → 1,2×; 720p bleibt 1×, sonst wird es zu eng).
+  ipcMain.handle('fs:zoom', (_e, f) => { tvZoom = typeof f === 'number' && f > 1; applyZoom(); return true; });
+  ipcMain.handle('fs:legal', () => { try { return fs.readFileSync(path.join(__dirname, '..', '..', 'LEGAL.md'), 'utf8'); } catch (e) { return ''; } });
   ipcMain.handle('fs:uninstall', (_e, id) => {
     const g = games.get(id);
     if (!g || g.source !== 'user') return { ok: false };
@@ -352,7 +428,37 @@ function setupIpc() {
     try { return await signedIn(await account.api('login', { username, password })); } catch (e) { return { ok: false, error: e.code || e.message }; }
   });
   ipcMain.handle('fs:register', async (_e, username, displayName, password) => {
-    try { return await signedIn(await account.api('register', { username, displayName, password })); } catch (e) { return { ok: false, error: e.code || e.message }; }
+    try { const r = await account.api('register', { username, displayName, password }); const out = await signedIn(r); out.recoveryCode = r.recoveryCode; return out; } catch (e) { return { ok: false, error: e.code || e.message }; }
+  });
+  /* Wiederherstellungscode: wird nur einmal angezeigt, nie gespeichert (außer der Nutzer speichert ihn selbst als Datei). */
+  ipcMain.handle('fs:reset-password', async (_e, username, code, newPassword) => {
+    try { const r = await account.api('reset_password', { username, code, newPassword }); const out = await signedIn(r); out.recoveryCode = r.recoveryCode; return out; } catch (e) { return { ok: false, error: e.code || e.message }; }
+  });
+  ipcMain.handle('fs:recovery-new', async (_e, password) => {
+    const s = readSettings(); if (!s.account) return { ok: false, error: 'not_logged_in' };
+    try { return await account.api('recovery_new', { token: s.account.token, password }); } catch (e) { return { ok: false, error: e.code || e.message }; }
+  });
+  ipcMain.handle('fs:recovery-status', async () => {
+    const s = readSettings(); if (!s.account) return { ok: false };
+    try { return await account.api('recovery_status', { token: s.account.token }); } catch (e) { return { ok: false, error: e.code || e.message }; }
+  });
+  ipcMain.handle('fs:recovery-save', async (_e, username, code) => {
+    if (typeof code !== 'string' || !/^[A-Z0-9-]{12,24}$/.test(code)) return { ok: false };
+    const pick = await dialog.showSaveDialog(win, { title: 'FreeStation', defaultPath: path.join(app.getPath('documents'), 'FreeStation-Code-' + String(username).replace(/[^a-z0-9_]/g, '') + '.txt'), filters: [{ name: 'Text', extensions: ['txt'] }] });
+    if (pick.canceled || !pick.filePath) return { ok: false, canceled: true };
+    const text = 'FreeStation\r\n\r\nUsername: ' + username + '\r\nRecovery code: ' + code + '\r\n\r\nKeep this file safe. The code works once: after you use it, FreeStation shows you a new one.\r\n';
+    try { fs.writeFileSync(pick.filePath, text); return { ok: true, file: pick.filePath }; } catch (e) { return { ok: false, error: e.message }; }
+  });
+  ipcMain.handle('fs:recovery-load', async () => {
+    const pick = await dialog.showOpenDialog(win, { title: 'FreeStation', properties: ['openFile'], filters: [{ name: 'Text', extensions: ['txt'] }] });
+    if (pick.canceled || !pick.filePaths[0]) return { ok: false, canceled: true };
+    try {
+      if (fs.statSync(pick.filePaths[0]).size > 65536) return { ok: false };
+      const text = fs.readFileSync(pick.filePaths[0], 'utf8');
+      const code = (/[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}/.exec(text) || [])[0] || null;
+      const user = (/Username:\s*([a-z0-9_]{3,20})/i.exec(text) || [])[1] || null;
+      return { ok: !!code, code, username: user };
+    } catch (e) { return { ok: false }; }
   });
   ipcMain.handle('fs:logout', async () => {
     const s = readSettings();
@@ -381,12 +487,14 @@ function setupIpc() {
   ipcMain.handle('fs:media-key', (_e, code) => { if (['Up', 'Down', 'Left', 'Right', 'Enter', 'Escape', 'Backspace', 'Space', 'Tab'].includes(code)) media.key(code); });
 
   ipcMain.handle('fs:quit', () => app.quit());
+  ipcMain.handle('fs:copy', (_e, text) => { if (typeof text === 'string' && text.length < 200) clipboard.writeText(text); return true; });
 
   ipcMain.handle('fs:add-game', async () => {
     const pick = await dialog.showOpenDialog(win, { properties: ['openDirectory'], title: 'FreeStation' });
     if (pick.canceled || !pick.filePaths[0]) return { canceled: true };
     const r = validateGame(pick.filePaths[0]);
     if (!r.ok) return { ok: false, errors: r.errors, warnings: r.warnings };
+    if (readSettings().defenderScan !== false) { const sc = await system.scan(pick.filePaths[0]); if (sc.result === 'threat') return { ok: false, errors: ['Virenscan: ' + (sc.threats || []).join(', ') + ' (Scanner können sich irren / scanners can be wrong)'], warnings: [] }; }
     if (games.has(r.manifest.id)) return { ok: false, errors: ['Ein Spiel mit der id "' + r.manifest.id + '" gibt es schon.'], warnings: [] };
     fs.mkdirSync(userGamesDir(), { recursive: true });
     fs.cpSync(pick.filePaths[0], path.join(userGamesDir(), r.manifest.id), { recursive: true, dereference: false });
@@ -422,6 +530,8 @@ function setupIpc() {
 }
 
 /* ---------- Start ---------- */
+// Eigene App-ID: Windows zeigt dann das FS-Symbol in der Taskleiste (statt dem Electron-Symbol) und gruppiert richtig.
+if (process.platform === 'win32') app.setAppUserModelId('app.freestation.console');
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
@@ -443,8 +553,11 @@ else {
       } catch (e) { return new Response('Not found', { status: 404 }); }
     });
     // Kamera, Mikrofon, Standort usw. sind verboten. Nur Vollbild ist erlaubt.
-    session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'fullscreen'));
-    session.defaultSession.setPermissionCheckHandler(() => false);
+    // Lautsprecher-Auswahl (z. B. Ton über den Kopfhöreranschluss des PlayStation-Controllers) ist erlaubt; Mikrofon/Kamera nicht.
+    session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'fullscreen' || permission === 'speaker-selection'));
+    // "media"-Prüfung nur, damit die Namen der Lautsprecher sichtbar sind; Mikrofon-Anfragen lehnt der Handler oben ab.
+    session.defaultSession.setPermissionCheckHandler((_wc, permission, origin) => permission === 'speaker-selection' || (permission === 'media' && /^(file:|fsgame:)/.test(String(origin || ''))));
+    session.defaultSession.setDevicePermissionHandler(() => false);
     setupIpc();
     createWindow();
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });

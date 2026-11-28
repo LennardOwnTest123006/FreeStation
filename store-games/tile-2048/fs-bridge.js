@@ -11,3 +11,16 @@ FS.mapPad({ left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowD
     last = score;
   }, 250);
 })();
+// Ganzes Spiel ohne Scrollen auf den Bildschirm einpassen (Fernseher, Handy quer und hochkant).
+(function () {
+  var c = document.querySelector('.container'); if (!c) return;
+  document.documentElement.style.overflow = 'hidden'; document.body.style.overflow = 'hidden'; document.body.style.margin = '0';
+  c.style.transformOrigin = 'top center';
+  function fit() {
+    c.style.transform = 'none';
+    var h = c.scrollHeight + 40, w = c.offsetWidth + 20;
+    var k = Math.min(window.innerHeight / h, window.innerWidth / w, 2.2);
+    c.style.transform = 'scale(' + k.toFixed(3) + ')'; c.style.marginTop = '16px';
+  }
+  window.addEventListener('resize', fit); setTimeout(fit, 0); setTimeout(fit, 300);
+})();

@@ -43,6 +43,7 @@ function rowToGame(r) {
     id: r.id, title: r.title, description: r.description, author: r.author, version: r.version, license: r.license,
     ageRating: r.age_rating, graphics: r.graphics, tags: r.tags || [], languages: r.languages || [], achievements: r.achievements,
     size: Number(r.package_size), downloads: Number(r.downloads), updatedAt: r.updated_at,
+    platforms: r.platforms || ['desktop'], controls: r.controls || [], sourceUrl: r.source_url || null,
     icon: r.icon_path ? publicUrl(r.icon_path) : null, banner: r.banner_path ? publicUrl(r.banner_path) : null, logo: r.logo_path ? publicUrl(r.logo_path) : null,
   };
 }
@@ -53,7 +54,8 @@ async function catalog() {
 }
 
 /** Lädt ein Spiel, prüft es und installiert es nach gamesDir/<id>. Ersetzt eine ältere Version. */
-async function install(id, gamesDir, tmpRoot, onProgress) {
+async function install(id, gamesDir, tmpRoot, onProgress, opts) {
+  opts = opts || {};
   const rows = await getJson('fs_games?select=*&status=eq.approved&id=eq.' + encodeURIComponent(id));
   const row = rows[0];
   if (!row) throw new Error('Spiel ist nicht im Store');
@@ -65,6 +67,13 @@ async function install(id, gamesDir, tmpRoot, onProgress) {
     const v = validateGame(tmp);
     if (!v.ok) throw new Error('Spiel abgelehnt: ' + v.errors.join('; '));
     if (v.manifest.id !== row.id || v.manifest.version !== row.version) throw new Error('Paket passt nicht zum Store-Eintrag');
+    // Virenscan vor dem Installieren. Bei einem Fund fragt FreeStation nach (Scanner können sich irren).
+    if (opts.scan) {
+      if (onProgress) onProgress(1, 'scan');
+      const sc = await opts.scan(tmp);
+      if (sc.result === 'threat' && !opts.force) { const e = new Error('threat'); e.code = 'threat'; e.threats = sc.threats || []; throw e; }
+      opts.scanResult = sc.result;
+    }
     fs.mkdirSync(gamesDir, { recursive: true });
     const target = path.join(gamesDir, id), backup = target + '.old-' + Date.now();
     if (fs.existsSync(target)) fs.renameSync(target, backup);

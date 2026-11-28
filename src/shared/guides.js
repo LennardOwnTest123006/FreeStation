@@ -1,0 +1,123 @@
+'use strict';
+/**
+ * Anleitungen in FreeStation (Einstellungen → Einführung).
+ * Englisch ist Pflicht, weitere Sprachen sind optional (sonst wird Englisch gezeigt).
+ */
+module.exports = {
+  en: {
+    pad: { title: 'Controller', steps: [
+      'Connect a controller with a USB cable or Bluetooth (Xbox, PlayStation, Switch Pro and most others work).',
+      'Left stick or D-pad: move. A / ✕: select. B / ○: back.',
+      'L1 / R1: switch between Games, PC and YouTube.',
+      'Guide / PS button or Start: quick menu (also inside games).',
+      'Hold Select + Start: leave a game.',
+      'Text fields: the on-screen keyboard opens by itself. X: delete, Y: capital letters.',
+      'Vibration and its strength: Settings → Controller. Sound through the controller: Settings → Sound.',
+    ] },
+    kbm: { title: 'Keyboard and mouse', steps: [
+      'Arrow keys: move. Enter: select. Esc: back.',
+      'Or simply point and click with the mouse.',
+      'Page up / Page down: switch between Games, PC and YouTube.',
+      'F1 or Home: quick menu (also inside games).',
+      'Hold Esc: leave a game.',
+      'F11: fullscreen on or off. Ctrl + Q: quit FreeStation.',
+    ] },
+    touch: { title: 'Touch', steps: [
+      'Tap a tile to select it, tap again to start.',
+      'Swipe the row of games left and right.',
+      'Tap the FS profile picture for your account; tap ‹ to go back.',
+      'In games: a virtual controller appears if the game has no touch controls.',
+      'Desktop-only games on a phone: hold the phone upright. The lower half shows a keyboard (QWERTZ or QWERTY like your system) with a touchpad, or a virtual controller.',
+    ] },
+    pair: { title: 'Pair a controller (Bluetooth)', steps: [
+      'Open Bluetooth settings with the button below and choose "Add device" → "Bluetooth".',
+      'PlayStation (DualSense / DualShock 4): hold PS + Create (Share) until the light bar flashes.',
+      'Xbox: switch on, then hold the small pair button on top until the Xbox logo flashes fast.',
+      'Switch Pro Controller: hold the small sync button on top.',
+      'Pick the controller in the list. FreeStation shows a message when it is connected.',
+      'Sound through a PlayStation controller only works with a USB cable (Windows does not send audio to it over Bluetooth). Choose it in Settings → Sound.',
+    ] },
+    tv: { title: 'Play on your TV', steps: [
+      'HDMI: connect PC and TV with an HDMI cable and choose the HDMI input on the TV.',
+      'Settings → TV: choose "Only TV" (or Duplicate). FreeStation moves to the TV in fullscreen.',
+      'Wireless (Miracast): press Windows + K or use "Connect wireless display", then pick your TV. The TV must support screen mirroring (Miracast).',
+      'Turn on TV mode for bigger text. If edges are cut off, set the border (overscan) to 2–6 %.',
+      'Sound plays on the TV automatically with HDMI. Otherwise choose the TV in Settings → Sound.',
+      'Note: FreeStation runs on Windows (and Android). It cannot be installed on a PlayStation or Xbox.',
+    ] },
+    publish: { title: 'Publish a game', steps: [
+      'Make a folder with your game: index.html, your scripts and images, and a manifest.json (see docs/PUBLISHING.md).',
+      'manifest.json needs: id, title, version, author, "free": true, "price": 0, a free license, ageRating, platforms (desktop / mobile) and controls (gamepad, keyboard, mouse, touch).',
+      'Add fs-sdk.js for saves, vibration, achievements, sounds and the translated texts. Add fs-gpu.js for WebGPU graphics.',
+      'Test locally: Publish → Add a game. FreeStation checks the folder (free, offline, no ads, no tracking).',
+      'Send it to the store: node tools/fs-publish.js signup, then upload. An admin checks it and publishes it.',
+      'Updates: raise the version and upload again. Players get the update in the store.',
+    ] },
+    os: { title: 'FreeStation as a console (OS mode)', steps: [
+      'FreeStation is an app, not an operating system. But Windows can start straight into it, like a console.',
+      'Simple: Settings → FreeStation → "Start with Windows". FreeStation opens in fullscreen after you log in.',
+      'Windows login without password: Settings → Accounts → Sign-in options (or use Windows Hello / PIN).',
+      'Real console mode (Windows 10/11 Pro, Enterprise, Education): use "Shell Launcher" or "Assigned access" to replace the desktop with FreeStation for one user. Details: docs/OS.md.',
+      'Linux: install FreeStation and start it in a kiosk session (e.g. cage or gamescope). Details: docs/OS.md.',
+      'Leave console mode: Ctrl + Q quits FreeStation; Ctrl + Alt + Del always works.',
+    ] },
+  },
+  de: {
+    pad: { title: 'Controller', steps: [
+      'Controller per USB-Kabel oder Bluetooth verbinden (Xbox, PlayStation, Switch Pro und die meisten anderen gehen).',
+      'Linker Stick oder Steuerkreuz: bewegen. A / ✕: auswählen. B / ○: zurück.',
+      'L1 / R1: zwischen Spiele, PC und YouTube wechseln.',
+      'Guide- / PS-Taste oder Start: Schnellmenü (auch im Spiel).',
+      'Select + Start halten: Spiel verlassen.',
+      'Textfelder: die Bildschirmtastatur öffnet sich von selbst. X: löschen, Y: Großbuchstaben.',
+      'Vibration und Stärke: Einstellungen → Controller. Ton über den Controller: Einstellungen → Ton.',
+    ] },
+    kbm: { title: 'Tastatur und Maus', steps: [
+      'Pfeiltasten: bewegen. Enter: auswählen. Esc: zurück.',
+      'Oder einfach mit der Maus zeigen und klicken.',
+      'Bild auf / Bild ab: zwischen Spiele, PC und YouTube wechseln.',
+      'F1 oder Pos1: Schnellmenü (auch im Spiel).',
+      'Esc gedrückt halten: Spiel verlassen.',
+      'F11: Vollbild an oder aus. Strg + Q: FreeStation beenden.',
+    ] },
+    touch: { title: 'Touch', steps: [
+      'Kachel antippen zum Auswählen, nochmal antippen zum Starten.',
+      'Die Spiele-Reihe nach links und rechts wischen.',
+      'FS-Profilbild antippen für dein Konto; ‹ antippen für zurück.',
+      'Im Spiel: ein virtueller Controller erscheint, wenn das Spiel keine Touch-Steuerung hat.',
+      'Nur-PC-Spiele auf dem Handy: Handy hochkant halten. Unten erscheint eine Tastatur (QWERTZ oder QWERTY wie dein System) mit Touchpad, oder ein virtueller Controller.',
+    ] },
+    pair: { title: 'Controller koppeln (Bluetooth)', steps: [
+      'Mit dem Knopf unten die Bluetooth-Einstellungen öffnen und "Gerät hinzufügen" → "Bluetooth" wählen.',
+      'PlayStation (DualSense / DualShock 4): PS + Create (Share) halten, bis die Lichtleiste blinkt.',
+      'Xbox: einschalten, dann die kleine Koppeln-Taste oben halten, bis das Xbox-Logo schnell blinkt.',
+      'Switch Pro Controller: die kleine Sync-Taste oben halten.',
+      'Controller in der Liste wählen. FreeStation zeigt eine Meldung, sobald er verbunden ist.',
+      'Ton über einen PlayStation-Controller geht nur per USB-Kabel (Windows schickt über Bluetooth keinen Ton). Unter Einstellungen → Ton auswählen.',
+    ] },
+    tv: { title: 'Auf dem Fernseher spielen', steps: [
+      'HDMI: PC und Fernseher mit einem HDMI-Kabel verbinden und am Fernseher den HDMI-Eingang wählen.',
+      'Einstellungen → TV: "Nur TV" (oder Duplizieren) wählen. FreeStation wechselt im Vollbild auf den Fernseher.',
+      'Kabellos (Miracast): Windows + K drücken oder "Drahtlosen Bildschirm verbinden", dann den Fernseher wählen. Der Fernseher muss Bildschirmspiegelung (Miracast) können.',
+      'TV-Modus einschalten für größere Schrift. Wenn Ränder abgeschnitten sind, den Rand (Overscan) auf 2–6 % stellen.',
+      'Ton kommt per HDMI automatisch aus dem Fernseher. Sonst unter Einstellungen → Ton den Fernseher wählen.',
+      'Hinweis: FreeStation läuft unter Windows (und Android). Auf einer PlayStation oder Xbox lässt es sich nicht installieren.',
+    ] },
+    publish: { title: 'Spiel veröffentlichen', steps: [
+      'Einen Ordner mit deinem Spiel anlegen: index.html, Skripte, Bilder und eine manifest.json (siehe docs/PUBLISHING.md).',
+      'manifest.json braucht: id, title, version, author, "free": true, "price": 0, eine freie Lizenz, ageRating, platforms (desktop / mobile) und controls (gamepad, keyboard, mouse, touch).',
+      'fs-sdk.js einbinden für Spielstände, Vibration, Erfolge, Töne und übersetzte Texte. fs-gpu.js für WebGPU-Grafik.',
+      'Lokal testen: Veröffentlichen → Spiel hinzufügen. FreeStation prüft den Ordner (gratis, offline, keine Werbung, kein Tracking).',
+      'In den Store schicken: node tools/fs-publish.js signup, dann upload. Ein Admin prüft und veröffentlicht es.',
+      'Updates: Version erhöhen und nochmal hochladen. Spieler bekommen das Update im Store.',
+    ] },
+    os: { title: 'FreeStation als Konsole (OS-Modus)', steps: [
+      'FreeStation ist eine App, kein Betriebssystem. Windows kann aber direkt hinein starten, wie eine Konsole.',
+      'Einfach: Einstellungen → FreeStation → "Mit Windows starten". FreeStation öffnet sich nach der Anmeldung im Vollbild.',
+      'Windows-Anmeldung ohne Passwort: Einstellungen → Konten → Anmeldeoptionen (oder Windows Hello / PIN).',
+      'Echter Konsolen-Modus (Windows 10/11 Pro, Enterprise, Education): mit "Shell Launcher" oder "Zugewiesener Zugriff" ersetzt FreeStation für einen Benutzer den Desktop. Details: docs/OS.md.',
+      'Linux: FreeStation installieren und in einer Kiosk-Sitzung starten (z. B. cage oder gamescope). Details: docs/OS.md.',
+      'Konsolen-Modus verlassen: Strg + Q beendet FreeStation; Strg + Alt + Entf geht immer.',
+    ] },
+  },
+};

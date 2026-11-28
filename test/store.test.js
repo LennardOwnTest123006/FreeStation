@@ -14,7 +14,7 @@ const { validateGame } = require('../src/shared/validate-game');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'fs-store-'));
 
 test('ZIP: packen und entpacken ergibt dieselben Dateien', () => {
-  const src = path.join(__dirname, '..', 'games', 'neon-snake'), out = tmp();
+  const src = path.join(__dirname, '..', 'store-games', 'neon-snake'), out = tmp();
   const files = readZip(writeZip(src), out);
   assert.ok(files.includes('manifest.json') && files.includes('game.js'));
   for (const f of files) assert.deepEqual(fs.readFileSync(path.join(out, f)), fs.readFileSync(path.join(src, f)));

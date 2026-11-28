@@ -1,24 +1,17 @@
 'use strict';
 /**
- * Medien-Apps: eingebauter Browser für YouTube (TV-Oberfläche, mit Controller bedienbar), Twitch und freies Surfen.
+ * Medien: nur YouTube (TV-Oberfläche, mit Controller bedienbar).
  * Läuft in einer eigenen, abgeschotteten Sitzung (persist:fs-media): kein Zugriff auf FreeStation, keine Node-Funktionen.
- * Dienste mit Kopierschutz (Netflix, Disney+, Prime Video, Spotify) brauchen Widevine-DRM, das Electron nicht hat.
- * Sie öffnen deshalb im normalen Browser des Systems, wo sie wirklich laufen.
+ * Schließt sich die Seite selbst (B / Escape auf der YouTube-Startseite ruft window.close()), wird alles aufgeräumt,
+ * damit keine Leiste übrig bleibt.
  */
 const { WebContentsView, session, shell } = require('electron');
 
 const BAR = 64;
 const TV_UA = 'Mozilla/5.0 (Linux; Tizen 6.5) AppleWebKit/537.36 (KHTML, like Gecko) 94.0.4606.31/6.5 TV Safari/537.36';
 const APPS = {
-  browser: { url: 'https://duckduckgo.com/', inside: true },
-  youtube: { url: 'https://www.youtube.com/tv', inside: true, tv: true },
-  twitch: { url: 'https://www.twitch.tv/', inside: true },
-  netflix: { url: 'https://www.netflix.com/', inside: false },
-  disney: { url: 'https://www.disneyplus.com/', inside: false },
-  prime: { url: 'https://www.primevideo.com/', inside: false },
-  spotify: { url: 'https://open.spotify.com/', inside: false },
+  youtube: { url: 'https://www.youtube.com/tv', inside: true, tv: true, hosts: /(^|\.)(youtube\.com|youtu\.be|google\.com|googlevideo\.com|gstatic\.com|ytimg\.com|accounts\.google\.[a-z.]+)$/ },
 };
-
 let view = null, current = null, win = null, onState = () => {}, onHome = () => {};
 
 function setup(mainWin, stateCb, homeCb) {
@@ -47,6 +40,12 @@ function open(appId, url) {
   wc.setUserAgent(app.tv ? TV_UA : wc.getUserAgent().replace(/\s*Electron\/\S+/, '').replace(/\s*freestation\/\S+/i, ''));
   wc.setWindowOpenHandler(({ url: u }) => { const s = safeUrl(u); if (s) wc.loadURL(s); return { action: 'deny' }; });
   wc.on('will-navigate', (e, u) => { if (!safeUrl(u)) e.preventDefault(); });
+  // YouTube beendet sich selbst: Fenster zu, Absturz oder Wechsel auf eine leere / fremde Seite.
+  const self = view;
+  const gone = () => { if (view === self) { try { win.contentView.removeChildView(self); } catch (e) {} view = null; current = null; onState({ open: false, closed: true }); } };
+  wc.once('destroyed', gone);
+  wc.on('render-process-gone', () => { try { wc.close(); } catch (e) {} gone(); });
+  wc.on('did-navigate', (_e, u) => { try { const h = new URL(u); if (h.protocol === 'about:' || !(APPS[appId].hosts.test(h.hostname))) { wc.close(); gone(); } } catch (e) { /* ungültig */ } });
   for (const ev of ['did-navigate', 'did-navigate-in-page', 'page-title-updated', 'did-start-loading', 'did-stop-loading']) wc.on(ev, () => onState(state()));
   wc.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown' && (input.key === 'F1' || input.key === 'Home') && !input.isAutoRepeat) { event.preventDefault(); onHome(); }
@@ -56,7 +55,7 @@ function open(appId, url) {
   wc.focus();
   return { ok: true };
 }
-function close() { if (view) { try { win.contentView.removeChildView(view); view.webContents.close(); } catch (e) { /* schon zu */ } view = null; current = null; onState(state()); } }
+function close() { if (view) { const v = view; view = null; current = null; try { win.contentView.removeChildView(v); v.webContents.close(); } catch (e) { /* schon zu */ } onState({ open: false }); } }
 function nav(cmd, arg) {
   if (!view) return state();
   const wc = view.webContents, h = wc.navigationHistory;
@@ -64,7 +63,6 @@ function nav(cmd, arg) {
   else if (cmd === 'forward' && h.canGoForward()) h.goForward();
   else if (cmd === 'reload') wc.reload();
   else if (cmd === 'home') wc.loadURL(APPS[current].url);
-  else if (cmd === 'go') { const s = safeUrl(/^[a-z]+:\/\//i.test(arg) ? arg : (/\s/.test(arg) || !/\./.test(arg) ? 'https://duckduckgo.com/?q=' + encodeURIComponent(arg) : 'https://' + arg)); if (s) wc.loadURL(s); }
   else if (cmd === 'focus') wc.focus();
   return state();
 }

@@ -4,8 +4,8 @@
   const RTL = { ar: 1, he: 1, fa: 1, ur: 1 };
   const S = {
     settings: {}, lang: 'en', systemLang: 'en', locales: {}, gameKeys: [], games: [], apps: [], version: '', platform: '',
-    page: 'home', tab: 'games', sel: { games: 1, media: 0 }, focus: null, groupMem: {}, inGame: null, started: false,
-    setCat: 'language', gpu: null, webgpu: '', tutStep: 0,
+    page: 'home', tab: 'games', sel: { games: 1, media: 0, pc: 0 }, focus: null, groupMem: {}, inGame: null, started: false,
+    setCat: 'language', gpu: null, webgpu: '', tutStep: 0, filter: {}, pcGames: [], lastInput: 'mouse', offline: false, osk: null,
   };
 
   /* ---------- Symbole (eigene, einfache Zeichnungen) ---------- */
@@ -49,10 +49,12 @@
   function tone(f, when, dur, type, vol) {
     if (!S.settings.sound) return;
     try {
-      ac = ac || new AudioContext();
+      if (!ac) { ac = new AudioContext(); applySink(); }
       const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + (when || 0);
       o.type = type || 'sine'; o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol || 0.04, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      const master = S.settings.volume != null ? S.settings.volume : 0.8;
+      if (master <= 0) return;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, (vol || 0.04) * master / 0.8), t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0 + dur + 0.05);
     } catch (e) { /* ohne Ton weiter */ }
   }
@@ -66,6 +68,7 @@
 
   /* ---------- Fokus: Richtungs-Navigation für Gamepad, Tastatur und Maus ---------- */
   function layerRoot() {
+    if (!$('osk').hidden) return $('osk');
     if (!$('tutorial').hidden) return $('tutorial');
     if (!$('quick').hidden) return $('quick');
     if (!$('dialog').hidden) return $('dialog');
@@ -79,7 +82,7 @@
     if (S.focus && S.focus !== e) S.focus.classList.remove('focused');
     S.focus = e; e.classList.add('focused');
     if (e.dataset.group) S.groupMem[e.dataset.group] = e;
-    if (e.tagName === 'INPUT') e.focus(); else if (document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur();
+    if (e.tagName === 'INPUT') { e.focus(); if (!silent && wantsOsk() && $('osk').hidden && Date.now() - (S.oskClosed || 0) > 500) setTimeout(() => { if (S.focus === e) openOsk(e); }, 0); } else if (document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur();
     try { e.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); } catch (x) {}
     if (e._onFocus) e._onFocus();
     if (!silent) { sfx.move(); if (S.settings.uiHaptics) rumble(0, 0.08, 18, true); }
@@ -112,9 +115,10 @@
   }
   function activate() { ensureFocus(); if (S.focus && S.focus._act) { sfx.ok(); S.focus._act(); } }
   function back() {
+    if (!$('osk').hidden) { closeOsk(); return; }
     if (!$('tutorial').hidden) { closeTutorial(); return; }
     if (!$('quick').hidden) { closeQuick(); return; }
-    if (!$('dialog').hidden) { closeDialog(); return; }
+    if (!$('dialog').hidden) { if (!S.dialogLocked) closeDialog(); return; }
     if (S.inGame || S.inApp) return;
     if (S.page !== 'home') { showPage('home'); sfx.back(); return; }
     const shelfSel = $('shelf').querySelector('.tile.sel');
@@ -133,14 +137,17 @@
   /* ---------- Startbildschirm ---------- */
   function items() {
     if (S.tab === 'media') return MEDIA.map((m) => ({ kind: 'media', m })).concat(S.apps.map((a) => ({ kind: 'app', a })));
+    if (S.tab === 'pc') return (S.pcGames || []).map((p) => ({ kind: 'pc', p })).concat([{ kind: 'pcadd' }]);
     const st = S.settings.stats || {};
     const sorted = S.games.slice().sort((a, b) => ((st[b.id] || {}).last || 0) - ((st[a.id] || {}).last || 0) || a.title.localeCompare(b.title));
-    return [{ kind: 'store' }].concat(sorted.map((g) => ({ kind: 'game', g })), [{ kind: 'library' }]);
+    // Offline: kein Store, nur installierte Spiele.
+    return (S.offline ? [] : [{ kind: 'store' }]).concat(sorted.map((g) => ({ kind: 'game', g })), [{ kind: 'library' }]);
   }
+  function tabList() { return S.platform === 'win32' || (S.pcGames && S.pcGames.length) ? ['games', 'pc', 'media'] : ['games', 'media']; }
   function buildTabs() {
     const nav = $('tabs'); nav.textContent = '';
-    ['games', 'media'].forEach((id) => {
-      const b = btn('tab' + (S.tab === id ? ' active' : ''), t(id), () => { const s = $('shelf').querySelector('.tile.sel'); if (s) setFocus(s); }, 'tabs');
+    tabList().forEach((id) => {
+      const b = btn('tab' + (S.tab === id ? ' active' : ''), id === 'pc' ? t('pcGames') : t(id), () => { const s = $('shelf').querySelector('.tile.sel'); if (s) setFocus(s); }, 'tabs');
       b.dataset.tab = id;
       b._onFocus = () => { if (S.tab !== id) { S.tab = id; renderHome(true); } };
       nav.appendChild(b);
@@ -151,11 +158,16 @@
     if (item.kind === 'game' && item.g.icon) { const im = el('img'); im.src = item.g.icon; im.alt = ''; art.appendChild(im); }
     else if (item.kind === 'game') art.appendChild(el('b', '', item.g.title.charAt(0)));
     else if (item.kind === 'media') { art.appendChild(el('span', 'media-art', item.m.mark)); art.style.background = item.m.bg; }
+    else if (item.kind === 'pc' && item.p.image) { const im = el('img'); im.src = fileUrl(item.p.image); im.alt = ''; art.appendChild(im); }
+    else if (item.kind === 'pc') { art.appendChild(el('b', '', item.p.name.charAt(0))); art.style.background = PC_BG[item.p.kind] || PC_BG.exe; }
+    else if (item.kind === 'pcadd') art.appendChild(svgEl(I.plus));
     else art.appendChild(svgEl(item.kind === 'store' ? I.bag : item.kind === 'library' ? I.grid : I.remote));
     return art;
   }
+  const PC_BG = { steam: 'linear-gradient(135deg,#1b2838,#2a475e)', epic: 'linear-gradient(135deg,#202020,#3a3a3a)', exe: 'linear-gradient(135deg,#2a1d45,#1a1214)', uwp: 'linear-gradient(135deg,#1d3a22,#121a14)' };
+  function fileUrl(p) { return 'file:///' + String(p).replace(/\\/g, '/').replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/').replace(/^([A-Za-z])%3A/, '$1:'); }
   function itemName(item) {
-    return item.kind === 'game' ? item.g.title : item.kind === 'store' ? t('store') : item.kind === 'media' ? mediaName(item.m) : item.kind === 'library' ? t('library') : item.a.name;
+    return item.kind === 'pc' ? item.p.name : item.kind === 'pcadd' ? t('addPcGame') : item.kind === 'game' ? item.g.title : item.kind === 'store' ? t('store') : item.kind === 'media' ? mediaName(item.m) : item.kind === 'library' ? t('library') : item.a.name;
   }
   function renderHome(keepTabFocus) {
     buildTabs();
@@ -177,7 +189,7 @@
     S.sel[S.tab] = i;
     [...$('shelf').children].forEach((c, k) => { c.classList.toggle('sel', k === i); if (k === i) c.dataset.default = '1'; else delete c.dataset.default; });
     const item = list[i];
-    setBg(item.kind === 'game' ? item.g.banner : null);
+    setBg(item.kind === 'game' ? item.g.banner : item.kind === 'pc' && item.p.hero ? fileUrl(item.p.hero) : null);
     renderInfo(item); renderCards(item);
   }
   function primary(item) {
@@ -186,6 +198,8 @@
     else if (item.kind === 'media') openMedia(item.m);
     else if (item.kind === 'library') showPage('library');
     else if (item.kind === 'app') appAction(item.a);
+    else if (item.kind === 'pc') launchPc(item.p);
+    else if (item.kind === 'pcadd') addPcGame();
   }
   function gameLangOwn(g) {
     if (!g.locales || !g.locales.length) return '';
@@ -218,6 +232,21 @@
       box.appendChild(el('div', 'name', t('library')));
       meta.appendChild(el('span', 'pill free', t('free'))); meta.appendChild(el('span', '', S.games.length + ' ' + t('games'))); box.appendChild(meta);
       actions.appendChild(btn('btn', t('library'), () => showPage('library'), 'actions'));
+    } else if (item.kind === 'pc') {
+      const pg = item.p;
+      box.appendChild(el('div', 'name', pg.name));
+      meta.appendChild(el('span', 'pill', pg.kind === 'steam' ? 'Steam' : pg.kind === 'epic' ? 'Epic Games' : pg.kind === 'uwp' ? 'Microsoft Store' : 'PC'));
+      if (pg.scan) meta.appendChild(el('span', pg.scan === 'clean' ? 'badge-ok' : 'badge-off', pg.scan === 'clean' ? '🛡 ' + t('scanClean') : pg.scan === 'threat' ? '⚠ ' + t('scanThreat') : '🛡 –'));
+      if (!pg.installed) meta.appendChild(el('span', 'badge-off', t('notFound')));
+      box.appendChild(meta);
+      box.appendChild(el('p', 'desc', t('pcNote')));
+      const pb = btn('btn', null, () => launchPc(pg), 'actions'); pb.appendChild(svgEl(I.play)); pb.appendChild(el('span', '', t('play'))); actions.appendChild(pb);
+      if (pg.custom) actions.appendChild(btn('btn', t('uninstall'), async () => { await window.fsapi.pcRemove(pg.id); await loadPc(); renderHome(); }, 'actions'));
+    } else if (item.kind === 'pcadd') {
+      box.appendChild(el('div', 'name', t('addPcGame')));
+      box.appendChild(el('p', 'desc', t('pcAddInfo')));
+      const a1 = btn('btn', '+ .exe', () => addPcGame(), 'actions'); a1.dataset.default = '1'; actions.appendChild(a1);
+      actions.appendChild(btn('btn', '📁 ' + t('importFolder'), () => importPcFolder(), 'actions'));
     } else if (item.kind === 'media') {
       const m = item.m;
       box.appendChild(el('div', 'name', mediaName(m)));
@@ -267,6 +296,7 @@
 
   /* ---------- Seiten ---------- */
   function showPage(p) {
+    if (p === 'store' && S.offline) { notify(I.globe, t('offline'), t('offlineNote')); return; }
     ['home', 'library', 'settings', 'publish', 'store', 'account'].forEach((id) => { $(id).hidden = id !== p; });
     S.page = p; S.focus = null;
     if (p === 'home') { renderHome(); setFocus($('shelf').querySelector('.tile.sel'), true); }
@@ -280,16 +310,38 @@
   }
   document.querySelectorAll('[data-back]').forEach((b) => { b._act = back; b.dataset.group = 'head'; });
 
+  /* Filter: Handy, nur PC, Touch, Controller, Tastatur/Maus */
+  const FILTERS = ['all', 'mobile', 'desktopOnly', 'touch', 'gamepad', 'kbm'];
+  function matchFilter(g, f) {
+    const pl = g.platforms || ['desktop'], c = g.controls || [];
+    if (f === 'mobile') return pl.includes('mobile');
+    if (f === 'desktopOnly') return !pl.includes('mobile');
+    if (f === 'touch') return c.includes('touch');
+    if (f === 'gamepad') return !c.length || c.includes('gamepad');
+    if (f === 'kbm') return !c.length || c.includes('keyboard') || c.includes('mouse');
+    return true;
+  }
+  function filterName(f) { return f === 'all' ? t('all') : f === 'mobile' ? '📱 ' + t('mobile') : f === 'desktopOnly' ? '🖥 ' + t('desktopOnly') : f === 'touch' ? '👆 Touch' : f === 'gamepad' ? '🎮 ' + t('controller') : '⌨ ' + t('kbm'); }
+  function renderFilters(box, key, rerender) {
+    box.textContent = '';
+    FILTERS.forEach((f) => {
+      const b = btn('chip' + ((S.filter[key] || 'all') === f ? ' on' : ''), filterName(f), () => { S.filter[key] = f; rerender(); const again = box.querySelector('[data-f="' + f + '"]'); if (again) setFocus(again, true); }, key + 'filter');
+      b.dataset.f = f; box.appendChild(b);
+    });
+  }
   function renderLibrary() {
     $('libTitle').textContent = t('library');
+    renderFilters($('libFilters'), 'lib', renderLibrary);
     const grid = $('libGrid'); grid.textContent = '';
-    S.games.forEach((g, i) => {
+    const list = S.games.filter((g) => matchFilter(g, S.filter.lib || 'all'));
+    if (!list.length) grid.appendChild(el('div', 'store-empty', '–'));
+    list.forEach((g, i) => {
       const c = btn('lib-card', null, () => launch(g), 'lib');
       if (i === 0) c.dataset.default = '1';
       const cover = el('div', 'cover');
       if (g.icon) { const im = el('img'); im.src = g.icon; im.alt = ''; cover.appendChild(im); }
       cover.appendChild(el('span', 'ok', '✓'));
-      const ctl = el('span', 'ctl'); ctl.appendChild(svgEl(I.pad)); if (!g.controls || g.controls.includes('mouse')) ctl.appendChild(svgEl(I.mouse)); cover.appendChild(ctl);
+      cover.appendChild(ctlBadges(g));
       c.appendChild(cover);
       const got = ((S.settings.achievements || {})[g.id] || []).length;
       const bar = el('div', 'bar', g.title); bar.appendChild(el('small', '', [t('free'), dimLabel(g), g.graphics && g.graphics.api === 'webgpu' ? 'WebGPU' : '', g.achievements.length ? '🏆 ' + got + '/' + g.achievements.length : ''].filter(Boolean).join(' · ')));
@@ -324,8 +376,8 @@
   }
 
   /* ---------- Einstellungen ---------- */
-  const CATS = ['language', 'controller', 'display', 'sound', 'remote', 'tutorial', 'system'];
-  function catName(c) { return c === 'controller' ? t('controller') : c === 'language' ? t('language') : c === 'display' ? t('display') : c === 'sound' ? t('sound') : c === 'remote' ? t('remotePlay') : c === 'tutorial' ? t('tutorial') : 'FreeStation'; }
+  const CATS = ['language', 'controller', 'display', 'tv', 'sound', 'network', 'remote', 'tutorial', 'system', 'about'];
+  function catName(c) { return { controller: t('controller'), language: t('language'), display: t('display'), tv: t('tvMode'), sound: t('sound'), network: t('network'), remote: t('remotePlay'), tutorial: t('tutorial'), about: t('about') }[c] || 'FreeStation'; }
   function renderSettings() {
     $('setTitle').textContent = t('settings');
     const nav = $('setNav'); nav.textContent = '';
@@ -333,7 +385,7 @@
       const b = btn('set-item' + (S.setCat === c ? ' active' : ''), null, () => { const first = $('setBody').querySelector('.f'); if (first) setFocus(first); }, 'setnav');
       b.appendChild(el('i')); b.appendChild(el('span', '', catName(c)));
       if (S.setCat === c) b.dataset.default = '1';
-      b._onFocus = () => { if (S.setCat !== c) { S.setCat = c; [...nav.children].forEach((x, k) => x.classList.toggle('active', CATS[k] === c)); renderSetBody(); } };
+      b._onFocus = () => { if (S.setCat !== c) { S.setCat = c; [...nav.children].forEach((x, k) => { x.classList.toggle('active', CATS[k] === c); if (CATS[k] === c) x.dataset.default = '1'; else delete x.dataset.default; }); renderSetBody(); } };
       nav.appendChild(b);
     });
     renderSetBody();
@@ -346,7 +398,11 @@
   }
   function toggleRow(label, on, act) { const r = optRow(label, el('i', 'sw'), act, on ? 'on' : ''); return r; }
   function renderSetBody() {
-    const body = $('setBody'); body.textContent = '';
+    const body = $('setBody');
+    // Fokus an derselben Stelle behalten, wenn ein Schalter die Liste neu zeichnet.
+    const before = [...body.querySelectorAll('.f')]; const keepIdx = before.indexOf(S.focus);
+    if (keepIdx >= 0) Promise.resolve().then(() => { const now = [...body.querySelectorAll('.f')]; if (now[keepIdx] && (!S.focus || !document.body.contains(S.focus))) setFocus(now[keepIdx], true); });
+    body.textContent = '';
     const c = S.setCat;
     body.appendChild(el('h2', '', catName(c)));
     if (c === 'language') {
@@ -390,6 +446,27 @@
       body.appendChild(kv);
     } else if (c === 'sound') {
       body.appendChild(toggleRow(t('sound'), S.settings.sound, async () => { await saveSettings({ sound: !S.settings.sound }); if (S.settings.sound) sfx.ok(); renderSetBody(); refocus(); }));
+      const vol = Math.round((S.settings.volume != null ? S.settings.volume : 0.8) * 100);
+      const vr = el('div', 'row-split'); vr.appendChild(el('span', '', t('volume') + ': ' + vol + ' %'));
+      vr.appendChild(btn('btn small', '−', async () => { await saveSettings({ volume: Math.max(0, vol - 10) / 100 }); sfx.ok(); renderSetBody(); keepSet('vol-'); }, 'setbody')).dataset.k = 'vol-';
+      vr.appendChild(btn('btn small', '+', async () => { await saveSettings({ volume: Math.min(100, vol + 10) / 100 }); sfx.ok(); renderSetBody(); keepSet('vol+'); }, 'setbody')).dataset.k = 'vol+';
+      body.appendChild(vr);
+      body.appendChild(el('p', 'note', t('audioOut')));
+      const outs = el('div'); outs.style.cssText = 'display:flex;flex-direction:column;gap:8px'; body.appendChild(outs);
+      listOutputs().then((devs) => {
+        [{ label: '', name: t('systemDefault') }].concat(devs.map((d) => ({ label: d.label, name: d.label + (/wireless controller|dualsense|dualshock/i.test(d.label) ? '  🎮' : '') }))).forEach((d) => {
+          const r = optRow(d.name, null, async () => { await saveSettings({ audioOut: d.label }); applySink(); sfx.ok(); renderSetBody(); refocus(); }, (S.settings.audioOut || '') === d.label ? 'chosen' : '');
+          r.insertBefore(el('i', 'radio'), r.firstChild); outs.appendChild(r);
+        });
+      });
+      body.appendChild(el('p', 'note', '🎮 ' + t('padAudioNote')));
+      body.appendChild(optRow('Windows · ' + t('sound'), '↗', () => window.fsapi.openSettings('sound')));
+    } else if (c === 'tv') {
+      renderTvSettings(body);
+    } else if (c === 'network') {
+      renderNetSettings(body);
+    } else if (c === 'about') {
+      renderAbout(body);
     } else if (c === 'remote') {
       const a = S.apps[0];
       body.appendChild(el('p', 'note', 'chiaki-ng · PS4 / PS5 Remote Play · ' + a.license));
@@ -398,6 +475,8 @@
       body.appendChild(optRow('github.com/chiaki-ng/chiaki-ng', '↗', () => window.fsapi.openWebsite(a.id)));
     } else if (c === 'tutorial') {
       body.appendChild(optRow(t('tutorial'), '▶', () => openTutorial()));
+      body.appendChild(el('p', 'note', t('guides')));
+      GUIDE_IDS.forEach((g) => body.appendChild(optRow(guideTitle(g), '›', () => openGuide(g))));
     } else {
       const kv = el('dl', 'kv');
       [['Version', S.version], ['System', S.platform], [t('language'), langName(S.lang, S.lang)], [t('games'), String(S.games.length)]].forEach(([k, v]) => { kv.appendChild(el('dt', '', k)); kv.appendChild(el('dd', '', v)); });
@@ -413,6 +492,19 @@
       body.appendChild(up);
       if (S.update.ready) body.appendChild(optRow(t('restartNow'), '↻', () => window.fsapi.updateRestart()));
       body.appendChild(toggleRow(t('autoUpdate'), S.settings.autoUpdate !== false, async () => { await saveSettings({ autoUpdate: S.settings.autoUpdate === false }); renderSetBody(); refocus(); }));
+      body.appendChild(toggleRow('🛡 ' + t('defenderScan'), S.settings.defenderScan !== false, async () => { await saveSettings({ defenderScan: S.settings.defenderScan === false }); renderSetBody(); refocus(); }));
+      body.appendChild(el('p', 'note', t('scanWrong')));
+      if (S.platform === 'win32') body.appendChild(toggleRow(t('autostart'), !!S.settings.autostart, async () => { await saveSettings({ autostart: !S.settings.autostart }); renderSetBody(); refocus(); }));
+      body.appendChild(el('p', 'note', t('inputMode')));
+      [['auto', t('auto')], ['gamepad', t('controller')], ['keyboard', t('kbm')], ['touch', 'Touch']].forEach(([id, label]) => {
+        const r = optRow(label, null, async () => { await saveSettings({ inputMode: id }); renderSetBody(); refocus(); }, (S.settings.inputMode || 'auto') === id ? 'chosen' : '');
+        r.insertBefore(el('i', 'radio'), r.firstChild); body.appendChild(r);
+      });
+      body.appendChild(el('p', 'note', t('keyboardLayout')));
+      [['auto', t('auto') + ' · ' + oskLayout().toUpperCase()], ['qwertz', 'QWERTZ'], ['qwerty', 'QWERTY'], ['azerty', 'AZERTY']].forEach(([id, label]) => {
+        const r = optRow(label, null, async () => { await saveSettings({ oskLayout: id }); renderSetBody(); refocus(); }, (S.settings.oskLayout || 'auto') === id ? 'chosen' : '');
+        r.insertBefore(el('i', 'radio'), r.firstChild); body.appendChild(r);
+      });
       body.appendChild(optRow(t('store'), '›', () => showPage('store')));
       body.appendChild(optRow(t('publish'), '+', () => showPage('publish')));
       body.appendChild(optRow(t('quit'), '⏻', () => window.fsapi.quit()));
@@ -451,7 +543,8 @@
     const own = gameLangOwn(g), fallback = (g.locales || []).includes('en') ? 'en' : '';
     const entry = g.entry.split('/').map(encodeURIComponent).join('/');
     const url = 'fsgame://' + g.id + '/' + entry + '?lang=' + encodeURIComponent(S.lang) + '&gl=' + own + '&gf=' + fallback +
-      '&pad=' + padKind(firstPad()) + '&t=' + encodeURIComponent(JSON.stringify(strings)) + '&s=' + encodeURIComponent(JSON.stringify((S.settings.saves || {})[g.id] || {}));
+      '&pad=' + padKind(firstPad()) + '&vib=' + (S.settings.vibration && gameOpt(g.id, 'vibration') !== false ? (STRENGTH[S.settings.vibStrength] || 0.75) : 0) +
+      '&vol=' + (S.settings.sound === false ? 0 : (S.settings.volume != null ? S.settings.volume : 0.8)) + '&sink=' + encodeURIComponent(S.settings.audioOut || '') + '&t=' + encodeURIComponent(JSON.stringify(strings)) + '&s=' + encodeURIComponent(JSON.stringify((S.settings.saves || {})[g.id] || {}));
     closeQuick(true);
     S.inGame = g; S.gameStart = Date.now(); $('game').classList.remove('dim');
     $('frame').src = url; window.fsapi.gameOpen(true, g.id); sfx.open(); rumble(0.2, 0.4, 120);
@@ -469,7 +562,7 @@
   function postGame(type) { try { $('frame').contentWindow.postMessage({ type }, '*'); } catch (e) {} }
   window.addEventListener('message', (ev) => {
     if (!S.inGame || ev.source !== $('frame').contentWindow || !ev.data) return;
-    if (ev.data.type === 'fs-rumble') { if (gameOpt(S.inGame.id, 'vibration') !== false) rumble(+ev.data.strong, +ev.data.weak, +ev.data.ms); return; }
+    if (ev.data.type === 'fs-rumble') { if (!ev.data.handled && gameOpt(S.inGame.id, 'vibration') !== false) rumble(+ev.data.strong, +ev.data.weak, +ev.data.ms); return; }
     if (ev.data.type === 'fs-award') { award(S.inGame, String(ev.data.id)); return; }
     if (ev.data.type !== 'fs-save') return;
     const d = ev.data.data; if (!d || typeof d !== 'object') return;
@@ -523,7 +616,7 @@
     }
     const tt = el('div', 'q-title', t('games')); tt.appendChild(el('small', '', String(S.games.length))); q.appendChild(tt);
     const games = el('div', 'q-games');
-    S.games.slice(0, 4).forEach((g) => {
+    S.games.forEach((g) => {
       const b = btn('q-game', null, () => { if (S.inGame) quitGame(); launch(g); }, 'qgames');
       if (g.icon) { const im = el('img'); im.src = g.icon; im.alt = g.title; b.appendChild(im); }
       b.title = g.title; games.appendChild(b);
@@ -555,20 +648,45 @@
   /* ---------- Einführung ---------- */
   const PIC_KEYS = '<svg viewBox="0 0 230 110"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="80" y="10" width="34" height="30" rx="6"/><rect x="40" y="46" width="34" height="30" rx="6"/><rect x="80" y="46" width="34" height="30" rx="6"/><rect x="120" y="46" width="34" height="30" rx="6"/><rect x="164" y="10" width="56" height="66" rx="6"/><rect x="4" y="10" width="30" height="30" rx="6"/></g><g fill="#fff" font-size="13" font-family="Segoe UI,sans-serif" text-anchor="middle"><text x="97" y="30">↑</text><text x="57" y="66">←</text><text x="97" y="66">↓</text><text x="137" y="66">→</text><text x="192" y="48">Enter</text><text x="19" y="30">Esc</text></g><rect x="40" y="86" width="40" height="18" rx="4" fill="none" stroke="#3ddc84" stroke-width="2"/><text x="60" y="99" fill="#3ddc84" font-size="11" text-anchor="middle" font-family="Segoe UI,sans-serif">F1</text></svg>';
   const PIC_PAD = '<svg viewBox="0 0 230 110"><path d="M60 22h110a38 38 0 0 1 36 49l-7 22a16 16 0 0 1-27 6l-17-19H75L58 99a16 16 0 0 1-27-6l-7-22a38 38 0 0 1 36-49z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M56 44h10v10h10v10H66v10H56V64H46V54h10z" fill="#fff"/><circle cx="170" cy="48" r="7" fill="none" stroke="#fff" stroke-width="2"/><circle cx="184" cy="62" r="7" fill="none" stroke="#fff" stroke-width="2"/><circle cx="156" cy="62" r="7" fill="none" stroke="#fff" stroke-width="2"/><circle cx="170" cy="76" r="7" fill="#fff"/><text x="170" y="80" font-size="9" text-anchor="middle" font-family="Segoe UI,sans-serif">A</text><text x="184" y="66" font-size="9" fill="#fff" text-anchor="middle" font-family="Segoe UI,sans-serif">B</text><circle cx="115" cy="52" r="8" fill="none" stroke="#3ddc84" stroke-width="2.5"/><rect x="98" y="34" width="10" height="6" rx="3" fill="#ff8a1f"/><rect x="122" y="34" width="10" height="6" rx="3" fill="#ff8a1f"/></svg>';
-  function openTutorial() { S.tutStep = 0; $('tutorial').hidden = false; renderTutorial(); }
+  const PIC_TOUCH = '<svg viewBox="0 0 230 110"><rect x="60" y="6" width="110" height="98" rx="12" fill="none" stroke="currentColor" stroke-width="2"/><rect x="70" y="16" width="90" height="56" rx="4" fill="none" stroke="#8b5cf6" stroke-width="2"/><circle cx="92" cy="88" r="9" fill="none" stroke="#fff" stroke-width="2"/><path d="M86 88h12M92 82v12" stroke="#fff" stroke-width="2"/><circle cx="140" cy="84" r="5" fill="#fff"/><circle cx="150" cy="94" r="5" fill="none" stroke="#fff" stroke-width="2"/><path d="M118 44c0-6 8-6 8 0v14l6-2c4-1 6 2 5 5l-6 14h-14l-6-12c-2-4 2-6 5-4l2 2z" fill="#ff8a1f" opacity=".9"/></svg>';
+  // Einführung: zuerst die Steuerung wählen (automatisch erkannt oder selbst gewählt), dann passende Schritte.
+  function detectMode() { const m = S.settings.inputMode; if (m && m !== 'auto') return m === 'keyboard' ? 'kbm' : m === 'gamepad' ? 'pad' : m; return firstPad() || S.lastInput === 'gamepad' ? 'pad' : S.lastInput === 'touch' || S.platform === 'android' ? 'touch' : 'kbm'; }
+  function openTutorial() { S.tutStep = -1; S.tutMode = null; $('tutorial').hidden = false; renderTutorial(); }
+  function tutSteps(mode) {
+    if (mode === 'pad') return [[t('controller'), t('hintNav')], [t('play'), t('tutPlay')], [t('home'), t('tutPadQuick')], [t('quitGame'), t('hintExit')]];
+    if (mode === 'touch') return [[t('tutorial'), t('tutTouchNav')], [t('play'), t('tutTouchGame')], [t('home'), t('tutHome')]];
+    return [[t('kbm'), t('hintNav')], [t('play'), t('tutPlay')], [t('home'), t('tutKeysQuick')], [t('quitGame'), t('hintExit')]];
+  }
   function renderTutorial() {
-    const steps = [[t('tutorial'), t('hintNav')], [t('play'), t('tutPlay')], [t('home'), t('tutHome') + ' ' + t('hintExit')]];
     const box = $('tutorial'); box.textContent = '';
     const card = el('div', 'tut');
+    if (S.tutStep < 0) {
+      // Auswahl
+      card.appendChild(el('h2', '', t('tutChoose')));
+      const det = detectMode();
+      const grid = el('div', 'tut-modes');
+      [['auto', t('auto'), t('tutDetected') + ': ' + (det === 'pad' ? t('controller') : det === 'touch' ? 'Touch' : t('kbm')), null],
+        ['pad', t('controller'), 'A / ✕ · B / ○ · Start', PIC_PAD], ['kbm', t('kbm'), '← ↑ → ↓ · Enter · Esc · F1', PIC_KEYS], ['touch', 'Touch', t('tutTouch'), PIC_TOUCH]].forEach(([id, name, sub, pic]) => {
+        const b = btn('tut-mode', null, () => { S.tutMode = id === 'auto' ? det : id; S.tutStep = 0; renderTutorial(); }, 'tutmodes');
+        if (pic) b.appendChild(svgEl(pic)); else b.appendChild(el('div', 'tut-auto', '✨'));
+        b.appendChild(el('b', '', name)); b.appendChild(el('small', '', sub));
+        if (id === 'auto') b.dataset.default = '1';
+        grid.appendChild(b);
+      });
+      card.appendChild(grid); box.appendChild(card); S.focus = null; ensureFocus(); return;
+    }
+    const steps = tutSteps(S.tutMode);
     card.appendChild(el('div', 'step', (S.tutStep + 1) + ' / ' + steps.length));
     card.appendChild(el('h2', '', steps[S.tutStep][0])); card.appendChild(el('p', '', steps[S.tutStep][1]));
     const pics = el('div', 'pics');
-    [[PIC_KEYS, 'Keyboard + Mouse'], [PIC_PAD, 'Controller']].forEach(([svg, label]) => { const p = el('div', 'pic'); p.appendChild(svgEl(svg)); p.appendChild(el('span', '', label)); pics.appendChild(p); });
+    const pic = S.tutMode === 'pad' ? [PIC_PAD, t('controller')] : S.tutMode === 'touch' ? [PIC_TOUCH, 'Touch'] : [PIC_KEYS, t('kbm')];
+    const p = el('div', 'pic'); p.appendChild(svgEl(pic[0])); p.appendChild(el('span', '', pic[1])); pics.appendChild(p);
     card.appendChild(pics);
     const foot = el('div', 'foot'); const dots = el('div', 'dots');
     steps.forEach((_, i) => dots.appendChild(el('i', i === S.tutStep ? 'on' : '')));
     foot.appendChild(dots);
     const last = S.tutStep === steps.length - 1;
+    foot.appendChild(btn('btn ghost', t('back'), () => { S.tutStep--; renderTutorial(); }, 'tut'));
     const nx = btn('btn', last ? t('play') : t('next'), () => { if (last) closeTutorial(); else { S.tutStep++; renderTutorial(); } }, 'tut');
     nx.dataset.default = '1'; foot.appendChild(nx); card.appendChild(foot); box.appendChild(card);
     S.focus = null; ensureFocus();
@@ -618,6 +736,9 @@
   /* ---------- Eingabe: Tastatur ---------- */
   window.addEventListener('keydown', (e) => {
     if (!S.started) { finishBoot(); return; }
+    S.lastInput = 'keyboard';
+    if (!$('osk').hidden && e.key.length === 1 && !e.ctrlKey && !e.altKey) { oskType(e.key); e.preventDefault(); return; }
+    if (!$('osk').hidden && e.key === 'Backspace') { oskType('\b'); e.preventDefault(); return; }
     if ((S.inGame || S.inApp) && $('quick').hidden) return; // im Spiel / in der App bekommt das Spiel die Tasten
     const k = e.key; let used = true;
     if (e.target && e.target.tagName === 'INPUT' && e.target.id !== 'abUrl') {
@@ -643,6 +764,7 @@
   });
   document.addEventListener('click', (e) => {
     if (!S.started) { finishBoot(); return; }
+    if (!$('osk').hidden && !e.target.closest('#osk')) closeOsk(true); // Klick neben die Bildschirmtastatur schließt sie
     const f = e.target.closest && e.target.closest('.f');
     if (f && f._act && focusables().includes(f)) { e.preventDefault(); setFocus(f, true); sfx.ok(); f._act(); }
   });
@@ -658,6 +780,8 @@
     if (p) {
       const b = (n) => !!(p.buttons[n] && p.buttons[n].pressed);
       const edge = (n, fn) => { const c = b(n); if (c && !prev[n]) fn(); prev[n] = c; };
+      if (p.buttons.some((x) => x.pressed) || p.axes.some((v) => Math.abs(v) > 0.6)) S.lastInput = 'gamepad';
+      if (!$('osk').hidden) { edge(2, () => oskType('\b')); edge(3, () => { S.osk.shift = S.osk.shift ? false : 1; keepKey('shift'); }); }
       edge(16, toggleQuick);
       if (S.inApp && $('quick').hidden) {
         const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
@@ -697,8 +821,9 @@
     const k = STRENGTH[S.settings.vibStrength] || 0.75;
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const p of pads) {
-      if (!p || !p.connected || !p.vibrationActuator) continue;
+      if (!p || !p.connected || !(p.vibrationActuator || (p.hapticActuators && p.hapticActuators.length))) continue;
       try {
+        if (!p.vibrationActuator && p.hapticActuators && p.hapticActuators[0]) { p.hapticActuators[0].pulse(Math.min(1, Math.max(strong || 0, weak || 0) * k), ms || 100); continue; }
         p.vibrationActuator.playEffect('dual-rumble', { startDelay: 0, duration: Math.max(10, Math.min(ms || 100, 2000)),
           strongMagnitude: Math.max(0, Math.min(1, (strong || 0) * k)), weakMagnitude: Math.max(0, Math.min(1, (weak || 0) * k)) }).catch(() => {});
       } catch (e) { /* Controller ohne Vibration */ }
@@ -751,6 +876,7 @@
     body.appendChild(toggleRow(t('uiHaptics'), S.settings.uiHaptics, async () => { await saveSettings({ uiHaptics: !S.settings.uiHaptics }); renderSetBody(); refocus(); }));
     body.appendChild(optRow(t('testVibration'), '≋', () => { rumble(1, 0.3, 220); setTimeout(() => rumble(0.2, 1, 220), 320); setTimeout(() => rumble(1, 1, 400), 640); }));
     body.appendChild(el('p', 'note', t('howConnect')));
+    body.appendChild(optRow('🔵 ' + t('pairController'), '↗', () => openGuide('pair')));
     updatePadTest();
   }
   function updatePadTest() {
@@ -831,8 +957,18 @@
   async function loadStore() {
     const r = await window.fsapi.storeCatalog();
     if (r.ok) { S.storeGames = r.games; S.storeError = ''; } else { S.storeError = r.error || 'offline'; }
+    setOffline(!r.ok);
     return r.ok;
   }
+  // Ohne Internet: Store und Online-Funktionen ausblenden, nur installierte Spiele zeigen.
+  function setOffline(off) {
+    if (S.offline === off) return; S.offline = off;
+    if (S.page === 'home' && !S.inGame) { renderHome(); S.focus = null; ensureFocus(); }
+    if (off && S.page === 'store') showPage('home');
+    if (off) notify(I.globe, t('offline'), t('offlineNote'));
+  }
+  window.addEventListener('offline', () => setOffline(true));
+  window.addEventListener('online', () => { S.storeGames = null; loadStore(); });
   function fmtSize(b) {
     const mb = b >= 1048576, v = mb ? b / 1048576 : Math.max(1, Math.round(b / 1024));
     try { return new Intl.NumberFormat(S.lang, { style: 'unit', unit: mb ? 'megabyte' : 'kilobyte', maximumFractionDigits: 1 }).format(v); } catch (e) { return v.toFixed(mb ? 1 : 0) + (mb ? ' MB' : ' kB'); }
@@ -848,10 +984,12 @@
     const pub = $('storePublish'); pub.textContent = '+ ' + t('publish'); pub._act = () => showPage('publish'); pub.dataset.group = 'head';
     const grid = $('storeGrid');
     if (!S.storeGames) { grid.textContent = ''; grid.appendChild(el('div', 'store-empty', '…')); await loadStore(); if (S.page !== 'store') return; }
+    $('storeFilters').textContent = '';
     grid.textContent = '';
     $('storeSub').textContent = S.storeGames ? S.storeGames.length + ' ' + t('games') + ' · ' + t('free') : '';
     if (!S.storeGames) { grid.appendChild(el('div', 'store-empty', t('offline'))); const rb = btn('btn', '↻', async () => { S.storeGames = null; renderStore(); }, 'store'); rb.dataset.default = '1'; grid.appendChild(rb); S.focus = null; ensureFocus(); return; }
-    S.storeGames.forEach((sg, i) => {
+    renderFilters($('storeFilters'), 'store', renderStore);
+    S.storeGames.filter((sg) => matchFilter(sg, S.filter.store || 'all')).forEach((sg, i) => {
       const state = storeState(sg);
       const c = btn('lib-card', null, () => storeAction(sg), 'store');
       if (i === 0) c.dataset.default = '1';
@@ -859,6 +997,7 @@
       const cover = el('div', 'cover');
       if (sg.icon) { const im = el('img'); im.src = sg.icon; im.alt = ''; im.loading = 'lazy'; cover.appendChild(im); }
       const prog = el('div', 'st-prog'); prog.appendChild(el('i')); prog.hidden = !S.installing[sg.id]; cover.appendChild(prog);
+      cover.appendChild(ctlBadges(sg));
       c.appendChild(cover);
       const bar = el('div', 'bar', sg.title);
       bar.appendChild(el('small', '', ['v' + sg.version, fmtSize(sg.size), sg.graphics ? sg.graphics.dimensions.toUpperCase() : '', sg.downloads + ' ' + t('downloads')].filter(Boolean).join(' · ')));
@@ -871,23 +1010,241 @@
     });
     if (!S.focus || !document.body.contains(S.focus)) { S.focus = null; ensureFocus(); }
   }
-  async function storeAction(sg) {
+  async function storeAction(sg, force) {
     const state = storeState(sg);
-    if (state === 'installed') { const g = S.games.find((x) => x.id === sg.id); if (g) launch(g); return; }
+    if (state === 'installed' && !force) { const g = S.games.find((x) => x.id === sg.id); if (g) launch(g); return; }
     if (S.installing[sg.id]) return;
     S.installing[sg.id] = true; renderStore();
-    const r = await window.fsapi.storeInstall(sg.id);
+    const r = await window.fsapi.storeInstall(sg.id, force === true);
     delete S.installing[sg.id];
     if (r.ok) {
       S.games = r.games; rumble(0.3, 0.6, 200); sfx.open();
-      notify(sg.icon || I.bag, state === 'update' ? t('updateReady') : t('installed'), sg.title + ' · v' + r.version);
+      notify(sg.icon || I.bag, state === 'update' ? t('updateReady') : t('installed'), sg.title + ' · v' + r.version + (r.scan === 'clean' ? ' · 🛡 ' + t('scanClean') : ''));
+    } else if (r.error === 'threat') {
+      scanWarning(sg.title, r.threats, () => storeAction(sg, true));
     } else notify(I.bag, t('rejected'), r.error || '');
     if (S.page === 'store') { const id = sg.id; renderStore(); const card = $('storeGrid').querySelector('[data-id="' + id + '"]'); if (card) setFocus(card, true); }
   }
-  window.fsapi.onStoreProgress(({ id, p }) => {
+  window.fsapi.onStoreProgress(({ id, p, phase }) => {
     const card = document.querySelector('#storeGrid [data-id="' + id + '"]'); if (!card) return;
     const pr = card.querySelector('.st-prog'); pr.hidden = false; pr.firstChild.style.width = Math.round(p * 100) + '%';
+    if (phase === 'scan') { const pill = card.querySelector('.st-pill'); if (pill) pill.textContent = '🛡 ' + t('scanning'); }
   });
+  function ctlBadges(g) {
+    const ctl = el('span', 'ctl'); const c = g.controls || [], pl = g.platforms || ['desktop'];
+    if (!c.length || c.includes('gamepad')) ctl.appendChild(svgEl(I.pad));
+    if (!c.length || c.includes('mouse') || c.includes('keyboard')) ctl.appendChild(svgEl(I.mouse));
+    if (c.includes('touch')) ctl.appendChild(el('b', '', '👆'));
+    if (pl.includes('mobile')) ctl.appendChild(el('b', '', '📱'));
+    return ctl;
+  }
+  // Virenscanner hat etwas gefunden: warnen, aber der Nutzer entscheidet (Scanner können sich irren).
+  function scanWarning(name, threats, proceed) {
+    const d = $('dialog'); d.textContent = ''; d.hidden = false;
+    const box = el('div', 'dlg'); box.appendChild(el('h2', '', '⚠ ' + t('scanThreat')));
+    box.appendChild(el('p', '', name)); if (threats && threats.length) box.appendChild(el('p', 'code-sm', threats.join('\n')));
+    box.appendChild(el('p', '', t('scanWrong')));
+    const row = el('div', 'dlg-row');
+    const no = btn('btn', t('back'), closeDialog, 'dlg'); no.dataset.default = '1'; row.appendChild(no);
+    row.appendChild(btn('btn ghost', t('installAnyway'), () => { closeDialog(); proceed(); }, 'dlg'));
+    box.appendChild(row); d.appendChild(box); S.focus = null; ensureFocus();
+  }
+
+
+  /* ---------- PC-Spiele: Steam, Epic, Minecraft, eigene .exe ---------- */
+  async function loadPc() { try { S.pcGames = await window.fsapi.pcGames(); } catch (e) { S.pcGames = []; } return S.pcGames; }
+  async function launchPc(pg) {
+    const r = await window.fsapi.pcLaunch(pg.id);
+    if (r && r.ok) { sfx.open(); notify(I.play, pg.name, r.external ? t('startsOutside') : ''); }
+    else notify(I.play, pg.name, t('notFound'));
+  }
+  async function pcAdded(r, retry) {
+    if (!r || r.canceled) return;
+    if (!r.ok && r.error === 'threat') { scanWarning(r.file || '', r.threats, () => retry(true)); return; }
+    if (!r.ok) { notify(I.plus, t('rejected'), r.error || ''); return; }
+    S.pcGames = r.games; S.tab = 'pc'; S.sel.pc = Math.max(0, S.pcGames.length - 1); renderHome(); S.focus = null; ensureFocus();
+    notify(I.plus, t('added'), r.scan === 'clean' ? '🛡 ' + t('scanClean') : r.scan === 'unavailable' ? t('scanNone') : '');
+  }
+  async function addPcGame(force, file) {
+    if (!force) notify(I.plus, t('addPcGame'), '🛡 ' + t('scanning'));
+    const r = await window.fsapi.pcAdd(force === true, file);
+    pcAdded(r, (f) => addPcGame(f, r.file));
+  }
+  async function importPcFolder() {
+    notify(I.plus, t('importFolder'), '…');
+    const r = await window.fsapi.pcImport();
+    if (!r || !r.ok) { if (r && r.error) notify(I.plus, t('rejected'), r.error); return; }
+    addPcGame(false, r.file);
+  }
+
+  /* ---------- Bildschirmtastatur (Controller, Touch) ---------- */
+  // Layout nach Systemsprache: QWERTZ (Deutsch u. a.), AZERTY (Französisch), sonst QWERTY. In den Einstellungen änderbar.
+  function oskLayout() {
+    const set = S.settings.oskLayout || 'auto';
+    if (set !== 'auto') return set;
+    const l = (S.systemLocale || S.lang || 'en').toLowerCase();
+    if (/^(de|cs|sk|hu|sl|hr|sq|sr-latn|lb|rm)\b/.test(l)) return 'qwertz';
+    if (/^fr(?!-ca)|^nl-be|^br\b/.test(l)) return 'azerty';
+    return 'qwerty';
+  }
+  const OSK_ROWS = {
+    qwerty: ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'],
+    qwertz: ['1234567890', 'qwertzuiop', 'asdfghjkl', 'yxcvbnm'],
+    azerty: ['1234567890', 'azertyuiop', 'qsdfghjklm', 'wxcvbn'],
+  };
+  function wantsOsk() {
+    const m = S.settings.inputMode || 'auto';
+    return m === 'gamepad' || m === 'touch' || (m === 'auto' && (S.lastInput === 'gamepad' || S.lastInput === 'touch'));
+  }
+  function oskType(ch) {
+    const i = S.osk && S.osk.target; if (!i) return;
+    const a = i.selectionStart == null ? i.value.length : i.selectionStart, b = i.selectionEnd == null ? a : i.selectionEnd;
+    if (ch === '\b') { if (a === b && a > 0) i.setRangeText('', a - 1, a, 'end'); else i.setRangeText('', a, b, 'end'); }
+    else if (!i.maxLength || i.maxLength < 0 || i.value.length < i.maxLength) i.setRangeText(ch, a, b, 'end');
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+    oskPreview();
+  }
+  function oskPreview() { const pv = $('osk').querySelector('.osk-prev'); const i = S.osk && S.osk.target; if (pv && i) pv.textContent = i.type === 'password' ? '•'.repeat(i.value.length) : i.value || ' '; }
+  function openOsk(input) {
+    S.osk = { target: input, shift: false, back: S.focus };
+    renderOsk(); sfx.open();
+  }
+  function renderOsk() {
+    const o = $('osk'); o.textContent = ''; o.hidden = false;
+    const i = S.osk.target, sh = S.osk.shift;
+    const lab = input => { const l = input.closest('label'); return l && l.firstChild ? l.firstChild.textContent : ''; };
+    const head = el('div', 'osk-head'); head.appendChild(el('span', 'osk-label', lab(i))); head.appendChild(el('div', 'osk-prev')); o.appendChild(head);
+    const kb = el('div', 'osk-keys');
+    OSK_ROWS[oskLayout()].forEach((row, r) => {
+      const line = el('div', 'osk-row');
+      [...row].forEach((ch) => { const c = sh ? ch.toUpperCase() : ch; const k = btn('osk-k', c, () => { oskType(c); if (S.osk.shift === 1) { S.osk.shift = false; keepKey(c.toLowerCase()); } }, 'osk'); k.dataset.k = ch; if (r === 1 && ch === row[0]) k.dataset.default = '1'; line.appendChild(k); });
+      if (r === 3) ['-', '_', '.', '@'].forEach((ch) => line.appendChild(btn('osk-k', ch, () => oskType(ch), 'osk')));
+      kb.appendChild(line);
+    });
+    const last = el('div', 'osk-row');
+    const shift = btn('osk-k wide' + (sh ? ' on' : ''), '⇧', () => { S.osk.shift = S.osk.shift ? false : 1; keepKey('shift'); }, 'osk'); shift.dataset.k = 'shift';
+    last.appendChild(shift);
+    last.appendChild(btn('osk-k space', t('space'), () => oskType(' '), 'osk'));
+    last.appendChild(btn('osk-k wide', '⌫', () => oskType('\b'), 'osk'));
+    last.appendChild(btn('osk-k wide', '⇥', () => { const tgt = S.osk.target; closeOsk(true); setFocus(tgt, true); S.oskClosed = 0; move(0, 1); }, 'osk'));
+    const ok = btn('osk-k wide ok', '✓', () => { const tgt = S.osk.target; closeOsk(true); const sub = tgt.dataset.submit && document.getElementById(tgt.dataset.submit); if (sub) { setFocus(sub, true); sub._act(); } else { setFocus(tgt, true); move(0, 1); } }, 'osk');
+    last.appendChild(ok);
+    kb.appendChild(last); o.appendChild(kb);
+    const hint = el('div', 'osk-hint', glyph('a') + ' ' + t('select') + ' · ' + glyph('b') + ' ' + t('back') + ' · X ⌫ · Y ⇧'); o.appendChild(hint);
+    oskPreview(); S.focus = null; ensureFocus();
+  }
+  function keepKey(k) { renderOsk(); const b = $('osk').querySelector('[data-k="' + k + '"]'); if (b) setFocus(b, true); }
+  function closeOsk(silent) {
+    if ($('osk').hidden) return;
+    const back = S.osk && S.osk.target; S.oskClosed = Date.now(); $('osk').hidden = true; $('osk').textContent = ''; S.osk = null; S.focus = null;
+    if (back && document.body.contains(back)) setFocus(back, true); else ensureFocus();
+    if (!silent) sfx.back();
+  }
+  window.addEventListener('pointerdown', (e) => { S.lastInput = e.pointerType === 'touch' ? 'touch' : 'mouse'; }, true);
+
+
+  /* ---------- Einstellungen: Fernseher, Netzwerk, Über ---------- */
+  function keepSet(k) { const b = $('setBody').querySelector('[data-k="' + k + '"]'); if (b) setFocus(b, true); else refocus(); }
+  function applyTv() {
+    window.fsapi.setZoom(S.settings.tvMode ? 1.2 : 1);
+    document.documentElement.classList.toggle('tv', !!S.settings.tvMode);
+    document.documentElement.style.setProperty('--overscan', String(S.settings.overscan || 0));
+  }
+  async function renderTvSettings(body) {
+    body.appendChild(toggleRow('📺 ' + t('tvBig'), !!S.settings.tvMode, async () => { await saveSettings({ tvMode: !S.settings.tvMode }); applyTv(); renderSetBody(); refocus(); }));
+    body.appendChild(el('p', 'note', t('overscan')));
+    const os = el('div', 'row-split');
+    [0, 2, 4, 6].forEach((v) => { const b = btn('chip' + ((S.settings.overscan || 0) === v ? ' on' : ''), v + ' %', async () => { await saveSettings({ overscan: v }); applyTv(); renderSetBody(); keepSet('os' + v); }, 'setbody'); b.dataset.k = 'os' + v; os.appendChild(b); });
+    body.appendChild(os);
+    body.appendChild(el('p', 'note', '🔌 HDMI · ' + t('hdmi')));
+    const hd = el('div', 'row-split');
+    [['external', t('onlyTv')], ['clone', t('duplicate')], ['extend', t('extend')], ['internal', t('onlyPc')]].forEach(([m, label]) => hd.appendChild(btn('chip', label, () => window.fsapi.project(m), 'setbody')));
+    body.appendChild(hd);
+    body.appendChild(el('p', 'note', '📡 ' + t('wireless')));
+    body.appendChild(optRow(t('castOpen') + '  (Windows + K)', '↗', () => window.fsapi.openSettings('cast')));
+    const ds = await window.fsapi.displays();
+    if (S.setCat !== 'tv') return;
+    if (ds && ds.length > 1) {
+      body.appendChild(el('p', 'note', t('moveHere')));
+      ds.forEach((d) => body.appendChild(optRow(t('screen') + ' ' + d.index + (d.label ? ' · ' + d.label : '') + ' · ' + d.width + '×' + d.height + (d.internal ? '' : ' 📺'), d.current ? '✓' : '›', async () => { await window.fsapi.moveDisplay(d.id); }, d.current ? 'chosen' : '')));
+    }
+    body.appendChild(optRow(guideTitle('tv'), '›', () => openGuide('tv')));
+  }
+  async function renderNetSettings(body) {
+    const st = el('p', 'note', '…'); body.appendChild(st);
+    const list = el('div'); list.style.cssText = 'display:flex;flex-direction:column;gap:8px';
+    const scanBtn = optRow('📶 ' + t('scanWifi'), '↻', () => scanNets(), '');
+    body.appendChild(scanBtn); body.appendChild(list);
+    body.appendChild(el('p', 'note', '🔵 Bluetooth'));
+    body.appendChild(optRow(t('pairController'), '↗', () => openGuide('pair')));
+    body.appendChild(optRow('Windows · ' + t('wifi'), '↗', () => window.fsapi.openSettings('wifi')));
+    async function scanNets() {
+      list.textContent = ''; list.appendChild(el('p', 'note', '…'));
+      const r = await window.fsapi.wifiList(); list.textContent = '';
+      if (!r.ok) { list.appendChild(el('p', 'note', r.error === 'windows_only' ? 'Windows' : t('notFound'))); return; }
+      r.networks.forEach((n) => list.appendChild(optRow((n.secure ? '🔒 ' : '') + n.ssid, n.signal + ' %', () => connectNet(n))));
+    }
+    const s = await window.fsapi.wifiStatus();
+    st.textContent = (s && s.ssid ? '✓ ' + t('connected') + ': ' + s.ssid : (navigator.onLine ? '✓ ' + t('online') : '✕ ' + t('offline')));
+    if (S.platform === 'win32') scanNets();
+  }
+  function connectNet(n) {
+    const go = async (pw) => { notify(I.globe, n.ssid, '…'); const r = await window.fsapi.wifiConnect(n.ssid, pw); notify(I.globe, n.ssid, r.ok ? '✓ ' + t('connected') : '✕ ' + (r.error || '')); if (r.ok) { closeDialog(); S.storeGames = null; loadStore(); } return r.ok ? null : t('loginError'); };
+    if (!n.secure) { go(''); return; }
+    const d = $('dialog'); d.textContent = ''; d.hidden = false;
+    const box = el('div', 'dlg'); box.appendChild(el('h2', '', '🔒 ' + n.ssid));
+    const f = el('div', 'acc-form'); const pw = inputRow(f, 'wifiPw', t('password'), 'password', 'wifiGo'); pw.dataset.group = 'dlg'; pw.dataset.default = '1';
+    const err = el('div', 'acc-err'); f.appendChild(err);
+    const ok = btn('btn', t('connect'), async () => { err.textContent = '…'; const e = await go(pw.value); if (e) err.textContent = e; }, 'dlg'); ok.id = 'wifiGo';
+    f.appendChild(ok); box.appendChild(f); d.appendChild(box); S.focus = null; ensureFocus();
+  }
+  async function renderAbout(body) {
+    const kv = el('dl', 'kv');
+    [['FreeStation', S.version], [t('impressum'), 'Lennard Pahl'], ['E-Mail', 'lenny.to.p@proton.me']].forEach(([k, v]) => { kv.appendChild(el('dt', '', k)); kv.appendChild(el('dd', '', v)); });
+    body.appendChild(kv);
+    const md = await window.fsapi.legal();
+    if (S.setCat !== 'about') return;
+    const doc = el('div', 'legal');
+    md.split(/\r?\n/).forEach((line) => {
+      const clean = (x) => x.replace(/\*\*/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+      if (/^#\s/.test(line)) doc.appendChild(el('h3', '', clean(line.slice(2))));
+      else if (/^\|[-| ]+\|$/.test(line)) return;
+      else if (/^\|/.test(line)) doc.appendChild(el('p', 'legal-row', line.split('|').slice(1, -1).map((c) => clean(c.trim())).join('  ·  ')));
+      else if (/^---/.test(line)) doc.appendChild(el('hr'));
+      else if (/^- /.test(line)) doc.appendChild(el('p', 'legal-li', '• ' + clean(line.slice(2))));
+      else if (line.trim()) doc.appendChild(el('p', '', clean(line)));
+    });
+    // Mit dem Controller durchblättern: jede Überschrift ist ein Halt.
+    [...doc.querySelectorAll('h3')].forEach((h) => { h.classList.add('f'); h.dataset.group = 'setbody'; h.tabIndex = -1; });
+    body.appendChild(doc);
+  }
+
+  /* ---------- Anleitungen (Controller, Tastatur, Touch, Koppeln, TV, Spiele veröffentlichen, FreeStation als Konsole) ---------- */
+  const GUIDE_IDS = ['pad', 'kbm', 'touch', 'pair', 'tv', 'publish', 'os'];
+  function gtext(id) { const G = S.guides || {}; const l = G[S.lang] || G[S.lang.split('-')[0]] || G.en || {}; return l[id] || (G.en || {})[id] || { title: id, steps: [] }; }
+  function guideTitle(id) { return gtext(id).title; }
+  function openGuide(id) {
+    const g = gtext(id);
+    const d = $('dialog'); d.textContent = ''; d.hidden = false;
+    const box = el('div', 'dlg guide'); box.appendChild(el('h2', '', g.title));
+    const ol = el('ol', 'guide-steps');
+    g.steps.forEach((x) => { const li = el('li', 'f', x); li.dataset.group = 'dlg'; li.tabIndex = -1; ol.appendChild(li); });
+    box.appendChild(ol);
+    if (id === 'pair') box.appendChild(btn('btn', 'Bluetooth ↗', () => window.fsapi.openSettings('bluetooth'), 'dlg'));
+    if (id === 'tv') box.appendChild(btn('btn', t('castOpen') + ' ↗', () => window.fsapi.openSettings('cast'), 'dlg'));
+    const ok = btn('btn', 'OK', closeDialog, 'dlg'); ok.dataset.default = '1'; ok.style.alignSelf = 'flex-end'; box.appendChild(ok);
+    d.appendChild(box); S.focus = null; ensureFocus();
+  }
+
+  /* ---------- Ton-Ausgabe: Lautsprecher wählen (z. B. Kopfhörer am PlayStation-Controller) ---------- */
+  async function listOutputs() {
+    try { return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput' && d.deviceId !== 'default' && d.deviceId !== 'communications' && d.label); } catch (e) { return []; }
+  }
+  async function applySink() {
+    if (!ac || !ac.setSinkId) return;
+    const want = S.settings.audioOut || '';
+    try { if (!want) { await ac.setSinkId(''); return; } const d = (await listOutputs()).find((x) => x.label === want); if (d) await ac.setSinkId(d.deviceId); } catch (e) { /* Gerät weg: Standard bleibt */ }
+  }
 
   /* ---------- Updates für FreeStation ---------- */
   function showUpdateButton(v) {
@@ -925,14 +1282,9 @@
 
 
   /* ---------- Medien-Apps: Browser, YouTube, Twitch, Netflix … ---------- */
+  // Nur YouTube (TV-Oberfläche, mit Controller bedienbar). Andere Dienste wurden entfernt.
   const MEDIA = [
     { id: 'youtube', name: 'YouTube', mark: '▶', bg: 'linear-gradient(135deg,#3a1d1d,#1a1214)', inside: true, tv: true },
-    { id: 'twitch', name: 'Twitch', mark: 'Tw', bg: 'linear-gradient(135deg,#2a1d45,#15121f)', inside: true },
-    { id: 'browser', name: null, mark: '◎', bg: 'linear-gradient(135deg,#1d2a3a,#11151c)', inside: true },
-    { id: 'netflix', name: 'Netflix', mark: 'N', bg: 'linear-gradient(135deg,#2a1212,#140b0b)', inside: false },
-    { id: 'disney', name: 'Disney+', mark: 'D+', bg: 'linear-gradient(135deg,#14213d,#0b1020)', inside: false },
-    { id: 'prime', name: 'Prime Video', mark: 'pv', bg: 'linear-gradient(135deg,#10283a,#0a141c)', inside: false },
-    { id: 'spotify', name: 'Spotify', mark: '♪', bg: 'linear-gradient(135deg,#123222,#0a1510)', inside: false },
   ];
   function mediaName(m) { return m.name || t('browser'); }
   async function openMedia(m) {
@@ -952,7 +1304,8 @@
   $('abClose').addEventListener('click', closeMedia);
   $('abUrl').addEventListener('keydown', (e) => { if (e.key === 'Enter') { window.fsapi.mediaNav('go', $('abUrl').value); $('abUrl').blur(); window.fsapi.mediaNav('focus'); } e.stopPropagation(); });
   window.fsapi.onMediaState((st) => {
-    if (!st.open) return;
+    // Die Seite hat sich selbst geschlossen (z. B. B / Escape auf der Startseite von YouTube): alles aufräumen.
+    if (!st.open) { if (S.inApp) { S.inApp = null; $('appbar').hidden = true; window.fsapi.gameOpen(false, null); window.focus(); closeQuick(true); S.focus = null; ensureFocus(); sfx.back(); } return; }
     if (document.activeElement !== $('abUrl')) $('abUrl').value = st.url || '';
     $('appbar').querySelector('[data-nav="back"]').disabled = !st.canBack;
     $('appbar').querySelector('[data-nav="forward"]').disabled = !st.canForward;
@@ -979,7 +1332,7 @@
     const ok = btn('btn', 'OK', closeDialog, 'dlg'); ok.style.alignSelf = 'flex-end'; box.appendChild(ok);
     d.appendChild(box); S.focus = null; ensureFocus();
   }
-  function closeDialog() { $('dialog').hidden = true; $('dialog').textContent = ''; S.focus = null; ensureFocus(); }
+  function closeDialog() { S.dialogLocked = false; $('dialog').hidden = true; $('dialog').textContent = ''; S.focus = null; ensureFocus(); }
 
   /* ---------- Rangliste ---------- */
   const lbCache = {};
@@ -1002,11 +1355,11 @@
   S.account = null; S.presence = null; S.accTab = 'login';
   async function refreshAccount() { const a = await window.fsapi.accountInfo(); S.account = a.account; S.presence = a.presence; S.cloudInfo = a; updateAvatar(); return a; }
   function updateAvatar() { $('btnQuick').title = S.account ? S.account.displayName : t('guest'); }
-  function errText(code) { return code === 'wrong_login' ? t('loginError') : code === 'username_taken' ? t('taken') : /bad_/.test(code) ? t('usernameRule') : code === 'too_many_attempts' ? '⏳ ' + code : t('offline'); }
+  function errText(code) { return code === 'wrong_login' ? t('loginError') : code === 'username_taken' ? t('taken') : /bad_/.test(code) ? t('usernameRule') : code === 'too_many_attempts' ? '⏳ ' + t('tooMany') : code === 'wrong_code' ? t('wrongCode') : code === 'bad_password' ? t('pwRule') : t('offline'); }
   function inputRow(form, id, label, type, submit) {
     const l = el('label'); l.appendChild(el('span', '', label));
     const i = el('input', 'inp f'); i.id = id; i.type = type; i.autocomplete = 'off'; i.spellcheck = false; i.dataset.group = 'acc'; if (submit) i.dataset.submit = submit;
-    i._act = () => i.focus(); l.appendChild(i); form.appendChild(l); return i;
+    i._act = () => { i.focus(); if (wantsOsk()) openOsk(i); }; l.appendChild(i); form.appendChild(l); return i;
   }
   async function renderAccount() {
     $('accTitle').textContent = t('account');
@@ -1023,7 +1376,10 @@
       b.appendChild(toggleRowAcc(t('online') + ' · ' + t('leaderboard'), ci.online !== false, () => window.fsapi.setNet({ online: !(ci.online !== false) })));
       const sync = btn('row-opt', null, async () => { sync.lastChild.textContent = '…'; const r = await window.fsapi.sync(); S.settings = r.settings; notify(I.upload, t('cloudSave'), r.syncError ? t('offline') : t('lastSync') + ': ' + clockText(new Date())); renderAccount(); }, 'acc');
       sync.appendChild(el('span', '', t('syncNow'))); sync.appendChild(el('span', 'val', ci.lastSync ? t('lastSync') + ': ' + new Date(ci.lastSync).toLocaleString(S.lang) : '–')); sync.dataset.default = '1'; b.appendChild(sync);
-      const lo = btn('row-opt', null, async () => { await window.fsapi.logout(); S.account = null; notify(I.power, t('logout'), ''); renderAccount(); }, 'acc');
+      const rc = btn('row-opt', null, () => askPassword(t('newCode'), async (pwv) => { const r = await window.fsapi.recoveryNew(pwv); if (!r.ok) return errText(r.error); showRecoveryCode(S.account.username, r.recoveryCode, renderAccount); return null; }), 'acc');
+      rc.appendChild(el('span', '', t('recoveryCode'))); const rcv = el('span', 'val', '…'); rc.appendChild(rcv); b.appendChild(rc);
+      window.fsapi.recoveryStatus().then((st) => { rcv.textContent = st && st.ok ? (st.hasCode ? '✓ ' + (st.createdAt ? new Date(st.createdAt).toLocaleDateString(S.lang) : '') + ' · ' + t('newCode') + ' ›' : '⚠ ' + t('noCode') + ' · ' + t('newCode') + ' ›') : '–'; if (st && st.ok && !st.hasCode) rc.classList.add('warn'); });
+      const lo = btn('row-opt', null, async () => { await window.fsapi.logout(); S.account = null; S.accTab = 'login'; notify(I.power, t('logout'), ''); renderAccount(); }, 'acc');
       lo.appendChild(el('span', '', t('logout'))); lo.appendChild(el('span', 'val', '⏻')); b.appendChild(lo);
     } else {
       const tabs = el('div', 'acc-tabs');
@@ -1039,13 +1395,66 @@
         const r = S.accTab === 'register' ? await window.fsapi.register(u.value.trim(), (dn.value || u.value).trim(), pw.value) : await window.fsapi.login(u.value.trim(), pw.value);
         if (!r.ok) { err.textContent = errText(r.error); return; }
         pw.value = ''; notify(I.home, t('account'), r.account.displayName + (r.account.isAdmin ? ' · ADMIN' : '')); rumble(0.3, 0.5, 150);
-        const fresh = await window.fsapi.boot(); S.settings = fresh.settings; S.focus = null; renderAccount();
+        const fresh = await window.fsapi.boot(); S.settings = fresh.settings; S.focus = null;
+        if (r.recoveryCode) showRecoveryCode(r.account.username, r.recoveryCode, renderAccount); else renderAccount();
       }, 'acc');
       go.id = 'accGo'; go.style.justifySelf = 'start'; f.appendChild(go);
+      if (S.accTab === 'login') { const fg = btn('btn small ghost', t('forgotPw'), () => openForgot(u.value.trim()), 'acc'); fg.style.justifySelf = 'start'; f.appendChild(fg); }
       f.appendChild(el('div', 'acc-note', t('usernameRule')));
       b.appendChild(f); u.dataset.default = '1';
     }
     S.focus = null; ensureFocus();
+  }
+  /* Wiederherstellungscode: einmal anzeigen. Weiter geht es erst, wenn er gespeichert oder kopiert UND bestätigt ist. */
+  function showRecoveryCode(username, code, done) {
+    const d = $('dialog'); d.textContent = ''; d.hidden = false; S.dialogLocked = true;
+    const box = el('div', 'dlg code-dlg'); box.appendChild(el('h2', '', '🔑 ' + t('recoveryCode')));
+    box.appendChild(el('p', '', t('recoveryText')));
+    const c = el('div', 'code-big', code); box.appendChild(c);
+    box.appendChild(el('p', 'acc-note', '@' + username));
+    let kept = false, sure = false;
+    const row = el('div', 'dlg-row');
+    const save = btn('btn', '💾 ' + t('saveFile'), async () => { const r = await window.fsapi.recoverySave(username, code); if (r.ok) { kept = true; save.textContent = '✓ ' + t('saved'); upd(); } }, 'dlg');
+    const copy = btn('btn ghost', '📋 ' + t('copy'), async () => { await window.fsapi.copyText(code); kept = true; copy.textContent = '✓ ' + t('copied'); upd(); }, 'dlg');
+    save.dataset.default = '1'; row.appendChild(save); row.appendChild(copy); box.appendChild(row);
+    const conf = btn('row-opt', null, () => { sure = !sure; conf.classList.toggle('on', sure); upd(); }, 'dlg');
+    conf.appendChild(el('span', '', t('savedConfirm'))); conf.appendChild(el('i', 'sw')); box.appendChild(conf);
+    const go = btn('btn', t('continue'), () => { if (!(kept && sure)) return; closeDialog(); if (done) done(); }, 'dlg');
+    go.style.alignSelf = 'flex-end'; box.appendChild(go);
+    const upd = () => { go.classList.toggle('disabled', !(kept && sure)); };
+    upd(); d.appendChild(box); S.focus = null; ensureFocus();
+  }
+  function askPassword(title, fn) {
+    const d = $('dialog'); d.textContent = ''; d.hidden = false;
+    const box = el('div', 'dlg'); box.appendChild(el('h2', '', title));
+    const f = el('div', 'acc-form'); const pw = inputRow(f, 'askPw', t('password'), 'password', 'askGo'); pw.dataset.group = 'dlg'; pw.dataset.default = '1';
+    const err = el('div', 'acc-err'); f.appendChild(err);
+    const go = btn('btn', 'OK', async () => { err.textContent = '…'; const e = await fn(pw.value); if (e) err.textContent = e; }, 'dlg'); go.id = 'askGo';
+    f.appendChild(go); box.appendChild(f); d.appendChild(box); S.focus = null; ensureFocus();
+  }
+  // Passwort vergessen: Benutzername + Code (eintippen oder Datei laden) + neues Passwort.
+  function openForgot(user) {
+    const d = $('dialog'); d.textContent = ''; d.hidden = false;
+    const box = el('div', 'dlg'); box.appendChild(el('h2', '', t('forgotPw')));
+    box.appendChild(el('p', '', t('forgotText')));
+    const f = el('div', 'acc-form');
+    const u = inputRow(f, 'fgUser', t('username'), 'text'); u.value = user || ''; u.dataset.group = 'dlg';
+    const c = inputRow(f, 'fgCode', t('recoveryCode'), 'text'); c.placeholder = 'XXXX-XXXX-XXXX-XXXX'; c.maxLength = 24; c.dataset.group = 'dlg'; c.classList.add('mono');
+    const load = btn('btn small ghost', '📂 ' + t('loadFile'), async () => { const r = await window.fsapi.recoveryLoad(); if (r.ok) { c.value = r.code; if (r.username && !u.value) u.value = r.username; } else if (!r.canceled) err.textContent = t('wrongCode'); }, 'dlg');
+    f.appendChild(load);
+    const np = inputRow(f, 'fgPw', t('newPassword'), 'password', 'fgGo'); np.dataset.group = 'dlg';
+    const err = el('div', 'acc-err'); f.appendChild(err);
+    const go = btn('btn', t('resetPw'), async () => {
+      err.textContent = '…';
+      const r = await window.fsapi.resetPassword(u.value.trim().toLowerCase(), c.value.trim(), np.value);
+      if (!r.ok) { err.textContent = errText(r.error); return; }
+      np.value = ''; notify(I.home, t('account'), r.account.displayName);
+      const fresh = await window.fsapi.boot(); S.settings = fresh.settings;
+      showRecoveryCode(r.account.username, r.recoveryCode, renderAccount);
+    }, 'dlg'); go.id = 'fgGo';
+    f.appendChild(go); box.appendChild(f);
+    const cancel = btn('btn small ghost', t('back'), closeDialog, 'dlg'); cancel.style.alignSelf = 'flex-end'; box.appendChild(cancel);
+    d.appendChild(box); (user ? c : u).dataset.default = '1'; S.focus = null; ensureFocus();
   }
   function toggleRowAcc(label, on, fn) {
     const r = btn('row-opt' + (on ? ' on' : ''), null, async () => { await fn(); renderAccount(); }, 'acc');
@@ -1086,7 +1495,9 @@
 
   window.fsapi.boot().then(async (d) => {
     S.settings = d.settings; S.lang = d.lang; S.systemLang = d.systemLang; S.systemLocale = d.systemLocale; S.locales = d.locales; S.gameKeys = d.gameKeys;
-    S.games = d.games; S.apps = d.apps; S.fullscreen = d.fullscreen; S.version = d.version; S.platform = d.platform;
+    S.games = d.games; S.apps = d.apps; S.fullscreen = d.fullscreen; S.version = d.version; S.platform = d.platform; S.guides = d.guides || {};
+    applyTv(); if (!navigator.onLine) S.offline = true;
+    loadPc().then(() => { if (S.page === 'home' && S.tab === 'pc') renderHome(); });
     applyLang(); tickClock(); setInterval(syncSystem, 30000); hints();
     requestAnimationFrame(padLoop);
     sfx.boot();
