@@ -1516,18 +1516,25 @@
     const d = $('dialog'); d.textContent = ''; d.hidden = false; S.dialogLocked = true;
     const box = el('div', 'dlg code-dlg'); box.appendChild(el('h2', '', '🔑 ' + t('recoveryCode')));
     box.appendChild(el('p', '', t('recoveryText')));
-    const c = el('div', 'code-big', code); box.appendChild(c);
+    // Verdeckt anzeigen (Streamer, Bildschirmaufnahmen): erst "Anzeigen" zeigt den Code, erst danach geht Speichern/Kopieren.
+    const c = el('div', 'code-big hidden-code', '•••• •••• •••• ••••'); box.appendChild(c);
     box.appendChild(el('p', 'acc-note', '@' + username));
-    let kept = false, sure = false;
+    let kept = false, sure = false, shown = false;
     const row = el('div', 'dlg-row');
-    const save = btn('btn', '💾 ' + t('saveFile'), async () => { const r = await window.fsapi.recoverySave(username, code); if (r.ok) { kept = true; save.textContent = '✓ ' + t('saved'); upd(); } }, 'dlg');
-    const copy = btn('btn ghost', '📋 ' + t('copy'), async () => { await window.fsapi.copyText(code); kept = true; copy.textContent = '✓ ' + t('copied'); upd(); }, 'dlg');
-    save.dataset.default = '1'; row.appendChild(save); row.appendChild(copy); box.appendChild(row);
+    const reveal = btn('btn', '👁 ' + t('showCode'), () => {
+      shown = !shown; c.textContent = shown ? code : '•••• •••• •••• ••••'; c.classList.toggle('hidden-code', !shown);
+      reveal.textContent = (shown ? '🙈 ' + t('hideCode') : '👁 ' + t('showCode')); upd();
+    }, 'dlg');
+    reveal.dataset.default = '1'; row.appendChild(reveal); box.appendChild(row);
+    const row2 = el('div', 'dlg-row');
+    const save = btn('btn', '💾 ' + t('saveFile'), async () => { if (!shown) return; const r = await window.fsapi.recoverySave(username, code); if (r.ok) { kept = true; save.textContent = '✓ ' + t('saved'); upd(); } }, 'dlg');
+    const copy = btn('btn ghost', '📋 ' + t('copy'), async () => { if (!shown) return; await window.fsapi.copyText(code); kept = true; copy.textContent = '✓ ' + t('copied'); upd(); }, 'dlg');
+    row2.appendChild(save); row2.appendChild(copy); box.appendChild(row2);
     const conf = btn('row-opt', null, () => { sure = !sure; conf.classList.toggle('on', sure); upd(); }, 'dlg');
     conf.appendChild(el('span', '', t('savedConfirm'))); conf.appendChild(el('i', 'sw')); box.appendChild(conf);
     const go = btn('btn', t('continue'), () => { if (!(kept && sure)) return; closeDialog(); if (done) done(); }, 'dlg');
     go.style.alignSelf = 'flex-end'; box.appendChild(go);
-    const upd = () => { go.classList.toggle('disabled', !(kept && sure)); };
+    const upd = () => { go.classList.toggle('disabled', !(kept && sure)); save.classList.toggle('disabled', !shown); copy.classList.toggle('disabled', !shown); };
     upd(); d.appendChild(box); S.focus = null; ensureFocus();
   }
   function askPassword(title, fn) {
@@ -1545,7 +1552,7 @@
     box.appendChild(el('p', '', t('forgotText')));
     const f = el('div', 'acc-form');
     const u = inputRow(f, 'fgUser', t('username'), 'text'); u.value = user || ''; u.dataset.group = 'dlg';
-    const c = inputRow(f, 'fgCode', t('recoveryCode'), 'text'); c.placeholder = 'XXXX-XXXX-XXXX-XXXX'; c.maxLength = 24; c.dataset.group = 'dlg'; c.classList.add('mono');
+    const c = inputRow(f, 'fgCode', t('recoveryCode'), 'password'); c.placeholder = 'XXXX-XXXX-XXXX-XXXX'; c.maxLength = 24; c.dataset.group = 'dlg'; c.classList.add('mono');
     const load = btn('btn small ghost', '📂 ' + t('loadFile'), async () => { const r = await window.fsapi.recoveryLoad(); if (r.ok) { c.value = r.code; if (r.username && !u.value) u.value = r.username; } else if (!r.canceled) err.textContent = t('wrongCode'); }, 'dlg');
     f.appendChild(load);
     const np = inputRow(f, 'fgPw', t('newPassword'), 'password', 'fgGo'); np.dataset.group = 'dlg';

@@ -421,3 +421,5 @@ img { -webkit-user-drag: none; }
   .m-pad { padding: 4px 2px; } .m-mid .mk { padding: 0 8px; font-size: 12px; }
   .m-tab { padding: 0 9px; font-size: 13px; }
 }
+
+.code-big.hidden-code { letter-spacing: .2em; color: var(--muted); border-style: solid; }

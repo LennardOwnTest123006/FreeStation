@@ -634,4 +634,6 @@ for (const [code, list] of Object.entries(L)) {
   if (list.length !== KEYS.length) throw new Error('part7 ' + code + ': ' + list.length + ' statt ' + KEYS.length + ' Texte');
   out[code] = {}; KEYS.forEach((k, i) => { out[code][k] = list[i]; });
 }
+const SHOW = { en: ['Show', 'Hide'], de: ['Anzeigen', 'Verbergen'], fr: ['Afficher', 'Masquer'], es: ['Mostrar', 'Ocultar'], it: ['Mostra', 'Nascondi'], pt: ['Mostrar', 'Ocultar'], nl: ['Tonen', 'Verbergen'], pl: ['Pokaż', 'Ukryj'], tr: ['Göster', 'Gizle'], ru: ['Показать', 'Скрыть'], uk: ['Показати', 'Сховати'], cs: ['Zobrazit', 'Skrýt'], sv: ['Visa', 'Dölj'], ja: ['表示', '隠す'], ko: ['표시', '숨기기'], 'zh-CN': ['显示', '隐藏'], 'zh-TW': ['顯示', '隱藏'], ar: ['إظهار', 'إخفاء'], hi: ['दिखाएँ', 'छिपाएँ'] };
+for (const code of Object.keys(out)) { const [a, b] = SHOW[code] || SHOW.en; out[code].showCode = a; out[code].hideCode = b; }
 module.exports = out;
