@@ -15,6 +15,10 @@ module.exports = {
     worldTop: 'World top', lbShare: 'Share my best scores (anonymous)', lbShareInfo: 'No account needed. At most every 12 hours the app sends your best scores with your profile name and a random device ID. The server keeps only the top 100 per game.', adminSignIn: 'Admin sign-in',
     requestsViaGithub: 'Suggest a game or media for the store: open a request on GitHub. No account needed. Lenny (admin) checks it and adds it to the store.',
     tamperTitle: 'Local data was changed outside FreeStation', tamperText: 'Your saves stay, but earlier scores no longer count for the world leaderboard. Reset to start the leaderboard fresh with honest scores.', tamperReset: 'Reset leaderboard scores',
+    warnTitle: 'Warning: a score looked impossible', warnText: 'The score was rejected. Repeated cases lead to a ban from the world leaderboard.', banDays: 'Banned from the world leaderboard for {n} day(s)', banPerm: 'Permanently banned from the world leaderboard', banUntil: 'Banned until {d}', banEnded: 'Your ban has ended',
+    banText: 'Your scores are not sent while you are banned. If you think this is a mistake, write an appeal to the admin.', appealLabel: 'Your appeal (what happened?)', appealSend: 'Send appeal', appealSent: 'Appeal sent to the admin', appealInfo: 'The admin gets a notification and decides. You will get a notification with the result.',
+    appealPending: 'Appeal sent. Waiting for the admin.', appealApproved: 'Appeal approved: you are unbanned', appealApprovedText: 'Your old leaderboard scores were removed, you can start fresh.', appealDeclined: 'Appeal declined', appealShort: 'Please write a bit more (at least 10 characters).', appealWait: 'You can send a new appeal 7 days after a declined one.',
+    appealIn: 'New appeal', reviewIn: 'Unusual leaderboard entries to check', appealsAdmin: 'Ban appeals',
     deleteAccount: 'Delete account', deleteAccountInfo: 'Removes everything on the server. Local saves stay.', deleteAccountDone: 'Account and cloud data deleted',
   },
   de: {
@@ -31,6 +35,10 @@ module.exports = {
     worldTop: 'Weltrangliste', lbShare: 'Meine besten Punkte teilen (anonym)', lbShareInfo: 'Kein Konto nötig. Höchstens alle 12 Stunden sendet die App deine besten Punkte mit deinem Profilnamen und einer zufälligen Geräte-Kennung. Der Server behält nur die besten 100 je Spiel.', adminSignIn: 'Admin-Anmeldung',
     requestsViaGithub: 'Ein Spiel oder Medium für den Store vorschlagen: öffne eine Anfrage auf GitHub. Kein Konto nötig. Lenny (Admin) prüft es und nimmt es in den Store auf.',
     tamperTitle: 'Lokale Daten wurden außerhalb von FreeStation verändert', tamperText: 'Deine Spielstände bleiben, aber frühere Punkte zählen nicht mehr für die Weltrangliste. Zurücksetzen startet die Rangliste neu mit ehrlichen Punkten.', tamperReset: 'Ranglisten-Punkte zurücksetzen',
+    warnTitle: 'Warnung: ein Ergebnis sah unmöglich aus', warnText: 'Das Ergebnis wurde abgelehnt. Bei Wiederholung folgt ein Bann von der Weltrangliste.', banDays: 'Von der Weltrangliste gebannt für {n} Tag(e)', banPerm: 'Für immer von der Weltrangliste gebannt', banUntil: 'Gebannt bis {d}', banEnded: 'Dein Bann ist vorbei',
+    banText: 'Solange du gebannt bist, werden deine Punkte nicht gesendet. Wenn das ein Irrtum ist, schreib einen Einspruch an den Admin.', appealLabel: 'Dein Einspruch (was ist passiert?)', appealSend: 'Einspruch senden', appealSent: 'Einspruch an den Admin gesendet', appealInfo: 'Der Admin bekommt eine Benachrichtigung und entscheidet. Du bekommst das Ergebnis als Benachrichtigung.',
+    appealPending: 'Einspruch gesendet. Wartet auf den Admin.', appealApproved: 'Einspruch angenommen: du bist entbannt', appealApprovedText: 'Deine alten Ranglisten-Punkte wurden entfernt, du kannst neu beginnen.', appealDeclined: 'Einspruch abgelehnt', appealShort: 'Bitte schreib etwas mehr (mindestens 10 Zeichen).', appealWait: 'Nach einer Ablehnung kannst du nach 7 Tagen einen neuen Einspruch senden.',
+    appealIn: 'Neuer Einspruch', reviewIn: 'Auffällige Ranglisten-Einträge prüfen', appealsAdmin: 'Bann-Einsprüche',
     deleteAccount: 'Konto löschen', deleteAccountInfo: 'Löscht alles auf dem Server. Lokale Spielstände bleiben.', deleteAccountDone: 'Konto und Cloud-Daten gelöscht',
   },
 };

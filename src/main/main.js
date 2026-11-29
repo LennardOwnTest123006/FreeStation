@@ -35,12 +35,12 @@ const CHIAKI_URL = 'https://github.com/chiaki-ng/chiaki-ng';
 /* ---------- Einstellungen ---------- */
 const DEFAULTS = { lang: 'system', sound: true, fullscreen: true, renderer: 'auto', highPerf: true, tutorialDone: false, chiakiPath: '',
   vibration: true, vibStrength: 'medium', uiHaptics: true, clock: 'system', autoUpdate: true, saves: {}, achievements: {}, stats: {},
-  account: null, profile: { name: '' }, localScores: {}, deviceId: null, lbShare: true, lbSent: {}, lbCache: {}, lbLastUpload: 0, cloud: false, online: true, gameOpts: {}, saveTimes: {}, lastSync: null,
+  account: null, profile: { name: '' }, localScores: {}, deviceId: null, ban: null, appeal: null, lbShare: true, lbSent: {}, lbCache: {}, lbLastUpload: 0, cloud: false, online: true, gameOpts: {}, saveTimes: {}, lastSync: null,
   volume: 0.8, audioOut: 'auto', tvMode: false, overscan: 0, inputMode: 'auto', oskLayout: 'auto', autostart: false, defenderScan: true, pcGames: [], remoteOn: false, webDark: 'dark' };
 /* ---------- Schutz vor Schummeln: signierte lokale Daten ----------
  * Spielstände, Erfolge, Statistik und Punkte sind mit einem geheimen Schlüssel signiert (Windows: durch die Anmeldung des Benutzers geschützt, DPAPI).
  * Wird die Einstellungsdatei von außen verändert, erkennt FreeStation das: die Punkte zählen dann nicht mehr für die Weltrangliste (siehe anticheat.js). */
-const SIGNED = ['saves', 'achievements', 'stats', 'saveTimes', 'localScores', 'lbSent'];
+const SIGNED = ['saves', 'achievements', 'stats', 'saveTimes', 'localScores', 'lbSent', 'deviceId', 'ban'];
 const keyFile = () => path.join(app.getPath('userData'), 'fs.key');
 let sigKey = null, sigFresh = false, sigStat = null;
 function integrityKey() {
@@ -162,6 +162,7 @@ function scheduleLb(ms) {
 }
 async function lbUpload() {
   let s = readSettings(); if (s.lbShare === false || s.integrity === 'modified') return;
+  if (banActive(s)) return; // gebannt: gar keine Aufrufe (spart dem Server die Arbeit)
   if (Date.now() - (s.lbLastUpload || 0) < 12 * 3600000) return scheduleLb();
   const entries = [];
   for (const [id, list] of Object.entries(s.localScores || {})) {
@@ -177,8 +178,28 @@ async function lbUpload() {
   const device = lbEnsureDevice(s);
   try {
     const r = await account.api('lb_submit', { device, name: (s.profile && s.profile.name) || 'Player', entries: entries.slice(0, 12) });
-    if (r.ok) { s = readSettings(); s.lbSent = s.lbSent || {}; for (const e of entries) { s.lbSent[e.g] = e.s; if (s.lbCache) delete s.lbCache[e.g]; } s.lbLastUpload = Date.now(); writeSettings(s); }
-  } catch (e) { scheduleLb(2 * 3600000); }
+    if (r.ok) { s = readSettings(); s.lbSent = s.lbSent || {}; for (const e of entries) { s.lbSent[e.g] = e.s; if (s.lbCache) delete s.lbCache[e.g]; } s.lbLastUpload = Date.now(); writeSettings(s); if (r.strike) lbStatusCheck(); }
+  } catch (e) { if (e.code === 'banned') lbStatusCheck(); else scheduleLb(2 * 3600000); }
+}
+
+
+/* ---------- Gerechtigkeits-Bot (Server, feste Regeln, keine KI): Verwarnung → Tage-Bann → dauerhaft; Einspruch beim Admin ----------
+ * Die App fragt den Status nur, wenn es nötig ist (nach einer Verwarnung, einem Bann oder offenem Einspruch): normale Spieler verursachen keine Aufrufe. */
+const banActive = (s) => !!(s.ban && s.ban.on && (s.ban.permanent || (s.ban.until && new Date(s.ban.until) > new Date())));
+async function lbStatusCheck() {
+  const s0 = readSettings(); if (!/^[0-9a-f]{32}$/.test(s0.deviceId || '')) return null;
+  try {
+    const r = await account.api('lb_status', { device: s0.deviceId }); if (!r.ok) return null;
+    const s = readSettings(); const items = [];
+    s.ban = r.banned ? { on: true, until: r.until || null, permanent: !!r.permanent, reason: r.reason || '' } : null; s.appeal = r.appeal || null;
+    for (const n of r.notes || []) {
+      items.push({ id: 'dev-' + n.at + '-' + n.code, kind: 'dev_' + n.code, title: n.code, body: n.arg || '', at: n.at });
+      // Einspruch angenommen: die unechten Punkte sind auch lokal weg ("rückgängig"), danach beginnt die Rangliste sauber
+      if (n.code === 'appeal_approved') { s.localScores = {}; s.lbSent = {}; s.lbCache = {}; s.ban = null; s.lbLastUpload = 0; }
+    }
+    writeSettings(s); const fresh = inboxAdd(items); inboxEmit(fresh);
+    return { ban: s.ban, appeal: s.appeal };
+  } catch (e) { return null; }
 }
 
 /* ---------- PC-Spiele automatisch finden (nur lokal): beim Start und alle 12 Stunden ----------
@@ -474,7 +495,7 @@ function createWindow() {
   });
   Menu.setApplicationMenu(null);
   if (app.isPackaged) win.webContents.on('devtools-opened', () => win.webContents.closeDevTools());
-  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); startupUpdate(); setTimeout(autoUpdate, 30000 + Math.random() * 60000); setTimeout(() => { sync(true); }, 2500 + Math.random() * 20000); setTimeout(() => manageGames(true), 5000 + Math.random() * 30000); setTimeout(() => scheduleLb(process.env.FS_TEST_LB ? 1000 : undefined), process.env.FS_TEST_LB ? 3000 : 60000 + Math.random() * 240000); setTimeout(autoBackup, 20000); setInterval(autoBackup, 6 * 3600000); setTimeout(pcAutoScan, 6000); setInterval(pcAutoScan, 12 * 3600000); setTimeout(inboxRefresh, 12000 + Math.random() * 20000); setInterval(inboxRefresh, 6 * 3600000); setInterval(() => manageGames(false), 6 * 3600000); setInterval(() => sync(false), 20 * 60000); });
+  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); startupUpdate(); setTimeout(autoUpdate, 30000 + Math.random() * 60000); setTimeout(() => { sync(true); }, 2500 + Math.random() * 20000); setTimeout(() => manageGames(true), 5000 + Math.random() * 30000); setTimeout(() => scheduleLb(process.env.FS_TEST_LB ? 1000 : undefined), process.env.FS_TEST_LB ? 3000 : 60000 + Math.random() * 240000); setTimeout(() => { const s = readSettings(); if (s.ban || (s.appeal && s.appeal.status === 'pending')) lbStatusCheck(); }, 90000 + Math.random() * 60000); setInterval(() => { const s = readSettings(); if (s.ban || (s.appeal && s.appeal.status === 'pending')) lbStatusCheck(); }, 6 * 3600000); setTimeout(autoBackup, 20000); setInterval(autoBackup, 6 * 3600000); setTimeout(pcAutoScan, 6000); setInterval(pcAutoScan, 12 * 3600000); setTimeout(inboxRefresh, 12000 + Math.random() * 20000); setInterval(inboxRefresh, 6 * 3600000); setInterval(() => manageGames(false), 6 * 3600000); setInterval(() => sync(false), 20 * 60000); });
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -708,6 +729,14 @@ function setupIpc() {
   ipcMain.handle('fs:open-issue', () => { shell.openExternal('https://github.com/LennardOwnTest123006/FreeStation/issues/new?labels=game-request&title=' + encodeURIComponent('Game request: ') + '&body=' + encodeURIComponent('Name:\nType (game or media):\nDownload link (.fsgame or repository):\nLicense (must be free):\n')); return true; });
   // Wurden die lokalen Daten von außen verändert, gibt es nur diesen Weg zurück: Punkte der Weltrangliste neu beginnen
   ipcMain.handle('fs:integrity-reset', () => { const s = readSettings(); s.localScores = {}; s.lbSent = {}; s.lbCache = {}; s.integrity = 'ok'; writeSettings(s); return { ok: true, settings: forRenderer(s) }; });
+  // Bann, Einspruch und Entscheidungen
+  ipcMain.handle('fs:ban-status', async () => { const s = readSettings(); if (s.ban || (s.appeal && s.appeal.status === 'pending')) { const r = await lbStatusCheck(); if (r) return r; } return { ban: s.ban, appeal: s.appeal }; });
+  ipcMain.handle('fs:appeal-send', async (_e, text) => {
+    const s = readSettings(); if (!/^[0-9a-f]{32}$/.test(s.deviceId || '')) return { ok: false, error: 'bad' };
+    try { const r = await account.api('appeal_submit', { device: s.deviceId, name: (s.profile && s.profile.name) || '', text: String(text || '').slice(0, 600) }); await lbStatusCheck(); return { ok: true, id: r.id }; } catch (e) { return { ok: false, error: e.code || e.message }; }
+  });
+  ipcMain.handle('fs:appeals', async () => { const s = readSettings(); if (!s.account || !s.account.isAdmin) return { ok: false, error: 'not_admin' }; try { const r = await account.api('appeals_list', { token: s.account.token }); return { ok: true, items: r.items || [] }; } catch (e) { return { ok: false, error: e.code || e.message }; } });
+  ipcMain.handle('fs:appeal-decide', async (_e, id, decision, note) => { const s = readSettings(); if (!s.account || !s.account.isAdmin) return { ok: false, error: 'not_admin' }; try { await account.api('appeal_decide', { token: s.account.token, id: String(id), decision: decision === 'approve' ? 'approve' : 'decline', note: String(note || '').slice(0, 300) }); return { ok: true }; } catch (e) { return { ok: false, error: e.code || e.message }; } });
   ipcMain.handle('fs:pc-remove', (_e, id) => { const s = readSettings(); s.pcGames = (s.pcGames || []).filter((x) => x.id !== id); writeSettings(s); return { ok: true }; });
   ipcMain.handle('fs:pc-rename', (_e, id, name) => { const s = readSettings(); const g = (s.pcGames || []).find((x) => x.id === id); if (g && typeof name === 'string' && name.trim()) g.name = name.trim().slice(0, 40); writeSettings(s); return { ok: true }; });
   // TV-Modus: Oberfläche größer, passend zur Bildschirmhöhe (1080p → 1,2×; 720p bleibt 1×, sonst wird es zu eng).

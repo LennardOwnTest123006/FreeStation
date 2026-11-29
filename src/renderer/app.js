@@ -1224,9 +1224,17 @@
     if (it.kind === 'request_approved') return t('requestApproved') + ': ' + inboxText(it.title);
     if (it.kind === 'request_rejected') return t('requestRejected') + ': ' + inboxText(it.title);
     if (it.kind === 'update') return t('updateReady') + ' · ' + inboxText(it.title);
+    if (it.kind === 'appeal') return t('appealIn') + ': ' + inboxText(it.title);
+    if (it.kind === 'review') return t('reviewIn');
+    if (it.kind === 'dev_warn') return '⚠ ' + t('warnTitle');
+    if (it.kind === 'dev_ban_days') return '⛔ ' + t('banDays').replace('{n}', it.body);
+    if (it.kind === 'dev_ban_perm') return '⛔ ' + t('banPerm');
+    if (it.kind === 'dev_ban_expired') return '✓ ' + t('banEnded');
+    if (it.kind === 'dev_appeal_approved') return '✓ ' + t('appealApproved');
+    if (it.kind === 'dev_appeal_declined') return '✕ ' + t('appealDeclined');
     return inboxText(it.title);
   }
-  const inboxIcon = (it) => (it.kind === 'update' ? I.full : it.kind === 'news' ? I.globe : it.kind === 'request_approved' ? I.cup : I.upload);
+  const inboxIcon = (it) => (it.kind === 'update' ? I.full : it.kind && it.kind.startsWith('dev_') ? I.power : it.kind === 'news' ? I.globe : it.kind === 'request_approved' ? I.cup : I.upload);
   function setBadge(n) { const b = $('inboxBadge'); if (!b) return; b.hidden = !n; b.textContent = n > 9 ? '9+' : String(n || ''); }
   async function renderInbox() {
     $('inboxTitle').textContent = t('notifications');
@@ -1237,17 +1245,19 @@
     d.items.forEach((it, i) => {
       const b = btn('inbox-item' + (it.read ? '' : ' unread'), null, async () => {
         if (!it.read) { await window.fsapi.inboxRead([it.id]); }
-        if (it.kind === 'publish_request' || it.kind === 'request_approved' || it.kind === 'request_rejected') { S.reqFocus = it.ref || null; S.setCat = 'requests'; showPage('settings'); }
+        if (it.kind === 'appeal' || it.kind === 'review') { S.setCat = 'requests'; showPage('settings'); }
+        else if (it.kind && it.kind.startsWith('dev_')) { showPage('account'); }
+        else if (it.kind === 'publish_request' || it.kind === 'request_approved' || it.kind === 'request_rejected') { S.reqFocus = it.ref || null; S.setCat = 'requests'; showPage('settings'); }
         else renderInbox();
       }, 'inbox');
       b.appendChild(el('i', 'u'));
-      const col = el('div'); col.appendChild(el('b', '', inboxTitle(it))); const bt = inboxText(it.body); if (bt) col.appendChild(el('span', '', bt)); b.appendChild(col);
+      const col = el('div'); col.appendChild(el('b', '', inboxTitle(it))); const bt = (it.kind === 'dev_warn' ? t('warnText') : it.kind === 'dev_appeal_approved' ? t('appealApprovedText') : it.kind === 'dev_appeal_declined' ? (it.body || '') : (it.kind === 'dev_ban_days' || it.kind === 'dev_ban_perm' || it.kind === 'dev_ban_expired') ? '' : inboxText(it.body)); if (bt) col.appendChild(el('span', '', bt)); b.appendChild(col);
       b.appendChild(el('small', '', it.at ? new Date(it.at).toLocaleDateString(S.lang) : ''));
       if (i === 0) b.dataset.default = '1'; body.appendChild(b);
     });
     S.focus = null; ensureFocus();
   }
-  window.fsapi.onInbox((d) => { setBadge(d.unread); (d.fresh || []).forEach((it) => notify(inboxIcon(it), inboxTitle(it), inboxText(it.body))); if (S.page === 'inbox') renderInbox(); });
+  window.fsapi.onInbox((d) => { setBadge(d.unread); (d.fresh || []).forEach((it) => notify(inboxIcon(it), inboxTitle(it), it.kind === 'dev_warn' ? t('warnText') : (it.kind && it.kind.startsWith('dev_') ? '' : inboxText(it.body)))); if (S.page === 'inbox') renderInbox(); });
   window.fsapi.inbox().then((d) => setBadge(d.unread)).catch(() => {});
 
   // Einstellungen → Anfragen: Spieler senden Spiele/Medien an den Admin (Lenny); Admins prüfen und geben frei oder lehnen ab.
@@ -1269,6 +1279,22 @@
     });
     sub.dataset.default = '1'; box.appendChild(sub); box.appendChild(out);
     const list = el('div'); box.appendChild(list); list.appendChild(el('p', 'desc', '…'));
+    if (S.account.isAdmin) { // Einsprüche gegen Banns: prüfen, annehmen (Bann weg, unechte Punkte bleiben gelöscht) oder ablehnen (bleibt gebannt)
+      const ap = await window.fsapi.appeals();
+      if (ap && ap.ok && ap.items.length) {
+        box.appendChild(el('h3', '', t('appealsAdmin') + ' · ' + ap.items.length));
+        ap.items.forEach((x) => {
+          const card = el('div', 'req-card'); const head = el('div', 'req-head'); head.appendChild(el('b', '', (x.name || 'Player') + ' · ' + x.device));
+          head.appendChild(el('span', 'pill st-rejected', x.permanent ? t('banPerm') : t('banUntil').replace('{d}', new Date(x.until).toLocaleDateString(S.lang)))); card.appendChild(head);
+          card.appendChild(el('div', 'req-note', '“' + x.text + '”'));
+          card.appendChild(el('div', 'req-meta', (x.strikes || []).map((k) => k.kind + (k.detail ? ' (' + k.detail + ')' : '')).join(' · ') || x.reason || ''));
+          const act = el('div', 'req-actions'); const why = el('input'); why.placeholder = t('reason'); why.className = 'f'; why.dataset.group = 'setbody';
+          act.appendChild(btn('btn', '✓ ' + t('approve'), async () => { await window.fsapi.appealDecide(x.id, 'approve', why.value); renderSetBody(); }, 'setbody'));
+          act.appendChild(btn('btn', '✕ ' + t('reject'), async () => { await window.fsapi.appealDecide(x.id, 'decline', why.value); renderSetBody(); }, 'setbody'));
+          act.appendChild(why); card.appendChild(act); box.appendChild(card);
+        });
+      }
+    }
     const r = await window.fsapi.requests();
     list.textContent = '';
     if (!r || !r.ok) { list.appendChild(el('p', 'desc', t('offline'))); return; }
@@ -1664,6 +1690,7 @@
     $('accTitle').textContent = t('account');
     const b = $('accBody'); b.textContent = '';
     await refreshAccount();
+    if (S.settings.ban || (S.settings.appeal && S.settings.appeal.status === 'pending')) { const st = await window.fsapi.banStatus().catch(() => null); if (st) { S.settings.ban = st.ban; S.settings.appeal = st.appeal; } }
     // Lokales Profil: alles läuft auf diesem PC (Name, Spielstände, Erfolge, beste Punkte). Ein Online-Konto ist freiwillig.
     const profName = (S.settings.profile && S.settings.profile.name) || '';
     const lp = el('div', 'acc-card'); lp.appendChild(el('div', 'acc-ava', (profName || t('guest')).charAt(0).toUpperCase()));
@@ -1671,6 +1698,19 @@
     const pf = el('div', 'acc-form'); const pn = inputRow(pf, 'profName', t('displayName'), 'text'); pn.value = profName; pn.maxLength = 24;
     const ps = btn('btn small', t('saveName'), async () => { await window.fsapi.profileSet(pn.value); const fresh = await window.fsapi.boot(); S.settings = fresh.settings; notify(I.home, t('localProfile'), pn.value || t('guest')); renderAccount(); }, 'acc'); ps.style.justifySelf = 'start'; pf.appendChild(ps);
     pf.appendChild(el('div', 'acc-note', t('localProfileInfo'))); b.appendChild(pf);
+    // Gebannt? Hinweis, Einspruchstext an den Admin und Stand des Einspruchs
+    const ban = S.settings.ban, appeal = S.settings.appeal;
+    if (ban && ban.on) {
+      const bx = el('div', 'result bad'); bx.appendChild(el('b', '', '⛔ ' + (ban.permanent ? t('banPerm') : t('banUntil').replace('{d}', new Date(ban.until).toLocaleString(S.lang)))));
+      bx.appendChild(el('p', '', t('banText'))); b.appendChild(bx);
+      if (appeal && appeal.status === 'pending') b.appendChild(el('p', 'note', '⏳ ' + t('appealPending')));
+      else {
+        if (appeal && appeal.status === 'declined') b.appendChild(el('p', 'note', '✕ ' + t('appealDeclined') + (appeal.note ? ': ' + appeal.note : '')));
+        const af = el('div', 'acc-form'); const at = inputRow(af, 'appealText', t('appealLabel'), 'text'); at.maxLength = 600;
+        const as = btn('btn small', t('appealSend'), async () => { const r = await window.fsapi.appealSend(at.value); if (r.ok) { notify(I.upload, t('appealSent'), ''); const st = await window.fsapi.banStatus(); S.settings.ban = st.ban; S.settings.appeal = st.appeal; renderAccount(); } else notify(I.upload, t('requestFailed'), r.error === 'too_short' ? t('appealShort') : r.error === 'wait' ? t('appealWait') : String(r.error || '')); }, 'acc'); as.style.justifySelf = 'start'; af.appendChild(as);
+        af.appendChild(el('div', 'acc-note', t('appealInfo'))); b.appendChild(af);
+      }
+    }
     if (S.settings.integrity === 'modified') {
       const w = el('div', 'result bad'); w.appendChild(el('b', '', '⚠ ' + t('tamperTitle'))); w.appendChild(el('p', '', t('tamperText'))); b.appendChild(w);
       b.appendChild(optRow(t('tamperReset'), '↺', async () => { const r = await window.fsapi.integrityReset(); S.settings = r.settings; notify(I.power, t('tamperReset'), ''); renderAccount(); }));

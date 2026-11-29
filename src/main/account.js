@@ -17,6 +17,10 @@ const RPC = {
   boot: ['fs_boot', (p) => ({ p_token: p.token, p_since: p.since || null, p_game: p.game || null })],
   lb_submit: ['fs_lb_submit', (p) => ({ p_device: p.device, p_name: p.name, p_entries: p.entries })],
   lb_top: ['fs_lb_top', (p) => ({ p_game: p.game })],
+  lb_status: ['fs_lb_status', (p) => ({ p_device: p.device })],
+  appeal_submit: ['fs_appeal_submit', (p) => ({ p_device: p.device, p_name: p.name, p_text: p.text })],
+  appeals_list: ['fs_appeals_list', (p) => ({ p_token: p.token })],
+  appeal_decide: ['fs_appeal_decide', (p) => ({ p_token: p.token, p_id: p.id, p_decision: p.decision, p_note: p.note || null })],
   online_people: ['fs_online_people', () => ({})],
   saves_put: ['fs_saves_put', (p) => ({ p_token: p.token, p_saves: p.saves || [] })],
   library_get: ['fs_library_get', (p) => ({ p_token: p.token })],
@@ -29,7 +33,7 @@ const RPC = {
 /* Schutz für den Server und für den Spieler: Antwortet der Server nicht oder ist er überlastet (Zeitüberschreitung, 429, 5xx),
  * pausiert die App ihre Online-Aufrufe für 2 Minuten, bei weiteren Fehlern bis zu 6 Stunden (mit Zufallsanteil, damit nicht alle gleichzeitig zurückkommen).
  * Spielen, Store-Katalog und Updates (kommen vom CDN) sind davon nicht betroffen; Spielstände bleiben lokal und werden später hochgeladen. */
-const HOT = new Set(['presence', 'offline', 'saves_get', 'saves_put', 'library_get', 'library_put', 'score_submit', 'scores_top', 'notifs', 'notifs_read', 'online_people', 'boot', 'lb_submit', 'lb_top']);
+const HOT = new Set(['presence', 'offline', 'saves_get', 'saves_put', 'library_get', 'library_put', 'score_submit', 'scores_top', 'notifs', 'notifs_read', 'online_people', 'boot', 'lb_submit', 'lb_top', 'lb_status']);
 const circuit = { until: 0, fails: 0 };
 const noteFail = () => { circuit.fails++; const min = Math.min(360, 2 * 2 ** Math.min(circuit.fails - 1, 8)); circuit.until = Date.now() + min * 60000 * (0.8 + Math.random() * 0.4); };
 const noteOk = () => { circuit.fails = 0; circuit.until = 0; };
