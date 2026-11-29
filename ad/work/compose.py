@@ -63,10 +63,10 @@ def build(name,segs,vo,music,total):
     fl.append(''.join(lab)+f"amix=inputs={len(vo)}:normalize=0,volume=1.0[vo]")
     fl.append("[vo]asplit=2[vo1][vo2]")
     fl.append(f"[0:a]atrim=0:{total},volume=0.55[m];[m][vo1]sidechaincompress=threshold=0.02:ratio=9:attack=15:release=450[md]")
-    fl.append(f"[md][vo2]amix=inputs=2:normalize=0,loudnorm=I=-14:TP=-1.2:LRA=9,afade=t=out:st={total-1.0:.2f}:d=1.0[a]")
+    fl.append(f"[md][vo2]amix=inputs=2:normalize=0,loudnorm=I=-14:TP=-1.2:LRA=9,aresample=48000,afade=t=out:st={total-1.0:.2f}:d=1.0[a]")
     run(['ffmpeg','-v','error','-y']+ins+['-filter_complex',';'.join(fl),'-map','[a]',f'seg/{name}_a.wav'])
     out=f'../FreeStation-ad-{name}.mp4'
-    run(['ffmpeg','-v','error','-y','-i',f'seg/{name}_v.mp4','-i',f'seg/{name}_a.wav','-t',f'{total}','-c:v','copy','-c:a','aac','-b:a','256k','-shortest','-movflags','+faststart',out])
+    run(['ffmpeg','-v','error','-y','-i',f'seg/{name}_v.mp4','-i',f'seg/{name}_a.wav','-t',f'{total}','-c:v','copy','-c:a','aac','-ar','48000','-ac','2','-b:a','256k','-shortest','-movflags','+faststart',out])
     print(name,'->',out,dur(out),'s')
 
 V=lambda n: f'vo_t/{n}.wav'

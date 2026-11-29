@@ -32,7 +32,7 @@ module.exports = {
     await h.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('fs:home')); await h.wait(4.3);
   } },
   store: { seconds: 11, run: async (h) => {
-    await h.page.evaluate(() => window.fsapi.uninstall('vektor-run')); await h.warm(4.0);
+    await h.warm(4.0);
     await h.tile('Store'); await h.warm(3.0); h.start(); await h.wait(1.8);
     await h.page.evaluate(() => { const i = document.querySelector('#storeFilters input'); i.focus(); });
     for (const ch of 'snake') { await h.page.keyboard.type(ch); await h.wait(0.28); }
@@ -41,7 +41,7 @@ module.exports = {
     await h.wait(0.6);
     await h.focusText('#storeFilters .chip', 'Controller'); await h.wait(1.0);
     await h.focusText('#storeFilters .chip', 'All'); await h.wait(0.6);
-    await h.page.evaluate(() => { const c = document.querySelector('#storeGrid [data-id="vektor-run"]'); if (c) c.click(); });
+    await h.page.evaluate(() => { const c = document.querySelector('#storeGrid [data-id="hop-isle"]'); if (c) c.click(); });
     await h.wait(3.2);
   } },
   account: { seconds: 7, run: async (h) => {
