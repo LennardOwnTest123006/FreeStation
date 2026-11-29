@@ -1074,6 +1074,8 @@
   }
   window.addEventListener('offline', () => setOffline(true));
   window.addEventListener('online', () => { S.storeGames = null; loadStore(); });
+  // Store war nicht erreichbar (z. B. Server pausiert und wird gerade geweckt): alle 30 s still erneut versuchen, danach alles wieder einblenden.
+  setInterval(() => { if (S.offline && navigator.onLine !== false) { S.storeGames = null; loadStore(); } }, 30000);
   function fmtSize(b) {
     const mb = b >= 1048576, v = mb ? b / 1048576 : Math.max(1, Math.round(b / 1024));
     try { return new Intl.NumberFormat(S.lang, { style: 'unit', unit: mb ? 'megabyte' : 'kilobyte', maximumFractionDigits: 1 }).format(v); } catch (e) { return v.toFixed(mb ? 1 : 0) + (mb ? ' MB' : ' kB'); }

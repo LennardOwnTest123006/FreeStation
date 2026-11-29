@@ -1,0 +1,25 @@
+name: Server wach halten
+
+# Ruft jeden Tag die öffentliche Spiele-Liste des FreeStation-Stores ab. Das zählt als Aktivität, damit Supabase das (kostenlose) Projekt nicht pausiert.
+# Läuft nur, wenn diese Datei auf dem Hauptzweig liegt. Zusätzlich läuft im Projekt selbst ein Datenbank-Job (pg_cron, alle 6 Stunden).
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Store abfragen
+        run: |
+          url=$(node -e "console.log(require('./src/shared/store-config.js').url)" 2>/dev/null || true)
+          [ -n "$url" ] || url=https://fpuwmdlqhrsqmjzewywe.supabase.co
+          key='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZwdXdtZGxxaHJzcW1qemV3eXdlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMyOTE1MzAsImV4cCI6MjEwODg2NzUzMH0.enfskiGG245LLOpR0qfOZRsfobrWYEHYgco6-X-eDh8'
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -H "apikey: $key" -H "Authorization: Bearer $key" "$url/rest/v1/fs_games?select=id&limit=1") && [ "$code" = 200 ] && echo "OK $code" && exit 0
+            echo "Versuch $i: HTTP $code"; sleep 20
+          done
+          exit 1
