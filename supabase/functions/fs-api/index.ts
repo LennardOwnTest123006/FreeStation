@@ -228,7 +228,9 @@ async function handle(p: Record<string, unknown>, ip: string) {
       const a = await auth(p.token); const s = p as Record<string, unknown>;
       const game = String(s.game_id || ''), ver = String(s.version || ''), path = String(s.package_path || '');
       if (!GAME_RE.test(game) || !VER_RE.test(ver) || !SHA_RE.test(String(s.package_sha256 || '')) || !path.startsWith(`submissions/${a.id}/`) || path.includes('..')) throw new ApiError('bad_submission');
-      const size = Number(s.package_size); if (!(size > 0 && size <= 52428800)) throw new ApiError('bad_submission');
+      const size = Number(s.package_size); if (!(size > 0 && size <= 26214400)) throw new ApiError('bad_submission'); // höchstens 25 MB: der Store-Speicher bleibt klein
+      await limited('submit:' + a.id, 10, 60);
+      if (!a.is_admin) { const { count } = await db.from('fs_submissions').select('id', { count: 'exact', head: true }).eq('account_id', a.id).eq('status', 'pending'); if ((count ?? 0) >= 5) throw new ApiError('too_many_pending', 429); }
       if (JSON.stringify(s.manifest || {}).length > 50000) throw new ApiError('bad_submission');
       const { data, error } = await db.from('fs_submissions').insert({ account_id: a.id, game_id: game, version: ver, manifest: s.manifest || {}, package_path: path, package_sha256: s.package_sha256, package_size: size }).select('id').single();
       if (error) throw new ApiError('server_error', 500);
@@ -265,8 +267,22 @@ async function handle(p: Record<string, unknown>, ip: string) {
     case 'admin_set_submission': {
       await admin(p.token); const st = String(p.status);
       if (!['approved', 'rejected', 'pending'].includes(st)) throw new ApiError('bad_status');
-      await db.from('fs_submissions').update({ status: st, review_note: p.note ? String(p.note).slice(0, 500) : null }).eq('id', String(p.id));
+      const { data: sub } = await db.from('fs_submissions').update({ status: st, review_note: p.note ? String(p.note).slice(0, 500) : null }).eq('id', String(p.id)).select('package_path').maybeSingle();
+      // Entschieden (freigegeben oder abgelehnt): das eingereichte Paket wird nicht mehr gebraucht und aus dem Speicher gelöscht. Bei Freigabe liegt die Kopie unter games/.
+      if (sub && st !== 'pending' && typeof sub.package_path === 'string' && sub.package_path.startsWith('submissions/')) await db.storage.from(BUCKET).remove([sub.package_path]);
       return {};
+    }
+    case 'admin_remove_files': {
+      // Aufräumen: alle Dateien unter einem Ordner (games/<id>/ oder submissions/…) aus dem Speicher löschen.
+      await admin(p.token); const prefix = safePath(p.prefix, /^(games|submissions|releases)\/[a-z0-9][a-z0-9.\-/]*$/).replace(/\/+$/, '');
+      const paths: string[] = [];
+      const walk = async (dir: string, depth: number) => {
+        const { data } = await db.storage.from(BUCKET).list(dir, { limit: 200 });
+        for (const e of data || []) { if (e.id) paths.push(dir + '/' + e.name); else if (depth > 0) await walk(dir + '/' + e.name, depth - 1); }
+      };
+      await walk(prefix, 3);
+      if (paths.length) await db.storage.from(BUCKET).remove(paths);
+      return { removed: paths.length };
     }
     case 'admin_add_release': {
       await admin(p.token); const r = p.release as Record<string, unknown>;

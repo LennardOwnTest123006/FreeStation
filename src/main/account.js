@@ -19,11 +19,13 @@ const RPC = {
   library_put: ['fs_library_put', (p) => ({ p_token: p.token, p_games: p.games || [] })],
   score_submit: ['fs_score_submit', (p) => ({ p_token: p.token, p_game: p.game_id, p_score: p.score })],
   scores_top: ['fs_scores_top', (p) => ({ p_game: p.game_id, p_token: p.token || null })],
+  notifs: ['fs_notifs', (p) => ({ p_token: p.token })],
+  notifs_read: ['fs_notifs_read', (p) => ({ p_token: p.token, p_ids: p.ids || null })],
 };
 /* Schutz für den Server und für den Spieler: Antwortet der Server nicht oder ist er überlastet (Zeitüberschreitung, 429, 5xx),
  * pausiert die App ihre Online-Aufrufe für 2 Minuten, bei weiteren Fehlern bis zu 6 Stunden (mit Zufallsanteil, damit nicht alle gleichzeitig zurückkommen).
  * Spielen, Store-Katalog und Updates (kommen vom CDN) sind davon nicht betroffen; Spielstände bleiben lokal und werden später hochgeladen. */
-const HOT = new Set(['presence', 'offline', 'saves_get', 'saves_put', 'library_get', 'library_put', 'score_submit', 'scores_top']);
+const HOT = new Set(['presence', 'offline', 'saves_get', 'saves_put', 'library_get', 'library_put', 'score_submit', 'scores_top', 'notifs', 'notifs_read']);
 const circuit = { until: 0, fails: 0 };
 const noteFail = () => { circuit.fails++; const min = Math.min(360, 2 * 2 ** Math.min(circuit.fails - 1, 8)); circuit.until = Date.now() + min * 60000 * (0.8 + Math.random() * 0.4); };
 const noteOk = () => { circuit.fails = 0; circuit.until = 0; };

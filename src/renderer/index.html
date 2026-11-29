@@ -24,6 +24,7 @@
         <nav class="tabs" id="tabs"></nav>
         <div class="status">
           <button class="update-btn f" id="btnUpdate" type="button" hidden><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 0 1 7.7 5.8l1.9-.6A10 10 0 0 0 4 6.1V3H2v7h7V8H5.5A8 8 0 0 1 12 4zm7 10v2h3.5A8 8 0 0 1 4.3 14.2l-1.9.6A10 10 0 0 0 20 17.9V21h2v-7z" fill="currentColor"/></svg><span id="btnUpdateText"></span></button>
+          <button class="icon-btn f" id="btnInbox" type="button" aria-label="Notifications"><svg viewBox="0 0 24 24"><path d="M12 22a2.2 2.2 0 0 0 2.2-2.2H9.8A2.2 2.2 0 0 0 12 22zm6.5-6.4V11a6.5 6.5 0 0 0-5-6.3V3.9a1.5 1.5 0 0 0-3 0v.8a6.5 6.5 0 0 0-5 6.3v4.6L3.8 17.3V19h16.4v-1.7z" fill="currentColor"/></svg><b class="badge" id="inboxBadge" hidden></b></button>
           <button class="icon-btn f" id="btnSettings" type="button" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zm8.3 4.6-.1-2.4 2-1.6-2-3.4-2.4.9a8 8 0 0 0-2-1.2L15.4 3h-3.9l-.4 2.5a8 8 0 0 0-2 1.2l-2.4-1-2 3.5 2 1.6a8 8 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-.9a8 8 0 0 0 2 1.2l.4 2.5h3.9l.4-2.5a8 8 0 0 0 2-1.2l2.4.9 2-3.4z" fill="currentColor"/></svg></button>
           <button class="avatar f" id="btnQuick" type="button" aria-label="Quick menu"><img src="assets/logo.svg" alt="" width="40" height="40"><i class="dot" id="padDot"></i></button>
           <span class="clock" id="clock"></span>
@@ -38,6 +39,11 @@
       <header class="page-head"><button class="back f" type="button" data-back>‹</button><h1 id="libTitle"></h1></header>
       <div class="filters" id="libFilters"></div>
       <div class="lib-grid" id="libGrid"></div>
+    </section>
+
+    <section id="inbox" class="page" hidden>
+      <header class="page-head"><button class="back f" type="button" data-back>‹</button><h1 id="inboxTitle"></h1><span class="head-gap"></span><button class="btn small f" id="inboxReadAll" type="button"></button></header>
+      <div class="inbox" id="inboxBody"></div>
     </section>
 
     <section id="settings" class="page" hidden>

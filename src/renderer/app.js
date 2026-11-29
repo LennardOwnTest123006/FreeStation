@@ -10,6 +10,7 @@
 
   /* ---------- Symbole (eigene, einfache Zeichnungen) ---------- */
   const I = {
+    bell: '<svg viewBox="0 0 24 24"><path d="M12 22a2.2 2.2 0 0 0 2.2-2.2H9.8A2.2 2.2 0 0 0 12 22zm6.5-6.4V11a6.5 6.5 0 0 0-5-6.3V3.9a1.5 1.5 0 0 0-3 0v.8a6.5 6.5 0 0 0-5 6.3v4.6L3.8 17.3V19h16.4v-1.7z" fill="currentColor"/></svg>',
     plus: '<svg viewBox="0 0 24 24"><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z" fill="currentColor"/></svg>',
     grid: '<svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z" fill="currentColor"/></svg>',
     pad: '<svg viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.8 6.5l-1 3.2a2.6 2.6 0 0 1-4.4 1L14.2 15H9.8l-2.2 2.7a2.6 2.6 0 0 1-4.4-1l-1-3.2A5 5 0 0 1 7 7zm0 3v1.5H5.5V13H7v1.5h1.5V13H10v-1.5H8.5V10zm9.5.2a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm-2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2z" fill="currentColor"/></svg>',
@@ -321,7 +322,7 @@
   /* ---------- Seiten ---------- */
   function showPage(p) {
     if (p === 'store' && S.offline) { notify(I.globe, t('offline'), t('offlineNote')); return; }
-    ['home', 'library', 'settings', 'publish', 'store', 'account'].forEach((id) => { $(id).hidden = id !== p; });
+    ['home', 'library', 'settings', 'publish', 'store', 'account', 'inbox'].forEach((id) => { $(id).hidden = id !== p; });
     S.page = p; S.focus = null;
     if (p === 'home') { renderHome(); setFocus($('shelf').querySelector('.tile.sel'), true); }
     else if (p === 'library') renderLibrary();
@@ -329,6 +330,7 @@
     else if (p === 'publish') renderPublish();
     else if (p === 'store') renderStore();
     else if (p === 'account') renderAccount();
+    else if (p === 'inbox') renderInbox();
     if (p !== 'home') { setBg(null); ensureFocus(); }
     hints();
   }
@@ -429,8 +431,8 @@
   }
 
   /* ---------- Einstellungen ---------- */
-  const CATS = ['language', 'controller', 'display', 'tv', 'sound', 'network', 'remote', 'tutorial', 'system', 'about'];
-  function catName(c) { return { controller: t('controller'), language: t('language'), display: t('display'), tv: t('tvMode'), sound: t('sound'), network: t('network'), remote: t('remotePlay'), tutorial: t('tutorial'), about: t('about') }[c] || 'FreeStation'; }
+  const CATS = ['language', 'controller', 'display', 'tv', 'sound', 'network', 'remote', 'tutorial', 'requests', 'system', 'about'];
+  function catName(c) { return { controller: t('controller'), language: t('language'), display: t('display'), tv: t('tvMode'), sound: t('sound'), network: t('network'), remote: t('remotePlay'), tutorial: t('tutorial'), requests: t('requests'), about: t('about') }[c] || 'FreeStation'; }
   function renderSettings() {
     $('setTitle').textContent = t('settings');
     const nav = $('setNav'); nav.textContent = '';
@@ -523,6 +525,8 @@
       renderTvSettings(body);
     } else if (c === 'network') {
       renderNetSettings(body);
+    } else if (c === 'requests') {
+      renderRequests(body);
     } else if (c === 'about') {
       renderAbout(body);
     } else if (c === 'remote') {
@@ -704,6 +708,7 @@
   function toggleQuick() { if (!$('tutorial').hidden || !S.started) return; if ($('quick').hidden) openQuick(); else closeQuick(); }
   $('btnQuick')._act = () => showPage('account'); $('btnQuick').dataset.group = 'top';
   $('btnSettings')._act = () => showPage('settings'); $('btnSettings').dataset.group = 'top';
+  $('btnInbox')._act = () => showPage('inbox'); $('btnInbox').dataset.group = 'top';
 
   /* ---------- Einführung ---------- */
   const PIC_KEYS = '<svg viewBox="0 0 230 110"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="80" y="10" width="34" height="30" rx="6"/><rect x="40" y="46" width="34" height="30" rx="6"/><rect x="80" y="46" width="34" height="30" rx="6"/><rect x="120" y="46" width="34" height="30" rx="6"/><rect x="164" y="10" width="56" height="66" rx="6"/><rect x="4" y="10" width="30" height="30" rx="6"/></g><g fill="#fff" font-size="13" font-family="Segoe UI,sans-serif" text-anchor="middle"><text x="97" y="30">↑</text><text x="57" y="66">←</text><text x="97" y="66">↓</text><text x="137" y="66">→</text><text x="192" y="48">Enter</text><text x="19" y="30">Esc</text></g><rect x="40" y="86" width="40" height="18" rx="4" fill="none" stroke="#3ddc84" stroke-width="2"/><text x="60" y="99" fill="#3ddc84" font-size="11" text-anchor="middle" font-family="Segoe UI,sans-serif">F1</text></svg>';
@@ -1201,6 +1206,85 @@
     const r = await window.fsapi.pcImport();
     if (!r || !r.ok) { if (r && r.error) notify(I.plus, t('rejected'), r.error); return; }
     addPcGame(false, r.file);
+  }
+
+
+  /* ---------- Benachrichtigungen und Anfragen ---------- */
+  const inboxText = (v) => (v && typeof v === 'object' ? (v[S.lang] || v[String(S.lang).split('-')[0]] || v.en || '') : (v || ''));
+  function inboxTitle(it) {
+    if (it.kind === 'publish_request') return t('newRequest') + ': ' + inboxText(it.title);
+    if (it.kind === 'request_approved') return t('requestApproved') + ': ' + inboxText(it.title);
+    if (it.kind === 'request_rejected') return t('requestRejected') + ': ' + inboxText(it.title);
+    if (it.kind === 'update') return t('updateReady') + ' · ' + inboxText(it.title);
+    return inboxText(it.title);
+  }
+  const inboxIcon = (it) => (it.kind === 'update' ? I.full : it.kind === 'news' ? I.globe : it.kind === 'request_approved' ? I.cup : I.upload);
+  function setBadge(n) { const b = $('inboxBadge'); if (!b) return; b.hidden = !n; b.textContent = n > 9 ? '9+' : String(n || ''); }
+  async function renderInbox() {
+    $('inboxTitle').textContent = t('notifications');
+    const ra = $('inboxReadAll'); ra.textContent = t('markAllRead'); ra._act = async () => { await window.fsapi.inboxRead('all'); renderInbox(); }; ra.dataset.group = 'head';
+    const body = $('inboxBody'); body.textContent = '';
+    const d = await window.fsapi.inbox(); setBadge(d.unread);
+    if (!d.items.length) body.appendChild(el('p', 'inbox-empty', t('noNotifications')));
+    d.items.forEach((it, i) => {
+      const b = btn('inbox-item' + (it.read ? '' : ' unread'), null, async () => {
+        if (!it.read) { await window.fsapi.inboxRead([it.id]); }
+        if (it.kind === 'publish_request' || it.kind === 'request_approved' || it.kind === 'request_rejected') { S.reqFocus = it.ref || null; S.setCat = 'requests'; showPage('settings'); }
+        else renderInbox();
+      }, 'inbox');
+      b.appendChild(el('i', 'u'));
+      const col = el('div'); col.appendChild(el('b', '', inboxTitle(it))); const bt = inboxText(it.body); if (bt) col.appendChild(el('span', '', bt)); b.appendChild(col);
+      b.appendChild(el('small', '', it.at ? new Date(it.at).toLocaleDateString(S.lang) : ''));
+      if (i === 0) b.dataset.default = '1'; body.appendChild(b);
+    });
+    S.focus = null; ensureFocus();
+  }
+  window.fsapi.onInbox((d) => { setBadge(d.unread); (d.fresh || []).forEach((it) => notify(inboxIcon(it), inboxTitle(it), inboxText(it.body))); if (S.page === 'inbox') renderInbox(); });
+  window.fsapi.inbox().then((d) => setBadge(d.unread)).catch(() => {});
+
+  // Einstellungen → Anfragen: Spieler senden Spiele/Medien an den Admin (Lenny); Admins prüfen und geben frei oder lehnen ab.
+  async function renderRequests(body) {
+    if (!S.account) {
+      body.appendChild(el('p', 'desc', t('needLogin')));
+      body.appendChild(btn('btn', t('account'), () => showPage('account'), 'setbody')); return;
+    }
+    const box = el('div'); body.appendChild(box);
+    const out = el('div');
+    const sub = optRow(t('submitGame'), '+', async () => {
+      out.textContent = '';
+      const r = await window.fsapi.requestSubmit();
+      if (!r || r.canceled) return;
+      if (r.ok) { notify(I.upload, t('requestSent'), r.title + ' · v' + r.version); renderSetBody(); }
+      else { const bad = el('div', 'result bad'); bad.appendChild(el('b', '', t('requestFailed'))); const ul = el('ul'); (r.errors || [r.error || '']).forEach((x) => ul.appendChild(el('li', '', x === 'tooBig' ? t('tooBig') : String(x)))); bad.appendChild(ul); out.appendChild(bad); }
+    });
+    sub.dataset.default = '1'; box.appendChild(sub); box.appendChild(out);
+    const list = el('div'); box.appendChild(list); list.appendChild(el('p', 'desc', '…'));
+    const r = await window.fsapi.requests();
+    list.textContent = '';
+    if (!r || !r.ok) { list.appendChild(el('p', 'desc', t('offline'))); return; }
+    const intro = el('p', 'desc', r.admin ? t('requestsInfoAdmin') : t('requestsInfoUser')); box.insertBefore(intro, sub);
+    list.appendChild(el('h3', '', r.admin ? t('openRequests') : t('myRequests')));
+    if (!r.items.length) list.appendChild(el('p', 'desc', t('noRequests')));
+    r.items.forEach((x) => {
+      const card = el('div', 'req-card');
+      const head = el('div', 'req-head'); head.appendChild(el('b', '', x.title + ' · v' + x.version));
+      head.appendChild(el('span', 'pill st-' + x.status, x.status === 'approved' ? t('stApproved') : x.status === 'rejected' ? t('stRejected') : t('stPending'))); card.appendChild(head);
+      card.appendChild(el('div', 'req-meta', [x.category === 'media' ? t('media') : t('games'), x.author, x.size ? (x.size / 1024).toFixed(0) + ' kB' : '', new Date(x.at).toLocaleDateString(S.lang)].filter(Boolean).join(' · ')));
+      if (x.status === 'rejected') card.appendChild(el('div', 'req-note bad', '✕ ' + t('reasonLabel') + ': ' + (x.note || '–')));
+      if (x.status === 'approved') {
+        card.appendChild(el('div', 'req-note ok', '✓ ' + t('stApproved') + (x.note ? ' · ' + x.note : '')));
+        const act = el('div', 'req-actions'); act.appendChild(btn('btn', '🛍 ' + t('openInStore'), () => showPage('store'), 'setbody')); card.appendChild(act);
+      }
+      if (S.reqFocus && S.reqFocus === x.id) { card.classList.add('hl'); setTimeout(() => card.scrollIntoView({ block: 'center' }), 50); S.reqFocus = null; }
+      if (r.admin && x.status === 'pending') {
+        const act = el('div', 'req-actions'); const why = el('input'); why.placeholder = t('reason'); why.className = 'f'; why.dataset.group = 'setbody';
+        const ok = btn('btn', '✓ ' + t('approve'), async () => { ok.textContent = t('approving'); const d = await window.fsapi.requestDecide(x.id, 'approve'); if (d && d.ok) notify(I.cup, t('published'), d.title + ' · v' + d.version); else notify(I.upload, t('requestFailed'), (d && (d.errors ? d.errors.join('; ') : d.error)) || ''); renderSetBody(); }, 'setbody');
+        const no = btn('btn', '✕ ' + t('reject'), async () => { await window.fsapi.requestDecide(x.id, 'reject', why.value); renderSetBody(); }, 'setbody');
+        act.appendChild(ok); act.appendChild(no); act.appendChild(why); card.appendChild(act);
+      }
+      list.appendChild(card);
+    });
+    ensureFocus();
   }
 
   /* ---------- Bildschirmtastatur (Controller, Touch) ---------- */

@@ -70,7 +70,15 @@ async function fetchVerifiedAny(urls, size, sha256, onProgress) {
 
 async function catalog() {
   const cdn = await cdnJson('catalog.json');
-  if (cdn && cdn.length) return cdn.filter((r) => r.status === 'approved' || !r.status).map((r) => rowToGame(r, true));
+  if (cdn && cdn.length) {
+    const byId = new Map(cdn.filter((r) => r.status === 'approved' || !r.status).map((r) => [r.id, rowToGame(r, true)]));
+    // Ganz Neues (seit dem letzten Spiegeln) kommt direkt vom Server: winzige Abfrage, meist leer. So erscheint ein freigegebenes Spiel sofort.
+    try {
+      const newest = cdn.reduce((m, r) => (r.updated_at && r.updated_at > m ? r.updated_at : m), '');
+      if (newest) for (const r of await getJson('fs_games?select=*&status=eq.approved&updated_at=gt.' + encodeURIComponent(newest))) byId.set(r.id, rowToGame(r, false));
+    } catch (e) { /* Server pausiert oder offline: der gespiegelte Katalog reicht */ }
+    return [...byId.values()].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  }
   const rows = await getJson('fs_games?select=*&status=eq.approved&order=updated_at.desc');
   return rows.map((r) => rowToGame(r, false));
 }
@@ -78,9 +86,9 @@ async function catalog() {
 /** Lädt ein Spiel, prüft es und installiert es nach gamesDir/<id>. Ersetzt eine ältere Version. */
 async function install(id, gamesDir, tmpRoot, onProgress, opts) {
   opts = opts || {};
-  const cdn = await cdnJson('catalog.json');
-  let row = cdn ? cdn.find((r) => r.id === id && (r.status === 'approved' || !r.status)) : null;
-  if (!row) { const rows = await getJson('fs_games?select=*&status=eq.approved&id=eq.' + encodeURIComponent(id)); row = rows[0]; }
+  let row = null;
+  try { row = (await getJson('fs_games?select=*&status=eq.approved&id=eq.' + encodeURIComponent(id)))[0]; } catch (e) { /* Server nicht erreichbar: Katalog vom CDN */ }
+  if (!row) { const cdn = await cdnJson('catalog.json'); row = cdn ? cdn.find((r) => r.id === id && (r.status === 'approved' || !r.status)) : null; }
   if (!row) throw new Error('Spiel ist nicht im Store');
   const buf = await fetchVerifiedAny(urlsFor(row.package_path), Number(row.package_size), row.package_sha256, onProgress);
   fs.mkdirSync(tmpRoot, { recursive: true });

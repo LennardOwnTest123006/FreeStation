@@ -14,6 +14,7 @@ const account = require('./account');
 const media = require('./media');
 const system = require('./system');
 const pcscan = require('./pcscan');
+const requests = require('./requests');
 const remote = require('./remote');
 // Version dieses App-Pakets (nach einem Update die neue Version, nicht die installierte).
 const VERSION = require('../../package.json').version;
@@ -90,6 +91,41 @@ async function pcAutoScan() {
     if (fresh.length && win && !win.isDestroyed()) win.webContents.send('fs:pc-new', { names: fresh.map((g) => g.name).slice(0, 8), count: fresh.length, first: !(seen.size) });
   } catch (e) { /* kein Windows oder nichts gefunden */ }
 }
+
+/* ---------- Benachrichtigungen (Posteingang) ----------
+ * Quellen: Neuigkeiten (Datei news.json vom CDN, kostet den Server nichts), App-Updates (lokal), Anfragen und Ergebnisse (aus dem Konto).
+ * Gespeichert wird lokal in den Einstellungen; Gelesen-Zustand von Konto-Meldungen wird zusätzlich im Konto gemerkt. */
+const INBOX_MAX = 100;
+const inboxList = () => readSettings().inbox || [];
+const inboxUnread = () => inboxList().filter((x) => !x.read).length;
+function inboxAdd(items) {
+  const s = readSettings(); s.inbox = s.inbox || []; const have = new Set(s.inbox.map((x) => x.id)); const fresh = [];
+  for (const it of items) if (!have.has(it.id)) { s.inbox.unshift(Object.assign({ read: false }, it)); if (!it.read) fresh.push(it); }
+  s.inbox.sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))); s.inbox = s.inbox.slice(0, INBOX_MAX);
+  if (items.length) writeSettings(s);
+  return fresh;
+}
+function inboxEmit(fresh) { if (win && !win.isDestroyed()) win.webContents.send('fs:inbox', { unread: inboxUnread(), fresh: (fresh || []).slice(0, 3) }); }
+async function inboxSyncNews() {
+  try {
+    const news = await store.cdnJson('news.json'); if (!news) return;
+    const s = readSettings(), first = !s.inboxInit;
+    const fresh = inboxAdd(news.slice(0, 20).map((n) => ({ id: 'news-' + n.id, kind: 'news', title: n.title, body: n.text, url: n.url || null, at: n.date || new Date().toISOString(), read: first })));
+    if (first) { const s2 = readSettings(); s2.inboxInit = true; writeSettings(s2); }
+    if (fresh.length) inboxEmit(fresh);
+  } catch (e) { /* offline */ }
+}
+let srvUnreadSeen = -1;
+async function inboxSyncServer() {
+  const s = readSettings(); if (!s.account) return;
+  try {
+    const r = await account.api('notifs', { token: s.account.token });
+    const fresh = inboxAdd((r.items || []).map((x) => ({ id: 'srv-' + x.id, srv: x.id, kind: x.kind, title: x.title, body: x.body, ref: x.ref, at: x.at, read: !!x.read })));
+    srvUnreadSeen = r.unread || 0; if (fresh.length) inboxEmit(fresh); else inboxEmit();
+  } catch (e) { /* offline oder pausiert: später */ }
+}
+function inboxRefresh() { return Promise.all([inboxSyncNews(), inboxSyncServer()]).then(() => inboxEmit()); }
+
 /* ---------- Spiele aktuell halten und im Konto merken ----------
  * Beim Start (und alle 6 Stunden): installierte Store-Spiele auf die neueste Version bringen. Mit Konto zusätzlich alle Spiele laden,
  * die dort gemerkt sind (z. B. auf einem neuen PC). Die Liste der installierten Store-Spiele liegt im Konto (fs_accounts.installed_games). */
@@ -136,12 +172,12 @@ async function heartbeat() {
   const s = readSettings();
   if (!s.account || s.online === false) { lastPresence = null; return; }
   const game = currentGame && gameOpt(s, currentGame, 'online') !== false ? currentGame : null;
-  try { lastPresence = await account.api('presence', { token: s.account.token, game_id: game }); if (lastPresence && lastPresence.next) hbDelay = jitter(Math.max(300, Math.min(3600, lastPresence.next)) * 1000, 0.1); if (win && !win.isDestroyed()) win.webContents.send('fs:presence', lastPresence); } catch (e) { /* offline */ }
+  try { lastPresence = await account.api('presence', { token: s.account.token, game_id: game }); if (lastPresence && typeof lastPresence.unread === 'number' && lastPresence.unread !== srvUnreadSeen) inboxSyncServer(); if (lastPresence && lastPresence.next) hbDelay = jitter(Math.max(300, Math.min(3600, lastPresence.next)) * 1000, 0.1); if (win && !win.isDestroyed()) win.webContents.send('fs:presence', lastPresence); } catch (e) { /* offline */ }
 }
 async function downloadUpdate() {
   try {
     const r = await updater.download(VERSION, updatesDir(), (p) => { if (win && !win.isDestroyed()) win.webContents.send('fs:update-progress', p); });
-    if (r.ok) { updateReady = r.version; if (win && !win.isDestroyed()) win.webContents.send('fs:update-ready', r.version); }
+    if (r.ok) { updateReady = r.version; if (win && !win.isDestroyed()) win.webContents.send('fs:update-ready', r.version); inboxAdd([{ id: 'upd-' + r.version, kind: 'update', title: 'FreeStation ' + r.version, body: '', at: new Date().toISOString() }]); }
     return r;
   } catch (e) { return { ok: false, error: e.message }; }
 }
@@ -315,7 +351,7 @@ function createWindow() {
     },
   });
   Menu.setApplicationMenu(null);
-  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); startupUpdate(); setTimeout(autoUpdate, 30000 + Math.random() * 60000); setTimeout(() => { sync(true); heartbeat(); }, 2500 + Math.random() * 20000); setTimeout(() => manageGames(true), 5000 + Math.random() * 30000); setTimeout(pcAutoScan, 6000); setInterval(pcAutoScan, 12 * 3600000); setInterval(() => manageGames(false), 6 * 3600000); setInterval(() => sync(false), 20 * 60000); });
+  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); startupUpdate(); setTimeout(autoUpdate, 30000 + Math.random() * 60000); setTimeout(() => { sync(true); heartbeat(); }, 2500 + Math.random() * 20000); setTimeout(() => manageGames(true), 5000 + Math.random() * 30000); setTimeout(pcAutoScan, 6000); setInterval(pcAutoScan, 12 * 3600000); setTimeout(inboxRefresh, 12000 + Math.random() * 20000); setInterval(inboxRefresh, 6 * 3600000); setInterval(() => manageGames(false), 6 * 3600000); setInterval(() => sync(false), 20 * 60000); });
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -476,6 +512,37 @@ function setupIpc() {
     if (!app0) return { ok: false, error: 'notFound' };
     s.pcGames = (s.pcGames || []).filter((x) => x.id !== id); s.pcGames.push({ id, name: app0.name, lnk: app0.lnk, path: app0.path, scan: 'off', added: new Date().toISOString() });
     writeSettings(s); return { ok: true, games: await system.pcGames(s.pcGames) };
+  });
+  // Benachrichtigungen
+  ipcMain.handle('fs:inbox', () => ({ items: inboxList(), unread: inboxUnread() }));
+  ipcMain.handle('fs:inbox-refresh', async () => { await inboxRefresh(); return { items: inboxList(), unread: inboxUnread() }; });
+  ipcMain.handle('fs:inbox-read', (_e, ids) => {
+    const s = readSettings(), all = ids === 'all', set = new Set(Array.isArray(ids) ? ids : []);
+    const srv = [];
+    for (const it of s.inbox || []) if (!it.read && (all || set.has(it.id))) { it.read = true; if (it.srv) srv.push(it.srv); }
+    writeSettings(s);
+    if (s.account && srv.length) account.api('notifs_read', { token: s.account.token, ids: all ? null : srv }).catch(() => {});
+    inboxEmit(); return { unread: inboxUnread() };
+  });
+  // Anfragen zur Veröffentlichung (Spiele und Medien): Spieler senden, Admins prüfen
+  ipcMain.handle('fs:requests', async () => {
+    const s = readSettings(); if (!s.account) return { ok: false, error: 'not_logged_in' };
+    try { return { ok: true, admin: !!s.account.isAdmin, items: await requests.list(s.account.token) }; } catch (e) { return { ok: false, error: e.code || e.message }; }
+  });
+  ipcMain.handle('fs:request-submit', async () => {
+    const s = readSettings(); if (!s.account) return { ok: false, error: 'not_logged_in' };
+    const pick = await dialog.showOpenDialog(win, { title: 'FreeStation', properties: ['openDirectory', 'openFile'], filters: [{ name: 'FreeStation', extensions: ['fsgame', 'zip'] }] });
+    if (pick.canceled || !pick.filePaths[0]) return { canceled: true };
+    let dir = pick.filePaths[0], tmp = null;
+    try {
+      if (!fs.statSync(dir).isDirectory()) { tmp = fs.mkdtempSync(path.join(app.getPath('temp'), 'fs-submit-')); try { require('../shared/zip').readZip(fs.readFileSync(dir), tmp); } catch (e) { return { ok: false, errors: ['zip'] }; } dir = tmp; }
+      if (readSettings().defenderScan !== false) { const sc = await system.scan(dir); if (sc.result === 'threat') return { ok: false, errors: ['Virenscan: ' + (sc.threats || []).join(', ')] }; }
+      return await requests.submit(s.account.token, dir);
+    } catch (e) { return { ok: false, errors: [e.code || e.message] }; } finally { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }); }
+  });
+  ipcMain.handle('fs:request-decide', async (_e, id, decision, note) => {
+    const s = readSettings(); if (!s.account || !s.account.isAdmin) return { ok: false, error: 'not_admin' };
+    try { const r = await requests.decide(s.account.token, String(id), decision === 'approve' ? 'approve' : 'reject', note); if (r.ok) setTimeout(() => store.catalog().catch(() => {}), 500); return r; } catch (e) { return { ok: false, error: e.code || e.message }; }
   });
   ipcMain.handle('fs:pc-remove', (_e, id) => { const s = readSettings(); s.pcGames = (s.pcGames || []).filter((x) => x.id !== id); writeSettings(s); return { ok: true }; });
   ipcMain.handle('fs:pc-rename', (_e, id, name) => { const s = readSettings(); const g = (s.pcGames || []).find((x) => x.id === id); if (g && typeof name === 'string' && name.trim()) g.name = name.trim().slice(0, 40); writeSettings(s); return { ok: true }; });
