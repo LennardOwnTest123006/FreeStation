@@ -1,10 +1,11 @@
 'use strict';
-const { app, nativeTheme, BrowserWindow, ipcMain, protocol, dialog, Menu, session, shell, clipboard } = require('electron');
+const { app, nativeTheme, BrowserWindow, ipcMain, protocol, dialog, Menu, session, shell, clipboard, safeStorage } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const backup = require('./backup');
+const ac = require('../shared/anticheat');
 const { validateGame } = require('../shared/validate-game');
 const { locales, resolveLang, GAME_KEYS } = require('../shared/locales');
 const guides = require('../shared/guides');
@@ -20,6 +21,9 @@ const remote = require('./remote');
 // Version dieses App-Pakets (nach einem Update die neue Version, nicht die installierte).
 const VERSION = require('../../package.json').version;
 
+// Schutz: In der installierten App gibt es keine Entwicklerwerkzeuge und keine Debug-Schnittstelle (damit niemand Spielwerte von außen setzt).
+// Entwickler starten aus dem Quellcode (npm start) oder mit FS_DEV=1.
+if (app.isPackaged && !process.env.FS_DEV && process.argv.some((a) => /^--(remote-debugging|inspect|js-flags)/i.test(a))) app.exit(0);
 // Eigener Datenordner für Tests (FS_USER_DATA), sonst der normale Windows-Ordner (%APPDATA%\FreeStation).
 if (process.env.FS_USER_DATA) app.setPath('userData', process.env.FS_USER_DATA);
 
@@ -33,12 +37,47 @@ const DEFAULTS = { lang: 'system', sound: true, fullscreen: true, renderer: 'aut
   vibration: true, vibStrength: 'medium', uiHaptics: true, clock: 'system', autoUpdate: true, saves: {}, achievements: {}, stats: {},
   account: null, profile: { name: '' }, localScores: {}, deviceId: null, lbShare: true, lbSent: {}, lbCache: {}, lbLastUpload: 0, cloud: false, online: true, gameOpts: {}, saveTimes: {}, lastSync: null,
   volume: 0.8, audioOut: 'auto', tvMode: false, overscan: 0, inputMode: 'auto', oskLayout: 'auto', autostart: false, defenderScan: true, pcGames: [], remoteOn: false, webDark: 'dark' };
+/* ---------- Schutz vor Schummeln: signierte lokale Daten ----------
+ * Spielstände, Erfolge, Statistik und Punkte sind mit einem geheimen Schlüssel signiert (Windows: durch die Anmeldung des Benutzers geschützt, DPAPI).
+ * Wird die Einstellungsdatei von außen verändert, erkennt FreeStation das: die Punkte zählen dann nicht mehr für die Weltrangliste (siehe anticheat.js). */
+const SIGNED = ['saves', 'achievements', 'stats', 'saveTimes', 'localScores', 'lbSent'];
+const keyFile = () => path.join(app.getPath('userData'), 'fs.key');
+let sigKey = null, sigFresh = false, sigStat = null;
+function integrityKey() {
+  if (sigKey) return sigKey;
+  try {
+    const t = fs.readFileSync(keyFile(), 'utf8');
+    if (t.startsWith('e:') && safeStorage.isEncryptionAvailable()) sigKey = safeStorage.decryptString(Buffer.from(t.slice(2), 'base64'));
+    else if (t.startsWith('p:')) sigKey = t.slice(2);
+  } catch (e) { /* noch kein Schlüssel */ }
+  if (!sigKey) {
+    sigKey = crypto.randomBytes(32).toString('hex'); sigFresh = true;
+    try { fs.mkdirSync(path.dirname(keyFile()), { recursive: true }); fs.writeFileSync(keyFile(), safeStorage.isEncryptionAvailable() ? 'e:' + safeStorage.encryptString(sigKey).toString('base64') : 'p:' + sigKey, { mode: 0o600 }); } catch (e) { /* ohne Schlüsseldatei: nur diese Sitzung */ }
+  }
+  return sigKey;
+}
+const settingsStat = () => { try { const st = fs.statSync(settingsFile()); return st.mtimeMs + ':' + st.size; } catch (e) { return null; } };
+const sigOf = (s) => ac.hmac(integrityKey(), ac.canon(ac.pick(s, SIGNED)));
+function markTampered(s) {
+  s.integrity = 'modified';
+  for (const id of Object.keys(s.localScores || {})) if (Array.isArray(s.localScores[id])) s.localScores[id] = s.localScores[id].map((x) => Object.assign({}, x, { v: false }));
+  writeSettings(s); return s;
+}
 function readSettings() {
-  try { return Object.assign({}, DEFAULTS, JSON.parse(fs.readFileSync(settingsFile(), 'utf8'))); }
+  let obj;
+  try { obj = Object.assign({}, DEFAULTS, JSON.parse(fs.readFileSync(settingsFile(), 'utf8'))); }
   catch (e) { return Object.assign({}, DEFAULTS); }
+  const st = settingsStat();
+  if (st !== sigStat) { // die Datei stammt nicht von uns (oder erster Start): Signatur prüfen
+    integrityKey();
+    if (sigFresh) { sigFresh = false; writeSettings(obj); } // neuer Schlüssel (erster Start nach dem Update): bestehende Daten werden als echt übernommen und signiert
+    else if (!obj._sig || !ac.safeEqual(obj._sig, sigOf(obj))) obj = markTampered(obj);
+    else sigStat = st;
+  }
+  return obj;
 }
 function writeSettings(s) {
-  try { fs.mkdirSync(path.dirname(settingsFile()), { recursive: true }); fs.writeFileSync(settingsFile(), JSON.stringify(s, null, 1)); }
+  try { fs.mkdirSync(path.dirname(settingsFile()), { recursive: true }); s._sig = sigOf(s); fs.writeFileSync(settingsFile(), JSON.stringify(s, null, 1)); sigStat = settingsStat(); }
   catch (e) { console.error('Einstellungen nicht gespeichert:', e.message); }
 }
 // System-Sprache: die bevorzugten Windows-Sprachen der Reihe nach, die erste, die FreeStation kann.
@@ -122,16 +161,17 @@ function scheduleLb(ms) {
   lbTimer = setTimeout(lbUpload, jitter(ms || due, 0.1));
 }
 async function lbUpload() {
-  let s = readSettings(); if (s.lbShare === false) return;
+  let s = readSettings(); if (s.lbShare === false || s.integrity === 'modified') return;
   if (Date.now() - (s.lbLastUpload || 0) < 12 * 3600000) return scheduleLb();
   const entries = [];
   for (const [id, list] of Object.entries(s.localScores || {})) {
     if (!Array.isArray(list) || !list.length) continue;
-    const best = list[0].score; if ((s.lbSent || {})[id] === best) continue;
+    const top = list.find((x) => x.v); if (!top) continue; // nur echte Ergebnisse
+    const best = top.score; if ((s.lbSent || {})[id] === best) continue;
     const g = games.get(id), asc = !!(g && g.manifest && g.manifest.leaderboard && g.manifest.leaderboard.order === 'asc');
     const cut = s.lbCache && s.lbCache[id] && s.lbCache[id].r ? s.lbCache[id].r.cut : null;
     if (cut != null && (asc ? best > cut : best < cut)) { s.lbSent = s.lbSent || {}; s.lbSent[id] = best; continue; } // schlechter als Platz 100: nicht senden
-    entries.push({ g: id, s: best });
+    entries.push({ g: id, s: best, p: top.p || 0 });
   }
   if (!entries.length) { writeSettings(s); return; }
   const device = lbEnsureDevice(s);
@@ -208,7 +248,9 @@ async function manageGames(pull) {
     const done = [];
     for (const id of wanted) {
       const row = byId.get(id), local = games.get(id);
-      if (!row || (local && !semver.gt(row.version, local.manifest.version))) continue;
+      // Aktuelle Spiele ohne Prüf-Marke (vor diesem Update installiert oder selbst hinzugefügt) werden einmal neu aus dem Store geladen und geprüft
+      const marked = fs.existsSync(path.join(app.getPath('userData'), 'verified', id + '.json'));
+      if (!row || (local && marked && !semver.gt(row.version, local.manifest.version))) continue;
       try {
         const scan = s.defenderScan !== false ? (dir) => system.scan(dir) : null;
         await store.install(id, userGamesDir(), path.join(app.getPath('userData'), 'tmp'), () => {}, { scan });
@@ -226,7 +268,9 @@ function submitScore(id, score) {
     const g = games.get(id), asc = !!(g && g.manifest && g.manifest.leaderboard && g.manifest.leaderboard.order === 'asc');
     if (Number.isFinite(score) && score >= 0 && /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(id)) {
       s.localScores = s.localScores || {}; const list = s.localScores[id] || [];
-      list.push({ score: Math.round(score), at: Date.now() }); list.sort((a, b) => (asc ? a.score - b.score : b.score - a.score) || a.at - b.at);
+      const ctx = gameCtx && gameCtx.id === id ? gameCtx : null, secs = ctx ? (Date.now() - ctx.t0) / 1000 : 0;
+      const okv = !!ctx && ctx.verified && s.integrity !== 'modified' && ac.plausible(id, score, secs).ok; // nur echte, unveränderte Spiele mit passenden Werten zählen für die Weltrangliste
+      list.push({ score: Math.round(score), at: Date.now(), v: okv, p: Math.round(secs) }); list.sort((a, b) => (asc ? a.score - b.score : b.score - a.score) || a.at - b.at);
       s.localScores[id] = list.slice(0, 10); writeSettings(s);
     }
   } catch (e) { /* lokal ist nur ein Zusatz */ }
@@ -311,7 +355,13 @@ const GAME_CSP = "default-src 'self' data: blob:; script-src 'self' 'unsafe-inli
   "font-src 'self' data:; connect-src 'self' data: blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'";
 
 let win = null;
-let gameOpen = false;
+let gameOpen = false, gameCtx = null; // gameCtx: laufendes Spiel { id, t0, verified }
+/** Echt und unverändert? Mitgelieferte Spiele ja; Store-Spiele nur, wenn die Dateien noch genau der geprüften Prüfsumme entsprechen. */
+function gameVerified(id) {
+  const g = games.get(id); if (!g) return false;
+  if (g.source === 'bundled') return true;
+  try { const m = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'verified', id + '.json'), 'utf8')); return m.version === g.manifest.version && m.hash === ac.hashDir(g.dir); } catch (e) { return false; }
+}
 let escTimer = null;
 let games = new Map(); // id -> { dir, manifest, source }
 
@@ -418,11 +468,12 @@ function createWindow() {
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true,
+      contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, devTools: !app.isPackaged,
       backgroundThrottling: !settings.highPerf,
     },
   });
   Menu.setApplicationMenu(null);
+  if (app.isPackaged) win.webContents.on('devtools-opened', () => win.webContents.closeDevTools());
   win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); startupUpdate(); setTimeout(autoUpdate, 30000 + Math.random() * 60000); setTimeout(() => { sync(true); }, 2500 + Math.random() * 20000); setTimeout(() => manageGames(true), 5000 + Math.random() * 30000); setTimeout(() => scheduleLb(process.env.FS_TEST_LB ? 1000 : undefined), process.env.FS_TEST_LB ? 3000 : 60000 + Math.random() * 240000); setTimeout(autoBackup, 20000); setInterval(autoBackup, 6 * 3600000); setTimeout(pcAutoScan, 6000); setInterval(pcAutoScan, 12 * 3600000); setTimeout(inboxRefresh, 12000 + Math.random() * 20000); setInterval(inboxRefresh, 6 * 3600000); setInterval(() => manageGames(false), 6 * 3600000); setInterval(() => sync(false), 20 * 60000); });
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 
@@ -489,6 +540,7 @@ function setupIpc() {
   ipcMain.handle('fs:set-fullscreen', (_e, on) => { if (win) win.setFullScreen(!!on); return win ? win.isFullScreen() : false; });
   ipcMain.handle('fs:game-open', (_e, open, id) => {
     gameOpen = !!open; currentGame = open && typeof id === 'string' ? id : null;
+    gameCtx = currentGame && games.has(currentGame) ? { id: currentGame, t0: Date.now(), verified: gameVerified(currentGame) } : null;
     if (!gameOpen && escTimer) { clearTimeout(escTimer); escTimer = null; }
     heartbeat();
     if (!gameOpen) scheduleSync(500);
@@ -507,6 +559,7 @@ function setupIpc() {
   });
   // Erfolge: nur IDs, die das Spiel im Manifest angemeldet hat.
   ipcMain.handle('fs:award', (_e, id, ach) => {
+    if (!gameCtx || gameCtx.id !== id) return { ok: false }; // Erfolge nur, solange das Spiel wirklich läuft
     const g = games.get(id);
     if (!g || !Array.isArray(g.manifest.achievements) || !g.manifest.achievements.some((a) => a.id === ach)) return { ok: false };
     const s = readSettings(); const list = s.achievements[id] || (s.achievements[id] = []);
@@ -653,6 +706,8 @@ function setupIpc() {
   ipcMain.handle('fs:lb-share', (_e, on) => { const s = readSettings(); s.lbShare = !!on; writeSettings(s); if (on) scheduleLb(); return { ok: true, lbShare: s.lbShare }; });
   // Spiele oder Medien vorschlagen: ohne Konto über eine GitHub-Anfrage (kostenlos, die Admins bekommen die Meldung dort)
   ipcMain.handle('fs:open-issue', () => { shell.openExternal('https://github.com/LennardOwnTest123006/FreeStation/issues/new?labels=game-request&title=' + encodeURIComponent('Game request: ') + '&body=' + encodeURIComponent('Name:\nType (game or media):\nDownload link (.fsgame or repository):\nLicense (must be free):\n')); return true; });
+  // Wurden die lokalen Daten von außen verändert, gibt es nur diesen Weg zurück: Punkte der Weltrangliste neu beginnen
+  ipcMain.handle('fs:integrity-reset', () => { const s = readSettings(); s.localScores = {}; s.lbSent = {}; s.lbCache = {}; s.integrity = 'ok'; writeSettings(s); return { ok: true, settings: forRenderer(s) }; });
   ipcMain.handle('fs:pc-remove', (_e, id) => { const s = readSettings(); s.pcGames = (s.pcGames || []).filter((x) => x.id !== id); writeSettings(s); return { ok: true }; });
   ipcMain.handle('fs:pc-rename', (_e, id, name) => { const s = readSettings(); const g = (s.pcGames || []).find((x) => x.id === id); if (g && typeof name === 'string' && name.trim()) g.name = name.trim().slice(0, 40); writeSettings(s); return { ok: true }; });
   // TV-Modus: Oberfläche größer, passend zur Bildschirmhöhe (1080p → 1,2×; 720p bleibt 1×, sonst wird es zu eng).

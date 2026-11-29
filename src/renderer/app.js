@@ -1671,6 +1671,10 @@
     const pf = el('div', 'acc-form'); const pn = inputRow(pf, 'profName', t('displayName'), 'text'); pn.value = profName; pn.maxLength = 24;
     const ps = btn('btn small', t('saveName'), async () => { await window.fsapi.profileSet(pn.value); const fresh = await window.fsapi.boot(); S.settings = fresh.settings; notify(I.home, t('localProfile'), pn.value || t('guest')); renderAccount(); }, 'acc'); ps.style.justifySelf = 'start'; pf.appendChild(ps);
     pf.appendChild(el('div', 'acc-note', t('localProfileInfo'))); b.appendChild(pf);
+    if (S.settings.integrity === 'modified') {
+      const w = el('div', 'result bad'); w.appendChild(el('b', '', '⚠ ' + t('tamperTitle'))); w.appendChild(el('p', '', t('tamperText'))); b.appendChild(w);
+      b.appendChild(optRow(t('tamperReset'), '↺', async () => { const r = await window.fsapi.integrityReset(); S.settings = r.settings; notify(I.power, t('tamperReset'), ''); renderAccount(); }));
+    }
     if (S.account) {
       const c = el('div', 'acc-card');
       c.appendChild(el('div', 'acc-ava', S.account.displayName.charAt(0).toUpperCase()));

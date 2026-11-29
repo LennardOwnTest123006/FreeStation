@@ -11,6 +11,7 @@ const crypto = require('crypto');
 const cfg = require('../shared/store-config');
 const { readZip } = require('../shared/zip');
 const { validateGame } = require('../shared/validate-game');
+const ac = require('../shared/anticheat');
 
 const HEADERS = { apikey: cfg.anonKey, Authorization: 'Bearer ' + cfg.anonKey };
 const publicUrl = (p) => `${cfg.url}/storage/v1/object/public/${cfg.bucket}/${p.split('/').map(encodeURIComponent).join('/')}`;
@@ -110,6 +111,8 @@ async function install(id, gamesDir, tmpRoot, onProgress, opts) {
     if (fs.existsSync(target)) fs.renameSync(target, backup);
     try { fs.renameSync(tmp, target); } catch (e) { if (fs.existsSync(backup)) fs.renameSync(backup, target); throw e; }
     if (fs.existsSync(backup)) fs.rmSync(backup, { recursive: true, force: true });
+    // Prüfsumme der geprüften Dateien merken: später erkennt FreeStation, ob jemand das Spiel verändert hat (zählt dann nicht für die Weltrangliste)
+    try { const vdir = path.join(path.dirname(gamesDir), 'verified'); fs.mkdirSync(vdir, { recursive: true }); fs.writeFileSync(path.join(vdir, id + '.json'), JSON.stringify({ version: row.version, hash: ac.hashDir(target), at: new Date().toISOString() })); } catch (e) { /* dann zählt das Spiel nicht für die Rangliste */ }
   } finally { if (fs.existsSync(tmp)) fs.rmSync(tmp, { recursive: true, force: true }); }
   net.fetch(cfg.url + '/rest/v1/rpc/fs_count_download', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, HEADERS), body: JSON.stringify({ game: id }) }).catch(() => {});
   return row.version;

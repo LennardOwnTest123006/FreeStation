@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld('fsapi', {
   lbTop: (id) => ipcRenderer.invoke('fs:lb-top', id),
   lbShare: (on) => ipcRenderer.invoke('fs:lb-share', on),
   openIssue: () => ipcRenderer.invoke('fs:open-issue'),
+  integrityReset: () => ipcRenderer.invoke('fs:integrity-reset'),
   people: () => ipcRenderer.invoke('fs:people'),
   inbox: () => ipcRenderer.invoke('fs:inbox'),
   inboxRefresh: () => ipcRenderer.invoke('fs:inbox-refresh'),

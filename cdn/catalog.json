@@ -43,7 +43,11 @@
    "touch"
   ],
   "source_url": null,
-  "category": "game"
+  "category": "game",
+  "lb_min": 0,
+  "lb_max": 1000000,
+  "lb_rate": 800,
+  "lb_minsec": 10
  },
  {
   "id": "tile-2048",
@@ -89,7 +93,11 @@
    "touch"
   ],
   "source_url": null,
-  "category": "game"
+  "category": "game",
+  "lb_min": 4,
+  "lb_max": 3932156,
+  "lb_rate": 2000,
+  "lb_minsec": 15
  },
  {
   "id": "hop-isle",
@@ -136,7 +144,11 @@
    "touch"
   ],
   "source_url": null,
-  "category": "game"
+  "category": "game",
+  "lb_min": 100,
+  "lb_max": 1000000,
+  "lb_rate": 400,
+  "lb_minsec": 10
  },
  {
   "id": "prism-stack",
@@ -184,7 +196,11 @@
    "touch"
   ],
   "source_url": null,
-  "category": "game"
+  "category": "game",
+  "lb_min": 1,
+  "lb_max": 5000,
+  "lb_rate": 4,
+  "lb_minsec": 5
  },
  {
   "id": "pair-pop",
@@ -231,7 +247,11 @@
    "touch"
   ],
   "source_url": null,
-  "category": "game"
+  "category": "game",
+  "lb_min": 8,
+  "lb_max": 400,
+  "lb_rate": null,
+  "lb_minsec": 8
  },
  {
   "id": "orbit-breaker",
@@ -278,7 +298,11 @@
    "touch"
   ],
   "source_url": null,
-  "category": "game"
+  "category": "game",
+  "lb_min": 10,
+  "lb_max": 2000000,
+  "lb_rate": 600,
+  "lb_minsec": 10
  },
  {
   "id": "neon-snake",
@@ -324,7 +348,11 @@
    "mouse"
   ],
   "source_url": null,
-  "category": "game"
+  "category": "game",
+  "lb_min": 1,
+  "lb_max": 5000,
+  "lb_rate": 3,
+  "lb_minsec": 5
  },
  {
   "id": "vektor-run",
@@ -374,6 +402,10 @@
    "touch"
   ],
   "source_url": null,
-  "category": "game"
+  "category": "game",
+  "lb_min": 1,
+  "lb_max": 1000000,
+  "lb_rate": 500,
+  "lb_minsec": 10
  }
 ]

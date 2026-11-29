@@ -34,7 +34,7 @@ async function download(current, updatesDir, onProgress) {
   ofs.mkdirSync(updatesDir, { recursive: true });
   const file = 'app-' + rel.version + '.asar', tmp = path.join(updatesDir, file + '.download');
   ofs.writeFileSync(tmp, buf); ofs.renameSync(tmp, path.join(updatesDir, file));
-  ofs.writeFileSync(path.join(updatesDir, 'current.json'), JSON.stringify({ version: rel.version, file, sha256: rel.sha256, tries: 0, confirmed: false }));
+  ofs.writeFileSync(path.join(updatesDir, 'current.json'), JSON.stringify({ version: rel.version, file, sha256: rel.sha256, signature: rel.signature, tries: 0, confirmed: false }));
   for (const f of ofs.readdirSync(updatesDir)) if (/^app-.*\.asar$/.test(f) && f !== file) try { ofs.unlinkSync(path.join(updatesDir, f)); } catch (e) {}
   return { ok: true, version: rel.version };
 }
