@@ -80,7 +80,7 @@ async function sync(pull) {
   }
 }
 /* ---------- Spiele aktuell halten und im Konto merken ----------
- * Beim Start (und alle 30 Minuten): installierte Store-Spiele auf die neueste Version bringen. Mit Konto zusätzlich alle Spiele laden,
+ * Beim Start (und alle 6 Stunden): installierte Store-Spiele auf die neueste Version bringen. Mit Konto zusätzlich alle Spiele laden,
  * die dort gemerkt sind (z. B. auf einem neuen PC). Die Liste der installierten Store-Spiele liegt im Konto (fs_accounts.installed_games). */
 let gamesBusy = false;
 const storeInstalledIds = () => [...games].filter(([, g]) => g.source === 'user').map(([id]) => id);

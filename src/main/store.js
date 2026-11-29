@@ -16,13 +16,14 @@ const HEADERS = { apikey: cfg.anonKey, Authorization: 'Bearer ' + cfg.anonKey };
 const publicUrl = (p) => `${cfg.url}/storage/v1/object/public/${cfg.bucket}/${p.split('/').map(encodeURIComponent).join('/')}`;
 
 const CDN = cfg.cdn || [];
+let cdnBase = CDN[0]; // das CDN, das zuletzt geantwortet hat (Bilder kommen von demselben)
 const encPath = (p) => p.split('/').map(encodeURIComponent).join('/');
 /** Alle Adressen für eine Datei im Store: zuerst die kostenlosen CDNs, zuletzt der Store-Server. */
 const urlsFor = (p) => CDN.map((b) => b + '/' + encPath(p)).concat(publicUrl(p));
 /** Kleine JSON-Datei (Katalog, Updates) von den CDNs holen; null, wenn keins antwortet. */
 async function cdnJson(name) {
   for (const b of CDN) {
-    try { const r = await net.fetch(b + '/' + name, { signal: AbortSignal.timeout(8000) }); if (r.ok) { const j = await r.json(); if (Array.isArray(j)) return j; } } catch (e) { /* nächstes CDN */ }
+    try { const r = await net.fetch(b + '/' + name, { signal: AbortSignal.timeout(8000) }); if (r.ok) { const j = await r.json(); if (Array.isArray(j)) { cdnBase = b; return j; } } } catch (e) { /* nächstes CDN */ }
   }
   return null;
 }
@@ -50,7 +51,7 @@ async function fetchVerified(url, size, sha256, onProgress) {
 }
 
 function rowToGame(r, viaCdn) {
-  const pu = viaCdn && CDN.length ? (p) => CDN[0] + '/' + encPath(p) : publicUrl;
+  const pu = viaCdn && cdnBase ? (p) => cdnBase + '/' + encPath(p) : publicUrl;
   return {
     id: r.id, title: r.title, description: r.description, author: r.author, version: r.version, license: r.license,
     ageRating: r.age_rating, graphics: r.graphics, tags: r.tags || [], languages: r.languages || [], achievements: r.achievements,
