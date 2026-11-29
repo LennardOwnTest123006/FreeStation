@@ -29,3 +29,8 @@ ad/*.mp4
 # Moonlight wird im CI heruntergeladen (nur die README bleibt im Repo)
 vendor/moonlight/*
 !vendor/moonlight/README.txt
+
+ad/work/viral/rec_*/
+ad/work/viral/*.png
+ad/work/viral/*.wav
+ad/work/viral/*.mp4
