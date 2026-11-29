@@ -233,10 +233,45 @@ function startMenuApps() {
   for (const lnk of files) {
     let sc; try { sc = shell.readShortcutLink(lnk); } catch (e) { continue; }
     const target = sc && sc.target; if (!target || !/\.exe$/i.test(target) || !fs.existsSync(target)) continue;
-    const name = pcs.cleanName(path.basename(lnk)); const cls = pcs.classifyLink(name, target); if (cls === 'skip') continue;
+    const name = pcs.cleanName(path.basename(lnk)); let cls = pcs.classifyLink(name, target); if (cls === 'skip') continue;
+    // Kein Spiel am Namen erkannt: an den Dateien im Programmordner prüfen (Unity, Unreal, Steam-DLLs, Anti-Cheat …)
+    if (cls === 'app' && pcs.looksLikeGame(dirNames(path.dirname(target)), target)) cls = 'game';
     out.push({ id: 'lnk-' + crypto.createHash('sha1').update(lnk.toLowerCase()).digest('hex').slice(0, 10), kind: 'lnk', name, lnk, path: target, iconSource: target, image: null, installed: true, game: cls === 'game' });
   }
   return out;
+}
+
+const dirNames = (dir) => { try { return new Set(fs.readdirSync(dir).map((n) => n.toLowerCase())); } catch (e) { return new Set(); } };
+const SKIP_DIRS = /^(common files|windows.*|microsoft.*|internet explorer|reference assemblies|dotnet|windowsapps|modifiablewindowsapps|steam|steamlibrary|epic games launcher|launcher|epic online services|nvidia.*|amd|intel.*|realtek|java|git|nodejs|python.*|7-zip|vlc|obs.*|discord|google|mozilla.*|adobe.*|office.*|visual studio.*|msbuild|windows nt|uninstall information|packages|temp|\$recycle\.bin|system volume information|users|programdata)$/i;
+let folderCache = { at: 0, list: [] };
+/** Spiele in typischen Installationsordnern aller Laufwerke finden (Games, Program Files, XboxGames, Epic/GOG/EA/Riot/Ubisoft/Rockstar). Nur Ordner lesen, nichts ändern. */
+function scanGameFolders() {
+  if (!WIN) return [];
+  if (Date.now() - folderCache.at < 600000) return folderCache.list;
+  const roots = [];
+  for (const L of 'CDEFGHIJKLMNOPQRSTUVWXYZ') {
+    const d = L + ':\\'; if (!fs.existsSync(d)) continue;
+    for (const n of ['Games', 'Spiele', 'Juegos', 'Jeux', 'Program Files', 'Program Files (x86)', 'XboxGames', 'Epic Games', 'GOG Games', 'Riot Games', 'EA Games', 'Origin Games', 'Rockstar Games', 'Ubisoft', path.join('Ubisoft', 'Ubisoft Game Launcher', 'games'), 'Battle.net', 'Blizzard']) { const r = path.join(d, n); if (fs.existsSync(r)) roots.push(r); }
+  }
+  const out = [], seen = new Set();
+  for (const root of roots) {
+    let subs; try { subs = fs.readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory()).slice(0, 500); } catch (e) { continue; }
+    for (const sub of subs) {
+      if (SKIP_DIRS.test(sub.name)) continue;
+      const base = path.join(root, sub.name); if (/steamapps/i.test(base)) continue;
+      for (const dir of [base, path.join(base, 'Content')]) {
+        let ents; try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { continue; }
+        const names = new Set(ents.map((e) => e.name.toLowerCase()));
+        const files = ents.filter((e) => e.isFile() && /\.exe$/i.test(e.name)).slice(0, 40).map((e) => { let size = 0; try { size = fs.statSync(path.join(dir, e.name)).size; } catch (x) { /* egal */ } return { name: e.name, size }; });
+        const exe = pcs.pickMainExe(files, sub.name); if (!exe) continue;
+        const full = path.join(dir, exe); if (seen.has(full.toLowerCase()) || !pcs.looksLikeGame(names, full)) continue;
+        seen.add(full.toLowerCase());
+        out.push({ id: 'dir-' + crypto.createHash('sha1').update(full.toLowerCase()).digest('hex').slice(0, 10), kind: 'exe', name: pcs.cleanName(sub.name), path: full, iconSource: full, image: null, installed: true, auto: true });
+        break;
+      }
+    }
+  }
+  folderCache = { at: Date.now(), list: out }; return out;
 }
 
 /* ---------- Symbole der Programme: echtes Programm-Symbol statt Anfangsbuchstabe ---------- */
@@ -278,8 +313,8 @@ async function pcGames(custom) {
   for (const c of custom || []) if (c && (c.path || c.lnk)) mine.push({ id: c.id, kind: c.lnk ? 'lnk' : 'exe', name: pcs.cleanName(c.name), path: c.path, lnk: c.lnk || null, iconSource: c.path, image: c.image || null, installed: fs.existsSync(c.lnk || c.path), custom: true, scan: c.scan || null });
   const steam = (await steamGames()).map((g) => Object.assign(g, { art: 'cover' }));
   const menu = startMenuApps().filter((a) => a.game);
-  // Reihenfolge entscheidet bei Doppelten: eigene Einträge, dann Steam, Epic, bekannte Launcher, Startmenü
-  const list = pcs.dedupe([...mine, ...steam, ...epicGames(), ...launcherApps(), ...menu]);
+  // Reihenfolge entscheidet bei Doppelten: eigene Einträge, dann Steam, Epic, bekannte Launcher, Startmenü, Installationsordner
+  const list = pcs.dedupe([...mine, ...steam, ...epicGames(), ...launcherApps(), ...menu, ...scanGameFolders()]);
   const todo = list.filter((g) => !g.image && g.iconSource);
   for (let i = 0; i < todo.length; i += 4) await Promise.all(todo.slice(i, i + 4).map(async (g) => { const m = await iconFor(g.iconSource); if (m) { g.image = m.file; g.tint = m.tint; g.art = 'icon'; } }));
   for (const g of list) if (g.kind !== 'steam' && g.kind !== 'epic') g.name = pcs.cleanName(g.name);

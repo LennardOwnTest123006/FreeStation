@@ -39,7 +39,7 @@ function pickExeName(file, product, description) {
 
 const SKIP_LINK = /uninstall|deinstall|setup|install|updater?\b|update\b|redist|readme|help|manual|website|web site|support|documentation|license|crash|report|repair|settings|configur|steam support|release notes|changelog|verwalt|entfern/i;
 const LAUNCHER_ONLY = /^(steam|epic games launcher)$/i; // die Spiele darin werden einzeln gefunden
-const GAME_NAME = /minecraft|roblox|fortnite|valorant|league of legends|genshin|honkai|zenless|osu!?|terraria|stardew|among us|rocket league|apex legends|overwatch|diablo|world of warcraft|call of duty|counter-?strike|dota|fall guys|rust\b|grand theft auto|gta ?v?|cyberpunk|witcher|elden ring|battle\.net|ea app|origin|ubisoft connect|rockstar games launcher|gog galaxy|riot client|blender game|cities: skylines|hollow knight|celeste|factorio|satisfactory|no man'?s sky|the sims|assassin|far cry|forza|halo|age of empires|starcraft|hearthstone|warframe|path of exile|lost ark|destiny|rainbow six|pubg|vrchat|beat saber|lethal company|palworld|baldur|helldivers|team fortress|left 4 dead|portal|half-life|garry|valheim|raft|subnautica|ark:|7 days|project zomboid|cs2/i;
+const GAME_NAME = /minecraft|roblox|fortnite|valorant|league of legends|genshin|honkai|zenless|osu!?|terraria|stardew|among us|rocket league|apex legends|overwatch|diablo|world of warcraft|call of duty|counter-?strike|dota|fall guys|rust\b|grand theft auto|gta ?v?|cyberpunk|witcher|elden ring|blender game|cities: skylines|hollow knight|celeste|factorio|satisfactory|no man'?s sky|the sims|assassin|far cry|forza|halo|age of empires|starcraft|hearthstone|warframe|path of exile|lost ark|destiny|rainbow six|pubg|vrchat|beat saber|lethal company|palworld|baldur|helldivers|team fortress|left 4 dead|portal|half-life|garry|valheim|raft|subnautica|ark:|7 days|project zomboid|cs2/i;
 const GAME_PATH = /[\\/](steamapps|steamlibrary|epic games|gog games|gog galaxy[\\/]games|riot games|ubisoft|battle\.net|ea games|electronic arts|rockstar games|origin games|xboxgames|mojang|games)[\\/]/i;
 
 /** Ist dieses Startmenü-Programm ein Spiel oder ein Spiele-Launcher? */
@@ -58,4 +58,39 @@ function dedupe(list) {
   return out;
 }
 
-module.exports = { cleanName, pickExeName, classifyLink, dedupe, ALIAS };
+
+/* ---------- Spiele an ihren Dateien erkennen (ohne Namensliste): Engines, Steam-/Epic-Bibliotheken, Anti-Cheat ---------- */
+// Ein einziger dieser Hinweise reicht (Engines und Spiele-Dienste, die kein normales Programm mitbringt)
+const STRONG_FILES = new Set(['unityplayer.dll', 'gameassembly.dll', 'unitycrashhandler64.exe', 'unitycrashhandler32.exe', 'steam_api.dll', 'steam_api64.dll', 'steamclient64.dll', 'eossdk-win64-shipping.dll',
+  'galaxy.dll', 'galaxy64.dll', 'easyanticheat.exe', 'easyanticheat_eos_setup.exe', 'beclient.dll', 'beclient_x64.dll', 'ue4prereqsetup_x64.exe', 'ue5prereqsetup_x64.exe', 'data.win', 'game.pck',
+  'dxsetup.exe', 'physx3_x64.dll', 'physx3common_x64.dll', 'fmodstudio.dll', 'fmod64.dll', 'fmodex64.dll', 'nvngx_dlss.dll', 'amd_fidelityfx_dx12.dll', 'discord_game_sdk.dll', 'bink2w64.dll', 'binkw64.dll', 'oo2core_9_win64.dll', 'oo2core_8_win64.dll']);
+const STRONG_DIRS = new Set(['engine', 'il2cpp_data', 'easyanticheat', 'battleye', 'redist']);
+const WEAK_FILES = new Set(['openal32.dll', 'xinput1_3.dll', 'xinput1_4.dll', 'xinput9_1_0.dll', 'd3dcompiler_47.dll', 'd3dx9_43.dll', 'vulkan-1.dll', 'sdl2.dll', 'sdl3.dll', 'fmod.dll', 'libogg.dll', 'libvorbis.dll', 'libvorbisfile.dll', 'dinput8.dll', 'steam_appid.txt']);
+/** names: Namen (klein) der Dateien/Ordner im Programmordner. exePath: Pfad der .exe. */
+function looksLikeGame(names, exePath) {
+  const n = names instanceof Set ? names : new Set(names || []);
+  const p = String(exePath || '').toLowerCase();
+  if (/-win(64|32)-shipping\.exe$/.test(p) || /[\\/]binaries[\\/]win(64|32)[\\/]/.test(p)) return true; // Unreal Engine
+  for (const f of n) {
+    if (STRONG_FILES.has(f) || STRONG_DIRS.has(f)) return true;
+    if (/_data$/.test(f) && n.has('managed')) return true;            // Unity (Mono): <Spiel>_Data\Managed
+    if (/\.pck$/.test(f) || /\.pak$/.test(f)) return true;           // Godot / Unreal / Quake-Engines
+  }
+  let weak = 0; for (const f of n) if (WEAK_FILES.has(f)) weak++;
+  if (weak >= 2) return true;
+  for (const f of n) if (/_data$/.test(f)) { if (n.has('mono') || n.has('monobleedingedge') || n.has('mono-2.0-bdwgc.dll')) return true; }
+  return false;
+}
+
+const BAD_EXE = /unins|uninstall|setup|install|crash|report|redist|vcredist|vc_redist|dxsetup|dotnet|updater?|patcher|launcherhelper|helper|service|diagnos|notification|cef|webhelper|anticheat|easyanticheat|battleye|eac|ue4prereq|ue5prereq|handler|benchmark|editor|modtool|config|register|drm/i;
+/** Aus den .exe-Dateien eines Spielordners die richtige zum Starten wählen: passt zum Ordnernamen, sonst die größte. files: [{name, size}] */
+function pickMainExe(files, folderName) {
+  const exes = (files || []).filter((f) => /\.exe$/i.test(f.name) && !BAD_EXE.test(f.name));
+  if (!exes.length) return null;
+  const key = norm(folderName);
+  const byName = exes.find((f) => key && (norm(f.name.replace(/\.exe$/i, '')) === key || key.startsWith(norm(f.name.replace(/\.exe$/i, ''))) && norm(f.name).length >= 4));
+  if (byName) return byName.name;
+  return exes.slice().sort((a, b) => (b.size || 0) - (a.size || 0))[0].name;
+}
+
+module.exports = { cleanName, pickExeName, classifyLink, dedupe, looksLikeGame, pickMainExe, ALIAS };
