@@ -639,7 +639,7 @@
     if (s.room && !s.closedRoom) window.fsapi.mm('close', { room: s.room }).catch(() => {});
   }
   function netErr(s, reason) { if (s.dead) return; netEmit({ ev: 'state', state: 'error', reason }); netLeave(); }
-  function waitIce(pc) { return new Promise((res) => { if (pc.iceGatheringState === 'complete') return res(); const t = setTimeout(res, 4500); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); }); }
+  function waitIce(pc, ms) { return new Promise((res) => { if (pc.iceGatheringState === 'complete') return res(); const t = setTimeout(res, ms || 4500); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); }); }
   const netVerify = (pubHex, msg, sigHex) => window.fsapi.netVerify(pubHex, msg, sigHex).catch(() => false); // Ed25519 prüft der Hauptprozess (WebCrypto kann es in dieser Electron-Version noch nicht)
   async function netRecv(s, raw) {
     if (s.dead || typeof raw !== 'string' || raw.length > 400) return;
@@ -648,7 +648,7 @@
       if (s.peerPub || !/^[0-9a-f]{64}$/.test(m.pub || '')) return;
       const id = b2h(await crypto.subtle.digest('SHA-256', h2b(m.pub))).slice(0, 32);
       if (id !== m.id) return netErr(s, 'bad_peer');
-      s.peerPub = m.pub; s.peerId = id; clearTimeout(s.timer); s.closedRoom = true; window.fsapi.mm('close', { room: s.room }).catch(() => {});
+      s.peerPub = m.pub; s.peerId = id; clearTimeout(s.timer); s.closedRoom = true; if (s.role === 'host') window.fsapi.mm('close', { room: s.room }).catch(() => {});
       netEmit({ ev: 'state', state: 'connected', role: s.role });
     } else if (m.t === 'move' && s.peerPub) {
       const n = m.n | 0, c = m.c | 0, sig = String(m.s || '');
@@ -657,15 +657,27 @@
       s.log.push({ k: s.peerPub, n, c, s: sig }); netEmit({ ev: 'move', n, c });
     } else if (m.t === 'say' && s.peerPub) { netEmit({ ev: 'say', data: m.d }); }
   }
+  const RTC_CFG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
   async function netFind(gid) {
     netLeave();
     const id = await window.fsapi.netIdentity();
     const s = NET.s = { gid, id, log: [], room: null, role: null, pc: null, dc: null, peerPub: null, dead: false, open: false, closedRoom: false, timer: null };
     netEmit({ ev: 'state', state: 'searching' });
-    // Warteschlange: Ist der Server voll (busy) oder gerade nicht erreichbar, wartet die App automatisch (8 bis 60 Sekunden Pause, mit Zufallsanteil) und fragt wieder, bis zu 5 Minuten.
+    const arm = () => { s.timer = setTimeout(() => netErr(s, 'nat'), 25000); };   // nach dem Austausch muss die Verbindung in 25 Sekunden stehen
+    const bind = (dc) => { s.dc = dc; dc.onopen = () => { s.open = true; dc.send(JSON.stringify({ t: 'hello', pub: id.pub, id: id.id })); }; dc.onclose = () => { if (!s.dead && s.peerPub) { netEmit({ ev: 'state', state: 'closed' }); netLeave(); } }; dc.onmessage = (e) => netRecv(s, e.data); };
+    const mkPc = () => {
+      const pc = s.pc = new RTCPeerConnection(RTC_CFG);
+      pc.addEventListener('connectionstatechange', () => { if (s.dead || s.pc !== pc) return; if (pc.connectionState === 'failed') netErr(s, 'nat'); else if (pc.connectionState === 'disconnected' && s.peerPub) { netEmit({ ev: 'state', state: 'closed' }); netLeave(); } });
+      return pc;
+    };
+    // Angebot zuerst vorbereiten (lokal, ohne Server). Suche und Angebot gehen dann in EINEM Aufruf an den Server: ein Aufruf weniger je Partie, und der Raum ist sofort findbar.
+    let pc = mkPc(); bind(pc.createDataChannel('fs'));
+    await pc.setLocalDescription(await pc.createOffer()); await waitIce(pc, 2500); if (s.dead) return;
+    const offer = () => JSON.stringify(pc.localDescription);
+    // Warteschlange: Ist der Server voll (busy) oder nicht erreichbar, wartet die App automatisch (8 bis 60 Sekunden Pause, mit Zufallsanteil), bis zu 5 Minuten.
     let f = null; const q0 = Date.now();
     for (let tries = 0; ; tries++) {
-      f = await window.fsapi.mm('find', {}); if (s.dead) return;
+      f = await window.fsapi.mm('find', { offer: offer() }); if (s.dead) return;
       if (f && f.ok) break;
       if (f && f.error === 'too_many_attempts') return netErr(s, 'Too many tries, wait a few minutes.');
       if (Date.now() - q0 > 300000) return netErr(s, 'busy');
@@ -673,52 +685,31 @@
       netEmit({ ev: 'state', state: 'queued', wait, waited: Math.round((Date.now() - q0) / 1000), busy: !!(f && f.error === 'busy') });
       await sleep(wait * 1000); if (s.dead) return;
     }
-    s.room = f.room; s.role = f.role;
-    const pc = s.pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
-    pc.addEventListener('connectionstatechange', () => { if (s.dead) return; if (pc.connectionState === 'failed') netErr(s, 'nat'); else if (pc.connectionState === 'disconnected' && s.peerPub) { netEmit({ ev: 'state', state: 'closed' }); netLeave(); } });
-    const bind = (dc) => { s.dc = dc; dc.onopen = () => { s.open = true; dc.send(JSON.stringify({ t: 'hello', pub: id.pub, id: id.id })); }; dc.onclose = () => { if (!s.dead && s.peerPub) { netEmit({ ev: 'state', state: 'closed' }); netLeave(); } }; dc.onmessage = (e) => netRecv(s, e.data); };
-    const arm = () => { s.timer = setTimeout(() => netErr(s, 'nat'), 25000); };   // nach dem Austausch muss die Verbindung in 25 Sekunden stehen
     const asGuest = async (g) => {
-      s.room = g.room; s.role = 'guest'; netEmit({ ev: 'state', state: 'connecting' });
+      try { pc.close(); } catch (e) { /* schon zu */ }
+      pc = mkPc(); s.room = g.room; s.role = 'guest'; netEmit({ ev: 'state', state: 'connecting' });
       pc.addEventListener('datachannel', (e) => bind(e.channel));
       await pc.setRemoteDescription(JSON.parse(g.offer)); await pc.setLocalDescription(await pc.createAnswer()); await waitIce(pc); if (s.dead) return;
       await window.fsapi.mm('answer', { room: s.room, answer: JSON.stringify(pc.localDescription) }); arm();
     };
-    if (f.role === 'host') {
-      let hostPc = pc; bind(pc.createDataChannel('fs'));
-      await pc.setLocalDescription(await pc.createOffer()); await waitIce(pc); if (s.dead) return;
-      await window.fsapi.mm('offer', { room: s.room, offer: JSON.stringify(pc.localDescription) });
-      // Auf einen Gegner warten: Abfragen mit wachsender Pause (2 bis 5 Sekunden), höchstens 90 Sekunden.
-      // Suchen zwei gleichzeitig, sind beide zuerst Gastgeber: nach 6 bis 10 Sekunden einmal nachsehen, ob inzwischen ein Raum da ist.
-      const t0 = Date.now(); let wait = 3000, refind = Date.now() + 6000 + Math.random() * 4000;
-      while (!s.dead && Date.now() - t0 < 90000) {
-        await sleep(wait); wait = Math.min(8000, wait + 1000); if (s.dead) return;
-        const r = await window.fsapi.mm('poll', { room: s.room }); if (s.dead) return;
-        if (!r || !r.ok) return netErr(s, 'net');
-        if (r.answer) { netEmit({ ev: 'state', state: 'connecting' }); await pc.setRemoteDescription(JSON.parse(r.answer)); arm(); return; }
-        if (refind && Date.now() >= refind) {
-          refind = 0;
-          const g = await window.fsapi.mm('find', {}); if (s.dead) return;
-          if (g && g.ok && g.role === 'guest') {
-            // Anderen Raum gefunden: eigene Verbindung verwerfen und als Gast beitreten
-            try { pc.close(); } catch (e) { /* schon zu */ }
-            const pc2 = s.pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
-            return netJoin(s, pc2, g, bind, arm);
-          }
-          if (g && g.ok && g.role === 'host' && g.room !== s.room) { s.room = g.room; await window.fsapi.mm('offer', { room: s.room, offer: JSON.stringify(hostPc.localDescription) }); }
-        }
+    if (f.role === 'guest') return asGuest(f);
+    s.room = f.room; s.role = 'host';
+    // Auf einen Gegner warten: Abfragen mit wachsender Pause (3 bis 8 Sekunden), höchstens 90 Sekunden.
+    // Einmal nach 6 bis 10 Sekunden nachsehen, ob inzwischen ein anderer Raum da ist (falls zwei im selben Moment gesucht haben).
+    const t0 = Date.now(); let wait = 3000, refind = Date.now() + 6000 + Math.random() * 4000;
+    while (!s.dead && Date.now() - t0 < 90000) {
+      await sleep(wait); wait = Math.min(8000, wait + 1000); if (s.dead) return;
+      const r = await window.fsapi.mm('poll', { room: s.room }); if (s.dead) return;
+      if (!r || !r.ok) return netErr(s, 'net');
+      if (r.answer) { netEmit({ ev: 'state', state: 'connecting' }); await pc.setRemoteDescription(JSON.parse(r.answer)); arm(); return; }
+      if (refind && Date.now() >= refind) {
+        refind = 0;
+        const g = await window.fsapi.mm('find', { offer: offer() }); if (s.dead) return;
+        if (g && g.ok && g.role === 'guest') return asGuest(g);
+        if (g && g.ok && g.role === 'host') s.room = g.room;
       }
-      netErr(s, 'timeout');
-    } else {
-      await asGuest(f);
     }
-  }
-  async function netJoin(s, pc, g, bind, arm) {
-    s.room = g.room; s.role = 'guest'; netEmit({ ev: 'state', state: 'connecting' });
-    pc.addEventListener('connectionstatechange', () => { if (s.dead) return; if (pc.connectionState === 'failed') netErr(s, 'nat'); else if (pc.connectionState === 'disconnected' && s.peerPub) { netEmit({ ev: 'state', state: 'closed' }); netLeave(); } });
-    pc.addEventListener('datachannel', (e) => bind(e.channel));
-    await pc.setRemoteDescription(JSON.parse(g.offer)); await pc.setLocalDescription(await pc.createAnswer()); await waitIce(pc); if (s.dead) return;
-    await window.fsapi.mm('answer', { room: s.room, answer: JSON.stringify(pc.localDescription) }); arm();
+    netErr(s, 'timeout');
   }
   async function netMove(n, c) {
     const s = NET.s; if (!s || !s.dc || s.dc.readyState !== 'open' || !s.peerPub || !(n >= 1 && n <= 42 && c >= 0 && c <= 9)) return;

@@ -72,3 +72,9 @@ Alles, was lokal läuft oder vom CDN kommt: Spielen, installierte Spiele, Store-
 - **Warteschlange:** Mehr als 120 neue Suchen in 10 Sekunden (ca. 12 Partien/s) nimmt der Server nicht an und antwortet `busy`. Auch bei Netzausfall wartet die App automatisch (8 bis 60 s Pause mit Zufallsanteil, bis 5 Minuten) und zeigt „Du bist in der Warteschlange“. Getestet mit zwei Apps bei künstlich vollem Server: warten, dann verbinden, dann Partie.
 - **Reichweite (Schätzung, nicht gemessen):** ca. 5.000 bis 6.000 gleichzeitige Spieler (ca. 2.500 bis 3.000 Partien), ca. 20.000 bis 30.000 Partien/Tag im kostenlosen Tarif.
 - **Wecker:** Datenbank-Jobs (Statistik jede Minute, Wach-Job alle 6 h) und täglicher GitHub-Wecker (Spiele, Rangliste, Cloud-Sync, Server-Funktion).
+
+## Drop Four: maximal ausgereizt (Update 1.5.2)
+- **Weniger Aufrufe je Partie:** Suche und Angebot in einem Aufruf (`fs_mm_find` mit Angebot), nur der Gastgeber schließt den Raum. Je Partie jetzt ca. 6 bis 8 kleine Aufrufe statt 10 bis 12. Zwei, die im selben Moment suchen, verpassen sich nicht mehr.
+- **Schnellere Datenbank:** Räume und Zähler liegen in flüchtigen Tabellen ohne Schreibprotokoll (`UNLOGGED`) mit passenden Indizes. Inhalt ist nur kurzlebig und darf bei einem Neustart verloren gehen.
+- **Gemessen (echter Server, über Proxy):** 60 Partien in 5 Sekunden (216 Aufrufe, ca. 43 Aufrufe/s), 0 Fehler, Antwortzeit Median 0,3 s, 95 % unter 0,65 s. Darüber greift die Warteschlange (150 Suchen je 10 s ≈ 15 Partien/s).
+- **Reichweite (Schätzung aus diesen Werten, nicht über längere Zeit gemessen):** bei 5 Minuten je Partie ca. 4.000 laufende Partien gleichzeitig (ca. 8.000 Spieler); Datenverkehr reicht für ca. 1 Mio. Partien/Monat (ca. 30.000 bis 40.000 am Tag). Das ist die Grenze des kostenlosen Tarifs.

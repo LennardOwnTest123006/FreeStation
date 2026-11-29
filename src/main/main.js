@@ -860,7 +860,7 @@ function setupIpc() {
     if (!gameCtx || !['find', 'offer', 'answer', 'poll', 'close', 'report'].includes(op)) return { ok: false, error: 'bad' };
     a = a || {}; const device = netIdentity().id;
     try {
-      if (op === 'find') return await account.api('mm_find', { device, game: gameCtx.id });
+      if (op === 'find') return await account.api('mm_find', { device, game: gameCtx.id, offer: typeof a.offer === 'string' && a.offer.length <= 12000 ? a.offer : null });
       if (op === 'offer') return await account.api('mm_offer', { device, room: String(a.room), offer: String(a.offer || '') });
       if (op === 'answer') return await account.api('mm_answer', { device, room: String(a.room), answer: String(a.answer || '') });
       if (op === 'poll') return await account.api('mm_poll', { device, room: String(a.room) });
