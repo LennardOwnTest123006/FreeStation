@@ -49,7 +49,6 @@ jobs:
           name: FreeStation-Setup
           path: |
             dist/FreeStation-Setup.exe
-            dist/FreeStation-Setup.zip
       - name: Version lesen
         id: ver
         shell: bash
@@ -89,16 +88,15 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx electron-builder --mac dmg zip --x64 --arm64 --publish never
+      - run: npx electron-builder --mac dmg --x64 --arm64 --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - run: ls -la dist/*.dmg dist/*.zip
+      - run: ls -la dist/*.dmg
       - uses: actions/upload-artifact@v4
         with:
           name: FreeStation-Mac
           path: |
             dist/*.dmg
-            dist/*-mac-*.zip
 
   iso:
     # FreeStation OS: startfähiges Abbild (.iso) für USB-Stick oder VM. Debian-Live mit FreeStation im Vollbild (Konsolen-Modus). Nur bei einem Release.
@@ -149,7 +147,7 @@ jobs:
 
             | System | Download |
             |---|---|
-            | Windows | **FreeStation-Setup.zip** (unzip, run FreeStation-Setup.exe) or FreeStation-Setup.exe |
+            | Windows | **FreeStation-Setup.exe** (download and run) |
             | Linux | **FreeStation-…-linux-x86_64.AppImage** (make it executable, run it) or the **.deb** (Debian/Ubuntu: `sudo apt install ./FreeStation-….deb`) |
             | macOS | **FreeStation-…-mac-arm64.dmg** (Apple chip) or **-x64.dmg** (Intel). Not signed: first start with right click → Open |
             | Boot it (own system) | **FreeStation-OS-….iso**: write it to a USB stick (Rufus, balenaEtcher, `dd`) or open it in a VM, boot from it, FreeStation starts full screen. Nothing is installed; progress is kept with the sync code |

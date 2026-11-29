@@ -12,7 +12,7 @@ All downloads are on the [latest release](../../releases/latest):
 
 | System | File |
 |---|---|
-| **Windows** | **FreeStation-Setup.zip** (unzip, run **FreeStation-Setup.exe**) |
+| **Windows** | **FreeStation-Setup.exe** (download and run) |
 | **Linux** | **.AppImage** (make executable, run) or **.deb** (`sudo apt install ./FreeStation-….deb`) |
 | **macOS** | **.dmg** (Apple chip: `arm64`, Intel: `x64`). Not signed: first start with right click, Open |
 | **Boot it as its own system** | **FreeStation-OS-….iso**: write to a USB stick (Rufus, balenaEtcher, `dd`) or open in a VM, boot from it, FreeStation starts full screen with controller control. Nothing is installed; keep your progress with the cloud sync code |

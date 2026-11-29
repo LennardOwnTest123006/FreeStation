@@ -29,7 +29,7 @@ mit kleinen Akzenten in Orange, Lila und Grün.
 
 ## Download
 
-Alle Dateien stehen im [neuesten Release](../../releases/latest): **Windows** (FreeStation-Setup.zip), **Linux** (.AppImage oder .deb), **macOS** (.dmg, nicht signiert: erster Start per Rechtsklick, Öffnen) und **FreeStation-OS-….iso** zum Starten von USB-Stick oder in einer virtuellen Maschine (FreeStation startet im Vollbild, es wird nichts installiert; Fortschritt per Cloud-Sync-Code sichern). Windows hat die meisten Funktionen (PC-Spiele-Erkennung, PS Remote Play); unter Linux und macOS laufen Spiele, Store, Online-Spiel und Sync.
+Alle Dateien stehen im [neuesten Release](../../releases/latest): **Windows** (FreeStation-Setup.exe), **Linux** (.AppImage oder .deb), **macOS** (.dmg, nicht signiert: erster Start per Rechtsklick, Öffnen) und **FreeStation-OS-….iso** zum Starten von USB-Stick oder in einer virtuellen Maschine (FreeStation startet im Vollbild, es wird nichts installiert; Fortschritt per Cloud-Sync-Code sichern). Windows hat die meisten Funktionen (PC-Spiele-Erkennung, PS Remote Play); unter Linux und macOS laufen Spiele, Store, Online-Spiel und Sync.
 
 ## Starten
 
