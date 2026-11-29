@@ -27,5 +27,11 @@ Alles, was lokal läuft oder vom CDN kommt: Spielen, installierte Spiele, Store-
 2. Cloud-Spielstände nur auf Wunsch (spart pro Konto den größten Teil).
 3. Zweites kostenloses Backend (z. B. Cloudflare D1, 5 GB) für Konten: mehr Platz, aber ein größerer Umbau.
 
-## Wie viele können gleichzeitig online sein (App dauernd offen)?
-Mit Update 1.1.2: grob **100.000 bis 300.000** gleichzeitig, vorher nur etwa 20.000 bis 35.000. Grenze ist der Datenverkehr (ca. 4 Meldungen/s ≈ 2 GB/Monat für die Online-Meldungen allein) und danach die Datenbank-Größe. Die Zahl „wer ist online“ bleibt eine Schätzung (gezählt im Fenster passend zum Meldeintervall).
+## Endstand (Update 1.1.3): Rhythmus ist am Anschlag
+- **Im Leerlauf macht die App keinen einzigen Online-Aufruf.** Eine geöffnete, aber ruhende FreeStation kostet nichts. „Dauernd aktiv“ ist damit praktisch unbegrenzt.
+- **Beim Start genau ein Aufruf** (`fs_boot`): aufwecken, neue Spielstände, Bibliothek, Online-Meldung, ungelesene Benachrichtigungen. Vorher waren es vier bis fünf.
+- **Nur im Spiel** gibt es Online-Meldungen, alle 5 Minuten bis zu mehreren Stunden (vom Server je nach Andrang gestreckt, Ziel: alle Spieler zusammen ca. 4 Aufrufe/s).
+- Spielstände: beim Beenden eines Spiels und nur das, was sich geändert hat.
+- Typischer Tag eines Spielers: etwa 3 bis 6 Aufrufe, ca. 2 bis 5 kB Datenverkehr.
+
+**Grenze (kostenloser Tarif):** Datenverkehr ca. 5 GB/Monat ⇒ grob **40.000 bis 100.000 aktive Spieler pro Tag** mit Konto. Danach ist in diesem Aufbau nichts mehr herauszuholen; weiter geht es nur mit Pro oder einem zweiten Backend. Gleichzeitig spielende Spieler: je nach Andrang mehrere 100.000 (die Meldungen werden entsprechend gestreckt).

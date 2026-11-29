@@ -65,15 +65,23 @@ const gameOpt = (s, id, k) => ((s.gameOpts || {})[id] || {})[k];
 function touch(s, id) { s.saveTimes = s.saveTimes || {}; s.saveTimes[id] = new Date().toISOString(); }
 function scheduleSync(ms) { clearTimeout(syncTimer); syncTimer = setTimeout(() => sync(false), ms || 4000); }
 /** Cloud-Speicher: erst laden und zusammenführen (beim Anmelden/Start), dann alles hochladen. */
+let bootLibrary = null; // Liste der Store-Spiele im Konto, vom Start-Aufruf mitgebracht (spart einen zweiten Aufruf)
 async function sync(pull) {
   const s = readSettings();
   if (!s.account || s.cloud === false) return;
   try {
-    if (pull) { const r = await account.api('saves_get', { token: s.account.token, since: s.srvSyncAt || null }); account.mergeIntoLocal(s, r.saves); if (r.now) s.srvSyncAt = new Date(new Date(r.now).getTime() - 5000).toISOString(); }
-    // Nur Geändertes hochladen (spart Datenverkehr); beim Anmelden/Start (pull) alles abgleichen.
-    const all = account.collectLocal(s), since = s.lastSync ? new Date(s.lastSync).getTime() - 60000 : 0;
-    const list = pull || !since ? all : all.filter((x) => new Date(x.updated_at).getTime() >= since);
-    if (list.length || pull) await account.api('saves_put', { token: s.account.token, saves: list });
+    if (pull) {
+      // Beim Start/Anmelden ein einziger Aufruf: Spielstände (nur Neues), Bibliothek, Online-Meldung, ungelesene Benachrichtigungen
+      const r = await account.api('boot', { token: s.account.token, since: s.srvSyncAt || null, game: null });
+      account.mergeIntoLocal(s, r.saves || []); if (r.now) s.srvSyncAt = new Date(new Date(r.now).getTime() - 5000).toISOString();
+      bootLibrary = Array.isArray(r.games) ? r.games : null;
+      if (s.online !== false) { lastPresence = { ok: true, online: r.online, next: r.next, unread: r.unread }; if (r.next) hbNext = Math.max(900, Math.min(86400, r.next)); }
+      if (typeof r.unread === 'number' && r.unread !== srvUnreadSeen) inboxSyncServer();
+    }
+    // Nur Geändertes hochladen (spart Datenverkehr); beim ersten Mal auf diesem PC alles.
+    const all = account.collectLocal(s), since = s.lastSync && s.srvSyncAt ? new Date(s.lastSync).getTime() - 60000 : 0;
+    const list = !since ? all : all.filter((x) => new Date(x.updated_at).getTime() >= since);
+    if (list.length) await account.api('saves_put', { token: s.account.token, saves: list });
     s.lastSync = new Date().toISOString(); syncError = null; writeSettings(s);
     if (pull && win && !win.isDestroyed()) win.webContents.send('fs:synced', { settings: forRenderer(s) });
   } catch (e) {
@@ -143,7 +151,7 @@ async function manageGames(pull) {
     const byId = new Map(catalog.map((g) => [g.id, g]));
     const wanted = new Set(storeInstalledIds());
     if (pull && s.account && s.cloud !== false) {
-      try { const r = await account.api('library_get', { token: s.account.token }); for (const id of r.games || []) if (byId.has(id)) wanted.add(id); } catch (e) { /* ohne Konto-Liste weiter */ }
+      try { const list = bootLibrary || (await account.api('library_get', { token: s.account.token })).games; bootLibrary = null; for (const id of list || []) if (byId.has(id)) wanted.add(id); } catch (e) { /* ohne Konto-Liste weiter */ }
     }
     const done = [];
     for (const id of wanted) {
@@ -168,7 +176,9 @@ function submitScore(id, score) {
 let hbTimer = null, hbNext = 900; // Sekunden bis zur nächsten Online-Meldung im Leerlauf (der Server bestimmt es je nach Andrang, 15 Min. bis 24 Std.)
 const jitter = (ms, f) => Math.round(ms * (1 - f + Math.random() * 2 * f));
 async function heartbeat() {
-  clearTimeout(hbTimer); hbTimer = setTimeout(heartbeat, jitter((currentGame ? Math.max(300, hbNext / 3) : hbNext) * 1000, 0.1)); // im Spiel dreimal so oft wie im Leerlauf
+  // Nur im Spiel gibt es Online-Meldungen (alle paar Minuten, vom Server je nach Andrang gestreckt). Im Leerlauf macht die App keinen einzigen Aufruf.
+  clearTimeout(hbTimer); if (currentGame) hbTimer = setTimeout(heartbeat, jitter(Math.max(300, hbNext / 3) * 1000, 0.1));
+  if (!currentGame) return;
   const s = readSettings();
   if (!s.account || s.online === false) { lastPresence = null; return; }
   const game = currentGame && gameOpt(s, currentGame, 'online') !== false ? currentGame : null;
@@ -351,7 +361,7 @@ function createWindow() {
     },
   });
   Menu.setApplicationMenu(null);
-  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); startupUpdate(); setTimeout(autoUpdate, 30000 + Math.random() * 60000); setTimeout(() => { sync(true); heartbeat(); }, 2500 + Math.random() * 20000); setTimeout(() => manageGames(true), 5000 + Math.random() * 30000); setTimeout(pcAutoScan, 6000); setInterval(pcAutoScan, 12 * 3600000); setTimeout(inboxRefresh, 12000 + Math.random() * 20000); setInterval(inboxRefresh, 6 * 3600000); setInterval(() => manageGames(false), 6 * 3600000); setInterval(() => sync(false), 20 * 60000); });
+  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); startupUpdate(); setTimeout(autoUpdate, 30000 + Math.random() * 60000); setTimeout(() => { sync(true); }, 2500 + Math.random() * 20000); setTimeout(() => manageGames(true), 5000 + Math.random() * 30000); setTimeout(pcAutoScan, 6000); setInterval(pcAutoScan, 12 * 3600000); setTimeout(inboxRefresh, 12000 + Math.random() * 20000); setInterval(inboxRefresh, 6 * 3600000); setInterval(() => manageGames(false), 6 * 3600000); setInterval(() => sync(false), 20 * 60000); });
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -577,7 +587,7 @@ function setupIpc() {
   ipcMain.handle('fs:account', () => { const s = readSettings(); return { account: pubAccount(s), cloud: s.cloud !== false, online: s.online !== false, lastSync: s.lastSync, syncError, presence: lastPresence }; });
   async function signedIn(r) {
     const s = readSettings(); s.account = { token: r.token, username: r.account.username, displayName: r.account.displayName, isAdmin: r.account.isAdmin }; writeSettings(s);
-    await sync(true); heartbeat(); manageGames(true);
+    await sync(true); manageGames(true);
     const s2 = readSettings(); return { ok: true, account: pubAccount(s2), lastSync: s2.lastSync };
   }
   ipcMain.handle('fs:login', async (_e, username, password) => {
