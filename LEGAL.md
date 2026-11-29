@@ -2,18 +2,16 @@
 
 **Angaben gemäß § 5 DDG (Digitale-Dienste-Gesetz)**
 
-Lennard Pahl
-[Straße und Hausnummer]
-[PLZ] [Ort]
-Deutschland
+Lennard Pahl, Deutschland
 
 **Kontakt**
 E-Mail: lenny.to.p@proton.me
+Fehler, Rechtsverletzungen und Datenschutzfragen: bitte per E-Mail oder als Anfrage (Issue) im GitHub-Projekt.
 
 **Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV**
-Lennard Pahl, Anschrift wie oben
+Lennard Pahl, Kontakt wie oben
 
-**Hinweis:** Die Angaben in [eckigen Klammern] sind Platzhalter. Vor einer öffentlichen Veröffentlichung müssen sie durch eine ladungsfähige Anschrift ersetzt werden.
+**Hinweis:** FreeStation ist ein privates, nicht kommerzielles Projekt: kostenlos, ohne Werbung, ohne Verkäufe, ohne Tracking. Aus Datenschutzgründen steht hier keine Privatadresse.
 
 **EU-Streitschlichtung:** Wir sind nicht bereit oder verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen.
 
@@ -23,8 +21,9 @@ Lennard Pahl, Anschrift wie oben
 
 # Legal notice (English)
 
-Lennard Pahl, [street and number], [postcode] [city], Germany
+Lennard Pahl, Germany
 E-mail: lenny.to.p@proton.me
+FreeStation is a private, non-commercial project (free, no ads, no sales, no tracking). For privacy reasons no private postal address is published here.
 
 ---
 

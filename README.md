@@ -75,7 +75,7 @@ GitHub Actions builds the Windows setup on every push. A commit message with `[r
 
 - Name and logo are original. No Sony or Microsoft logos, icons, fonts or images are used. FreeStation cannot be installed on a PlayStation or Xbox.
 - Translations were written by an AI and should be reviewed by native speakers.
-- Legal notice: Lennard Pahl, lenny.to.p@proton.me (postal address: see LEGAL.md, placeholders must be filled in before a public launch).
+- Legal notice: Lennard Pahl, lenny.to.p@proton.me (private non-commercial project, see LEGAL.md).
 
 ## License and credits
 

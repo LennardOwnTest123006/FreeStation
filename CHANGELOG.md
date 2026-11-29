@@ -1,5 +1,8 @@
 # FreeStation: Änderungen
 
+## 1.5.3
+- Impressum ohne Privatadresse (privates, nicht kommerzielles Projekt).
+
 ## 1.5.2
 - Drop Four (Online): schnellere Spielersuche, weniger Server-Aufrufe, Warteschlange wenn der Server voll ist.
 
