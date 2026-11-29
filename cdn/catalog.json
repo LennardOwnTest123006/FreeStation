@@ -1,5 +1,57 @@
 [
  {
+  "id": "drop-four",
+  "title": "Drop Four",
+  "description": {
+   "de": "Wirf Steine ein und verbinde vier in einer Reihe. Online gegen andere, gegen den Computer oder zu zweit an einem PC.",
+   "en": "Drop discs and connect four in a row. Play online against another player, against the computer, or with a friend on one PC."
+  },
+  "author": "Lennard Pahl (FreeStation)",
+  "version": "1.0.0",
+  "license": "CC-BY-NC-4.0",
+  "age_rating": 0,
+  "graphics": {
+   "api": "dom",
+   "dimensions": "2d"
+  },
+  "tags": [
+   "board",
+   "online",
+   "multiplayer"
+  ],
+  "languages": [
+   "all"
+  ],
+  "achievements": 3,
+  "package_path": "games/drop-four/1.0.0/drop-four-1.0.0.fsgame",
+  "package_sha256": "34a10eda81534e64086c26ffbb86302c1966534b1fae561d4e055639901e9640",
+  "package_size": 15709,
+  "icon_path": "games/drop-four/1.0.0/icon.svg",
+  "banner_path": "games/drop-four/1.0.0/banner.svg",
+  "logo_path": "games/drop-four/1.0.0/logo.svg",
+  "downloads": 0,
+  "status": "approved",
+  "created_at": "2026-11-29T10:06:57.621889+00:00",
+  "updated_at": "2026-11-29T10:06:57.532+00:00",
+  "leaderboard_order": "desc",
+  "platforms": [
+   "desktop",
+   "mobile"
+  ],
+  "controls": [
+   "gamepad",
+   "keyboard",
+   "mouse",
+   "touch"
+  ],
+  "source_url": null,
+  "category": "game",
+  "lb_min": null,
+  "lb_max": null,
+  "lb_rate": null,
+  "lb_minsec": null
+ },
+ {
   "id": "hextris",
   "title": "Hextris",
   "description": {

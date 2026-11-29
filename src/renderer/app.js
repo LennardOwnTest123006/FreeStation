@@ -640,9 +640,7 @@
   }
   function netErr(s, reason) { if (s.dead) return; netEmit({ ev: 'state', state: 'error', reason }); netLeave(); }
   function waitIce(pc) { return new Promise((res) => { if (pc.iceGatheringState === 'complete') return res(); const t = setTimeout(res, 4500); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); }); }
-  async function netVerify(pubHex, msg, sigHex) {
-    try { const k = await crypto.subtle.importKey('raw', h2b(pubHex), { name: 'Ed25519' }, false, ['verify']); return await crypto.subtle.verify('Ed25519', k, h2b(sigHex), new TextEncoder().encode(msg)); } catch (e) { return false; }
-  }
+  const netVerify = (pubHex, msg, sigHex) => window.fsapi.netVerify(pubHex, msg, sigHex).catch(() => false); // Ed25519 prüft der Hauptprozess (WebCrypto kann es in dieser Electron-Version noch nicht)
   async function netRecv(s, raw) {
     if (s.dead || typeof raw !== 'string' || raw.length > 400) return;
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
@@ -671,25 +669,47 @@
     pc.addEventListener('connectionstatechange', () => { if (s.dead) return; if (pc.connectionState === 'failed') netErr(s, 'nat'); else if (pc.connectionState === 'disconnected' && s.peerPub) { netEmit({ ev: 'state', state: 'closed' }); netLeave(); } });
     const bind = (dc) => { s.dc = dc; dc.onopen = () => { s.open = true; dc.send(JSON.stringify({ t: 'hello', pub: id.pub, id: id.id })); }; dc.onclose = () => { if (!s.dead && s.peerPub) { netEmit({ ev: 'state', state: 'closed' }); netLeave(); } }; dc.onmessage = (e) => netRecv(s, e.data); };
     const arm = () => { s.timer = setTimeout(() => netErr(s, 'nat'), 25000); };   // nach dem Austausch muss die Verbindung in 25 Sekunden stehen
+    const asGuest = async (g) => {
+      s.room = g.room; s.role = 'guest'; netEmit({ ev: 'state', state: 'connecting' });
+      pc.addEventListener('datachannel', (e) => bind(e.channel));
+      await pc.setRemoteDescription(JSON.parse(g.offer)); await pc.setLocalDescription(await pc.createAnswer()); await waitIce(pc); if (s.dead) return;
+      await window.fsapi.mm('answer', { room: s.room, answer: JSON.stringify(pc.localDescription) }); arm();
+    };
     if (f.role === 'host') {
-      bind(pc.createDataChannel('fs'));
+      let hostPc = pc; bind(pc.createDataChannel('fs'));
       await pc.setLocalDescription(await pc.createOffer()); await waitIce(pc); if (s.dead) return;
       await window.fsapi.mm('offer', { room: s.room, offer: JSON.stringify(pc.localDescription) });
-      // Auf einen Gegner warten: Abfragen mit wachsender Pause (2 bis 5 Sekunden), höchstens 90 Sekunden
-      const t0 = Date.now(); let wait = 2000;
+      // Auf einen Gegner warten: Abfragen mit wachsender Pause (2 bis 5 Sekunden), höchstens 90 Sekunden.
+      // Suchen zwei gleichzeitig, sind beide zuerst Gastgeber: nach 6 bis 10 Sekunden einmal nachsehen, ob inzwischen ein Raum da ist.
+      const t0 = Date.now(); let wait = 2000, refind = Date.now() + 6000 + Math.random() * 4000;
       while (!s.dead && Date.now() - t0 < 90000) {
         await sleep(wait); wait = Math.min(5000, wait + 500); if (s.dead) return;
         const r = await window.fsapi.mm('poll', { room: s.room }); if (s.dead) return;
         if (!r || !r.ok) return netErr(s, 'net');
         if (r.answer) { netEmit({ ev: 'state', state: 'connecting' }); await pc.setRemoteDescription(JSON.parse(r.answer)); arm(); return; }
+        if (refind && Date.now() >= refind) {
+          refind = 0;
+          const g = await window.fsapi.mm('find', {}); if (s.dead) return;
+          if (g && g.ok && g.role === 'guest') {
+            // Anderen Raum gefunden: eigene Verbindung verwerfen und als Gast beitreten
+            try { pc.close(); } catch (e) { /* schon zu */ }
+            const pc2 = s.pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+            return netJoin(s, pc2, g, bind, arm);
+          }
+          if (g && g.ok && g.role === 'host' && g.room !== s.room) { s.room = g.room; await window.fsapi.mm('offer', { room: s.room, offer: JSON.stringify(hostPc.localDescription) }); }
+        }
       }
       netErr(s, 'timeout');
     } else {
-      netEmit({ ev: 'state', state: 'connecting' });
-      pc.addEventListener('datachannel', (e) => bind(e.channel));
-      await pc.setRemoteDescription(JSON.parse(f.offer)); await pc.setLocalDescription(await pc.createAnswer()); await waitIce(pc); if (s.dead) return;
-      await window.fsapi.mm('answer', { room: s.room, answer: JSON.stringify(pc.localDescription) }); arm();
+      await asGuest(f);
     }
+  }
+  async function netJoin(s, pc, g, bind, arm) {
+    s.room = g.room; s.role = 'guest'; netEmit({ ev: 'state', state: 'connecting' });
+    pc.addEventListener('connectionstatechange', () => { if (s.dead) return; if (pc.connectionState === 'failed') netErr(s, 'nat'); else if (pc.connectionState === 'disconnected' && s.peerPub) { netEmit({ ev: 'state', state: 'closed' }); netLeave(); } });
+    pc.addEventListener('datachannel', (e) => bind(e.channel));
+    await pc.setRemoteDescription(JSON.parse(g.offer)); await pc.setLocalDescription(await pc.createAnswer()); await waitIce(pc); if (s.dead) return;
+    await window.fsapi.mm('answer', { room: s.room, answer: JSON.stringify(pc.localDescription) }); arm();
   }
   async function netMove(n, c) {
     const s = NET.s; if (!s || !s.dc || s.dc.readyState !== 'open' || !s.peerPub || !(n >= 1 && n <= 42 && c >= 0 && c <= 9)) return;

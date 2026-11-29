@@ -830,6 +830,10 @@ function setupIpc() {
     if (typeof msg !== 'string' || !/^fs4\|[0-9a-f-]{36}\|\d{1,2}\|\d$/.test(msg) || !gameCtx) return null; // nur Züge, nur während ein Spiel läuft
     return crypto.sign(null, Buffer.from(msg), netIdentity().priv).toString('hex');
   });
+  ipcMain.handle('fs:net-verify', (_e, pub, msg, sig) => {
+    if (!/^[0-9a-f]{64}$/.test(pub || '') || !/^[0-9a-f]{128}$/.test(sig || '') || typeof msg !== 'string' || !/^fs4\|[0-9a-f-]{36}\|\d{1,2}\|\d$/.test(msg)) return false;
+    try { const key = crypto.createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(pub, 'hex')]), format: 'der', type: 'spki' }); return crypto.verify(null, Buffer.from(msg), key, Buffer.from(sig, 'hex')); } catch (e) { return false; }
+  });
   ipcMain.handle('fs:mm', async (_e, op, a) => {
     if (!gameCtx || !['find', 'offer', 'answer', 'poll', 'close', 'report'].includes(op)) return { ok: false, error: 'bad' };
     a = a || {}; const device = netIdentity().id;
