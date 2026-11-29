@@ -11,7 +11,8 @@ mit kleinen Akzenten in Orange, Lila und Grün.
   Ein Spiel ist vorinstalliert (Hop Isle), 9 Spiele gibt es im Store, alle komplett selbst geschrieben.
 - **Windows.** Am PC als App im Vollbild (kein Betriebssystem-Wechsel), am Handy als App mit Touch-Steuerung.
 - **Offline:** ohne Internet ist der Store ausgeblendet, installierte Spiele laufen weiter.
-- **PC-Spiele:** Steam, Epic und Minecraft Launcher werden automatisch gefunden. Eigene `.exe` hinzufügen oder einen ganzen Spiele-Ordner vom Laptop / USB-Stick übernehmen.
+- **PC-Spiele:** Es werden nur Spiele angezeigt (Steam, Epic, Roblox, Minecraft und andere), mit Suche. Sie starten als eigenes Programm; FreeStation kommt zurück, wenn du sie schließt.
+- **PC-Spiele streamen:** PC-Spiele > *PC-Spiele streamen*: Installiere Sunshine (oder NVIDIA GameStream) auf deinem Spiele-PC, gib seine Adresse ein, koppel einmal. Seine Spiele werden mit Moonlight (im Windows-Setup enthalten) nach FreeStation übertragen.
 - **Virenscan:** jedes geladene oder hinzugefügte Spiel wird vorher mit Microsoft Defender geprüft. Scanner können sich irren (Fehlalarm), deshalb warnt FreeStation und du entscheidest.
 - **Steuerung** per Controller, Tastatur, Maus oder Touch. **Einführung** mit Auswahl der Steuerung (automatisch erkannt).
   **Bildschirmtastatur** (QWERTZ/QWERTY/AZERTY wie das System) öffnet sich bei Textfeldern automatisch, wenn du mit Controller spielst.

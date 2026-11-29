@@ -3,7 +3,7 @@ const { app, nativeTheme, BrowserWindow, ipcMain, protocol, dialog, Menu, sessio
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 const backup = require('./backup');
 const cloudsync = require('./cloudsync');
 const ac = require('../shared/anticheat');
@@ -19,6 +19,7 @@ const system = require('./system');
 const pcscan = require('./pcscan');
 const requests = require('./requests');
 const modsLib = require('./mods');
+const streamLib = require('./stream');
 const remote = require('./remote');
 // Version dieses App-Pakets (nach einem Update die neue Version, nicht die installierte).
 const VERSION = require('../../package.json').version;
@@ -859,6 +860,32 @@ function setupIpc() {
   });
   ipcMain.handle('fs:mod-remove', (_e, id) => { if (typeof id === 'string' && modsLib.ID_RE.test(id)) { fs.rmSync(path.join(modsDir(), id), { recursive: true, force: true }); const s = readSettings(); if (s.activeMod === id) { s.activeMod = null; writeSettings(s); } } return modState(); });
   ipcMain.handle('fs:mods-folder', () => { fs.mkdirSync(modsDir(), { recursive: true }); shell.openPath(modsDir()); return true; });
+  // PC-Streaming (Moonlight): Spiele laufen auf dem Spiele-PC und werden nach FreeStation übertragen
+  const findMoonlight = () => {
+    const s = readSettings(), pf = process.env.ProgramFiles || 'C:\\Program Files', pf86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+    const c = [s.moonlightPath, process.resourcesPath && path.join(process.resourcesPath, 'moonlight', 'Moonlight.exe'), path.join(pf, 'Moonlight Game Streaming', 'Moonlight.exe'), path.join(pf86, 'Moonlight Game Streaming', 'Moonlight.exe')];
+    return c.find((f) => f && fs.existsSync(f)) || null;
+  };
+  const mlRun = (args, ms) => new Promise((resolve) => { const exe = findMoonlight(); if (!exe) return resolve({ ok: false, error: 'notFound', out: '' }); execFile(exe, args, { windowsHide: true, timeout: ms || 20000, encoding: 'utf8' }, (err, so, se) => resolve({ ok: !err, out: String(so || '') + '\n' + String(se || ''), error: err ? (err.killed ? 'timeout' : 'failed') : null })); });
+  ipcMain.handle('fs:ml-status', () => { const s = readSettings(); return { found: !!findMoonlight(), host: s.mlHost || '' }; });
+  ipcMain.handle('fs:ml-host', (_e, h) => { const s = readSettings(); const v = String(h || '').trim(); if (v && !streamLib.validHost(v)) return { ok: false, error: 'host' }; s.mlHost = v; writeSettings(s); return { ok: true, host: v }; });
+  ipcMain.handle('fs:ml-list', async () => { const s = readSettings(); if (!s.mlHost) return { ok: false, error: 'host' }; const r = await mlRun(['list', s.mlHost], 25000); if (r.error === 'notFound') return r; const list = streamLib.parseList(r.out); return { ok: list.length > 0, apps: list, error: list.length ? null : (r.error || 'empty') }; });
+  ipcMain.handle('fs:ml-pair', () => new Promise((resolve) => {
+    const s = readSettings(), exe = findMoonlight(); if (!exe) return resolve({ ok: false, error: 'notFound' }); if (!s.mlHost) return resolve({ ok: false, error: 'host' });
+    let buf = '', done = false, child;
+    try { child = spawn(exe, ['pair', s.mlHost], { windowsHide: true }); } catch (e) { return resolve({ ok: false, error: 'failed' }); }
+    const onData = (d) => { buf += String(d); const pin = streamLib.parsePin(buf); if (pin && !done) { done = true; resolve({ ok: true, pin }); } };
+    child.stdout.on('data', onData); child.stderr.on('data', onData);
+    child.once('exit', (code) => { if (!done) { done = true; resolve({ ok: false, error: 'failed' }); } if (win && !win.isDestroyed()) win.webContents.send('fs:ml-pair-done', { ok: code === 0 }); });
+    setTimeout(() => { if (!done) { done = true; resolve({ ok: false, error: 'timeout' }); } try { child.kill(); } catch (e) { /* schon beendet */ } }, 120000);
+  }));
+  ipcMain.handle('fs:ml-stream', (_e, appName) => new Promise((resolve) => {
+    const s = readSettings(), exe = findMoonlight(); if (!exe) return resolve({ ok: false, error: 'notFound' }); if (!s.mlHost || !streamLib.validApp(appName)) return resolve({ ok: false, error: 'bad' });
+    let child; try { child = spawn(exe, ['stream', s.mlHost, appName, '--display-mode', 'fullscreen', '--quit-after'], { detached: true, stdio: 'ignore', windowsHide: false }); } catch (e) { return resolve({ ok: false, error: 'failed' }); }
+    child.once('error', () => resolve({ ok: false, error: 'failed' }));
+    child.once('spawn', () => { if (win) { if (win.isFullScreen()) win.setFullScreen(false); win.minimize(); } resolve({ ok: true }); });
+    child.once('exit', () => { if (win && !win.isDestroyed()) { win.restore(); win.focus(); if (readSettings().fullscreen) win.setFullScreen(true); } });
+  }));
   ipcMain.handle('fs:ban-status', async () => { const s = readSettings(); if (s.ban || (s.appeal && s.appeal.status === 'pending')) { const r = await lbStatusCheck(); if (r) return r; } return { ban: s.ban, appeal: s.appeal }; });
   ipcMain.handle('fs:appeal-send', async (_e, text) => {
     const s = readSettings(); if (!/^[0-9a-f]{32}$/.test(s.deviceId || '')) return { ok: false, error: 'bad' };

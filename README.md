@@ -25,6 +25,7 @@ FreeStation installs the newest version by itself and keeps itself up to date. W
 - **Games:** free, **no ads, no real-money purchases**, controller support required (`controls` must include `gamepad`).
 - **Media:** the one exception: services like **YouTube** may show ads or offer a premium plan, because they are not games.
 - **PC games:** only games are listed (Steam, Epic, Roblox, Minecraft and others), with a search. They start as their own program; FreeStation comes back when you close them.
+- **Stream PC games:** PC games > *Stream PC games*: install Sunshine (or NVIDIA GameStream) on your gaming PC, enter its address, pair once. Its games are streamed to FreeStation with Moonlight (shipped with the Windows setup).
 - **Mods:** change the look (background image, accent color) under Settings → Mods. Mods contain only data, never program code.
 
 ## Features

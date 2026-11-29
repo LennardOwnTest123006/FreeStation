@@ -1,5 +1,9 @@
 # FreeStation: Änderungen
 
+## 1.7.0
+- PC-Streaming: Spiele laufen auf deinem Spiele-PC (Sunshine oder NVIDIA GameStream) und werden mit Moonlight nach FreeStation übertragen (PC-Spiele → „PC-Spiele streamen“: Adresse eingeben, einmal koppeln). Moonlight wird im Windows-Setup mitgeliefert.
+- Bei jedem Versuch mit Maus oder Tastatur erscheint sofort der Hinweis „Controller anschließen oder Handy verbinden“.
+
 ## 1.6.1
 - Startbild von YouTube/Browser lädt wieder (SVG ohne Namensraum war ein kaputtes Bild), Verknüpfungs-Symbol (Desktop/Startmenü) mit eigener Symbol-Datei.
 - Start kann nicht mehr hängen bleiben: Zeitlimit für das Update beim Start, keine Neustart-Schleife, jeder Startschritt einzeln abgesichert.

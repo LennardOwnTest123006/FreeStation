@@ -36,6 +36,20 @@ jobs:
           ls chiaki-dl/*.zip | sed 's#.*portable-##; s#\.zip##' > vendor/chiaki-ng/VERSION.txt
           curl -sSL -o vendor/chiaki-ng/LICENSE.txt https://raw.githubusercontent.com/chiaki-ng/chiaki-ng/main/LICENSES/AGPL-3.0-only-OpenSSL.txt || true
           ls vendor/chiaki-ng | head
+      - name: Moonlight (PC-Streaming) herunterladen, unverändert mitliefern
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          gh release download --repo moonlight-stream/moonlight-qt --pattern 'MoonlightPortable-x64-*.zip' --dir ml-dl || { echo "::warning::Moonlight nicht geladen"; exit 0; }
+          cd ml-dl && 7z x -y *.zip > /dev/null && cd ..
+          exe=$(find ml-dl -iname Moonlight.exe | head -1)
+          [ -n "$exe" ] || { echo "::warning::Moonlight.exe nicht gefunden"; exit 0; }
+          cp -r "$(dirname "$exe")"/. vendor/moonlight/
+          ls ml-dl/*.zip | sed 's#.*Portable-x64-##; s#\.zip##' > vendor/moonlight/VERSION.txt
+          curl -sSL -o vendor/moonlight/LICENSE.txt https://raw.githubusercontent.com/moonlight-stream/moonlight-qt/master/LICENSE || true
+          ls vendor/moonlight | head
       - name: App packen und FreeStation-Setup.exe bauen
         run: |
           # electron-builder packt die App und lädt NSIS herunter. Sein eigener NSIS-Schritt stößt sich an build/installer.nsi

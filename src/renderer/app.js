@@ -140,7 +140,7 @@
   /* ---------- Startbildschirm ---------- */
   function items() {
     if (S.tab === 'media') return MEDIA.map((m) => ({ kind: 'media', m })).concat(S.games.filter((g) => g.category === 'media').map((g) => ({ kind: 'game', g })), S.apps.map((a) => ({ kind: 'app', a })));
-    if (S.tab === 'pc') { const q = (S.pcQ || '').trim().toLowerCase(); return [{ kind: 'pcsearch' }].concat((S.pcGames || []).filter((p) => !q || p.name.toLowerCase().includes(q)).map((p) => ({ kind: 'pc', p })), [{ kind: 'pcadd' }]); }
+    if (S.tab === 'pc') { const q = (S.pcQ || '').trim().toLowerCase(); return [{ kind: 'pcsearch' }].concat((S.streamApps || []).filter((n) => !q || n.toLowerCase().includes(q)).map((n) => ({ kind: 'stream', n })), [{ kind: 'streamsetup' }], (S.pcGames || []).filter((p) => !q || p.name.toLowerCase().includes(q)).map((p) => ({ kind: 'pc', p })), [{ kind: 'pcadd' }]); }
     const st = S.settings.stats || {};
     const sorted = S.games.filter((g) => g.category !== 'media').sort((a, b) => ((st[b.id] || {}).last || 0) - ((st[a.id] || {}).last || 0) || a.title.localeCompare(b.title));
     // Offline: kein Store, nur installierte Spiele.
@@ -171,13 +171,14 @@
     else if (item.kind === 'pc') { art.appendChild(svgEl(I.pad)); art.style.background = PC_BG[item.p.kind] || PC_BG.exe; }
     else if (item.kind === 'pcadd') art.appendChild(svgEl(I.plus));
     else if (item.kind === 'pcsearch') art.appendChild(el('span', 'glyph', '🔎'));
+    else if (item.kind === 'stream' || item.kind === 'streamsetup') art.appendChild(el('span', 'glyph', item.kind === 'stream' ? '🖥' : '📡'));
     else art.appendChild(svgEl(item.kind === 'store' ? I.bag : item.kind === 'library' ? I.grid : I.remote));
     return art;
   }
   const PC_BG = { steam: 'linear-gradient(135deg,#1b2838,#2a475e)', epic: 'linear-gradient(135deg,#202020,#3a3a3a)', exe: 'linear-gradient(135deg,#2a1d45,#1a1214)', uwp: 'linear-gradient(135deg,#1d3a22,#121a14)' };
   function fileUrl(p) { return 'file:///' + String(p).replace(/\\/g, '/').replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/').replace(/^([A-Za-z])%3A/, '$1:'); }
   function itemName(item) {
-    return item.kind === 'pc' ? item.p.name : item.kind === 'pcadd' ? t('addPcGame') : item.kind === 'pcsearch' ? (S.pcQ ? t('search') + ': ' + S.pcQ : t('search')) : item.kind === 'game' ? item.g.title : item.kind === 'store' ? t('store') : item.kind === 'media' ? mediaName(item.m) : item.kind === 'library' ? t('library') : item.a.name;
+    return item.kind === 'pc' ? item.p.name : item.kind === 'pcadd' ? t('addPcGame') : item.kind === 'pcsearch' ? (S.pcQ ? t('search') + ': ' + S.pcQ : t('search')) : item.kind === 'stream' ? item.n : item.kind === 'streamsetup' ? t('streamSetup') : item.kind === 'game' ? item.g.title : item.kind === 'store' ? t('store') : item.kind === 'media' ? mediaName(item.m) : item.kind === 'library' ? t('library') : item.a.name;
   }
   function renderHome(keepTabFocus) {
     buildTabs();
@@ -226,6 +227,8 @@
     else if (item.kind === 'pc') launchPc(item.p);
     else if (item.kind === 'pcadd') addPcGame();
     else if (item.kind === 'pcsearch') pcSearch();
+    else if (item.kind === 'stream') startStream(item.n);
+    else if (item.kind === 'streamsetup') streamSetup();
   }
   function gameLangOwn(g) {
     if (!g.locales || !g.locales.length) return '';
@@ -269,6 +272,12 @@
       box.appendChild(el('p', 'desc', t('pcNote')));
       const pb = btn('btn', null, () => launchPc(pg), 'actions'); pb.appendChild(svgEl(I.play)); pb.appendChild(el('span', '', t('play'))); actions.appendChild(pb);
       if (pg.custom) actions.appendChild(btn('btn', t('uninstall'), async () => { await window.fsapi.pcRemove(pg.id); await loadPc(); renderHome(); }, 'actions'));
+    } else if (item.kind === 'stream') {
+      box.appendChild(el('div', 'name', item.n)); box.appendChild(el('p', 'desc', t('streamInfo')));
+      const a1 = btn('btn', '▶ ' + t('play'), () => startStream(item.n), 'actions'); a1.dataset.default = '1'; actions.appendChild(a1);
+    } else if (item.kind === 'streamsetup') {
+      box.appendChild(el('div', 'name', t('streamSetup'))); box.appendChild(el('p', 'desc', t('streamSetupInfo')));
+      const a1 = btn('btn', t('streamSetup'), () => streamSetup(), 'actions'); a1.dataset.default = '1'; actions.appendChild(a1);
     } else if (item.kind === 'pcsearch') {
       box.appendChild(el('div', 'name', t('search')));
       box.appendChild(el('p', 'desc', S.pcQ ? t('search') + ': ' + S.pcQ : t('pcSearchInfo')));
@@ -1356,6 +1365,39 @@
     else { bg.style.backgroundImage = ''; document.body.classList.remove('has-modbg'); }
     if (a && a.accent) root.style.setProperty('--accent', a.accent); else root.style.removeProperty('--accent');
   }
+  /* ---------- PC-Streaming (Moonlight): Spiele laufen auf dem Spiele-PC und werden nach FreeStation übertragen ---------- */
+  async function loadStream() {
+    try { const st = await window.fsapi.mlStatus(); S.ml = st; if (!st.found || !st.host) { S.streamApps = []; return; } const r = await window.fsapi.mlList(); S.streamApps = r && r.ok ? r.apps : []; } catch (e) { S.streamApps = []; }
+  }
+  async function startStream(name) {
+    notify(I.pad, t('streamStarting'), name); const r = await window.fsapi.mlStream(name);
+    if (!r || !r.ok) notify(I.upload, t('streamFailed'), r && r.error === 'notFound' ? t('streamNoMl') : t('streamFailedInfo'));
+  }
+  /** Einrichtung: 1) Adresse des Spiele-PCs, 2) Koppeln (PIN am Spiele-PC eingeben), 3) Liste laden */
+  async function streamSetup() {
+    const st = await window.fsapi.mlStatus(); S.ml = st;
+    const d = $('dialog'); d.textContent = ''; d.hidden = false;
+    const box = el('div', 'dlg'); box.appendChild(el('h2', '', '📡 ' + t('streamSetup')));
+    box.appendChild(el('p', '', t('streamSetupInfo')));
+    if (!st.found) { box.appendChild(el('p', 'note', '⚠ ' + t('streamNoMl'))); }
+    const f = el('div', 'acc-form'); const h = inputRow(f, 'mlHost', t('streamHost'), 'text', 'mlSave'); h.dataset.group = 'dlg'; h.dataset.default = '1'; h.value = st.host || ''; h.placeholder = '192.168.1.20';
+    const msg = el('div', 'acc-err'); f.appendChild(msg);
+    const save = btn('btn', t('streamConnect'), async () => {
+      const r = await window.fsapi.mlHost(h.value); if (!r.ok) { msg.textContent = t('streamBadHost'); return; }
+      msg.textContent = '…'; const l = await window.fsapi.mlList();
+      if (l && l.ok) { S.streamApps = l.apps; closeDialog(); renderHome(); S.focus = null; ensureFocus(); notify(I.pad, t('streamSetup'), l.apps.length + ' ' + t('games')); return; }
+      msg.textContent = t('streamPairNow');   // noch nicht gekoppelt: Koppeln anbieten
+      pair.hidden = false;
+    }, 'dlg'); save.id = 'mlSave';
+    const pair = btn('btn ghost', t('streamPair'), async () => {
+      msg.textContent = '…'; const r = await window.fsapi.mlPair();
+      if (r && r.ok) { msg.textContent = t('streamPin') + ' ' + r.pin; window.fsapi.onMlPairDone(async (x) => { if (x.ok) { msg.textContent = '✓ ' + t('streamPaired'); await loadStream(); renderHome(); } }); }
+      else msg.textContent = t('streamFailedInfo');
+    }, 'dlg'); pair.hidden = true;
+    f.appendChild(save); f.appendChild(pair); box.appendChild(f);
+    box.appendChild(btn('btn ghost', t('back'), closeDialog, 'dlg'));
+    d.appendChild(box); S.focus = null; ensureFocus();
+  }
   /** Suche in den PC-Spielen (Eingabe mit Bildschirmtastatur am Controller) */
   function pcSearch() {
     const d = $('dialog'); d.textContent = ''; d.hidden = false;
@@ -2097,7 +2139,8 @@
    * Maus und Tastatur werden in der installierten App nicht angenommen (Entwicklung/Tests ausgenommen). Ist weder ein Controller noch das Handy verbunden,
    * zeigt FreeStation einen Sperrbildschirm mit Adresse und Code der Handy-Fernbedienung (sie startet dafür automatisch). */
   S.devInput = false; S.remoteAt = 0; S.ptr = 'mouse';
-  const blockInput = (e) => { if (e.isTrusted && !S.devInput) { e.preventDefault(); e.stopImmediatePropagation(); } };
+  let hintAt = 0;
+  const blockInput = (e) => { if (e.isTrusted && !S.devInput) { e.preventDefault(); e.stopImmediatePropagation(); if (S.started && Date.now() - hintAt > 6000) { hintAt = Date.now(); try { notify(I.pad, t('lockTitle'), t('lockShort')); updateLock(); } catch (x) { /* egal */ } } } };
   ['keydown', 'keyup', 'keypress'].forEach((t0) => window.addEventListener(t0, blockInput, true));
   window.addEventListener('pointerdown', (e) => { S.ptr = e.pointerType || 'mouse'; if (e.pointerType === 'mouse') blockInput(e); }, true);
   ['pointerup', 'click', 'dblclick', 'auxclick', 'contextmenu', 'mousedown', 'mouseup', 'wheel', 'dragstart'].forEach((t0) => window.addEventListener(t0, (e) => { if (S.ptr === 'mouse' && (e.pointerType === undefined || e.pointerType === 'mouse')) blockInput(e); }, true));
@@ -2136,6 +2179,7 @@
     S.devInput = !!d.devInput; if (!S.devInput) document.documentElement.classList.add('noptr'); S.games = d.games; S.apps = d.apps; S.fullscreen = d.fullscreen; S.version = d.version; S.platform = d.platform; S.guides = d.guides || {};
     safe(applyTv); safe(() => window.fsapi.mods().then(applyMod)); if (!navigator.onLine) S.offline = true;
     safe(() => loadPc().then(() => { if (S.page === 'home' && S.tab === 'pc') renderHome(); }));
+    safe(() => loadStream().then(() => { if (S.page === 'home' && S.tab === 'pc') renderHome(); }));
     safe(applyLang); safe(tickClock); setInterval(() => safe(syncSystem), 30000); safe(hints);
     requestAnimationFrame(padLoop);
     safe(() => sfx.boot());

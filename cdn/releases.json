@@ -1,5 +1,18 @@
 [
  {
+  "version": "1.7.0",
+  "asar_path": "releases/1.7.0/app.asar",
+  "sha256": "4b2085ebe3472d9bae18304f8f51b47e44a0ca90ffc56efffa4639e70151d0cc",
+  "size": 1243127,
+  "signature": "M65clvkfKdJu9zv2rkFl3TRmOt9puVURCIfllyyhVO4jbd6qGvNNr/UWfNTNx9Xs4Zs/jnmZsGFnxmmAz0WNCw==",
+  "notes": {
+   "de": "Neu: PC-Spiele vom Spiele-PC nach FreeStation streamen (Moonlight), sofortiger Hinweis bei Maus/Tastatur.",
+   "en": "Neu: PC-Spiele vom Spiele-PC nach FreeStation streamen (Moonlight), sofortiger Hinweis bei Maus/Tastatur."
+  },
+  "published": true,
+  "created_at": "2026-11-29T13:01:09.693754+00:00"
+ },
+ {
   "version": "1.6.1",
   "asar_path": "releases/1.6.1/app.asar",
   "sha256": "43a8d3443857918233c9548fa027b2b56a29abec8a682f80763a0bb06b4069ca",
@@ -11,18 +24,5 @@
   },
   "published": true,
   "created_at": "2026-11-29T12:54:52.721391+00:00"
- },
- {
-  "version": "1.6.0",
-  "asar_path": "releases/1.6.0/app.asar",
-  "sha256": "9c10a55513a182c4d18d51a5c6b1cb598e3b2ada998b343fb9df9e96e58f225f",
-  "size": 1225895,
-  "signature": "4BaMFHqOdPxOKk2n2IjV11eX6hMpzN28ap5UMOTND83lDHcZVu583U6mqCQEuTRsEQG/hE2fY+72yBVabf5vCQ==",
-  "notes": {
-   "de": "Neu: Controller und Handy-Fernbedienung, Mods (Hintergrund), PC-Spiele nur echte Spiele mit Suche, Logos repariert, Regeln für Spiele und Medien.",
-   "en": "Neu: Controller und Handy-Fernbedienung, Mods (Hintergrund), PC-Spiele nur echte Spiele mit Suche, Logos repariert, Regeln für Spiele und Medien."
-  },
-  "published": true,
-  "created_at": "2026-11-29T12:15:51.162167+00:00"
  }
 ]

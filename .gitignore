@@ -28,3 +28,7 @@ ad/work/logs/
 ad/work/assets/*.wav
 ad/work/*.png
 ad/*.mp4
+
+# Moonlight wird im CI heruntergeladen (nur die README bleibt im Repo)
+vendor/moonlight/*
+!vendor/moonlight/README.txt
