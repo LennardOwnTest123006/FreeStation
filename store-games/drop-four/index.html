@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Drop Four</title>
+<style>
+:root{--o:#ff8a1f;--p:#8b5cf6;--g:#3ddc84;--y:#ffd23f;--board:#1c1a28;--hole:#0b0b10}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;color:#fff;font-family:"Segoe UI Variable","Segoe UI",Inter,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+body{background:linear-gradient(180deg,#1d1430 0%,#09090e 100%);display:flex;align-items:center;justify-content:center}
+#app{--s:min(92vw,calc((100vh - 170px) * 7 / 6),820px);width:var(--s);display:flex;flex-direction:column;gap:calc(var(--s)*.03)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:calc(var(--s)*.09)}
+.status{font-weight:800;font-size:calc(var(--s)*.05);letter-spacing:-.01em}
+.status i{display:inline-block;width:.8em;height:.8em;border-radius:50%;margin-right:.35em;vertical-align:-.05em}
+.sub{opacity:.6;font-size:calc(var(--s)*.03)}
+#board{position:relative;width:var(--s);height:calc(var(--s)*6/7);background:var(--board);border-radius:calc(var(--s)*.04);padding:calc(var(--s)*.018);box-shadow:0 30px 80px rgba(0,0,0,.5)}
+#cells{position:absolute;inset:calc(var(--s)*.018);display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(6,1fr)}
+.cell{position:relative;display:grid;place-items:center}
+.cell::before{content:"";width:84%;height:84%;border-radius:50%;background:var(--hole)}
+.col{position:absolute;top:0;bottom:0;cursor:pointer}
+.col.sel{background:linear-gradient(180deg,rgba(255,210,63,.16),rgba(255,210,63,0))}
+.disc{position:absolute;border-radius:50%;pointer-events:none}
+.disc.win{box-shadow:0 0 0 calc(var(--s)*.008) var(--g),0 0 calc(var(--s)*.04) var(--g)}
+#ghost{position:absolute;top:calc(var(--s)*-.075);width:calc(var(--s)*.1);height:calc(var(--s)*.1);border-radius:50%;opacity:.9;transition:left .08s}
+.msg{position:absolute;inset:0;border-radius:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--s)*.02);background:rgba(11,11,16,.84);text-align:center;padding:16px}
+.msg[hidden]{display:none}
+.msg.end{background:rgba(11,11,16,.2);justify-content:flex-end;padding-bottom:5%;backdrop-filter:none}
+.msg.end h1{font-size:calc(var(--s)*.07)}
+.msg h1{margin:0;font-family:"Segoe UI Black","Segoe UI",Inter,Arial Black,sans-serif;font-weight:900;font-size:calc(var(--s)*.1);letter-spacing:-.02em}
+.msg h1 b{color:var(--o)}
+.msg p{margin:0;font-size:calc(var(--s)*.035);opacity:.8;max-width:80%}
+.menu{display:flex;flex-direction:column;gap:calc(var(--s)*.015);width:min(70%,420px)}
+.btn{border:0;border-radius:99px;background:rgba(255,255,255,.1);color:#fff;font:700 calc(var(--s)*.038)/1 inherit;font-family:inherit;padding:calc(var(--s)*.022);cursor:pointer;text-align:center}
+.btn.sel{background:#fff;color:#111}
+.hint{display:flex;justify-content:space-between;font-size:calc(var(--s)*.026);opacity:.55;gap:12px}
+.hint b{border:1px solid rgba(255,255,255,.35);border-radius:7px;padding:1px 8px;font-weight:700;margin:0 2px}
+</style></head>
+<body><div id="app">
+<div class="top"><div class="status" id="status"></div><div class="sub" id="sub"></div></div>
+<div id="board"><div id="cells"></div><div id="ghost"></div><div class="msg" id="msg"></div></div>
+<div class="hint"><span id="hMove"></span><span id="hBack"></span></div>
+</div>
+<script src="fs-sdk.js"></script><script src="game.js"></script></body></html>

@@ -19,6 +19,7 @@ module.exports = {
     banText: 'Your scores are not sent while you are banned. If you think this is a mistake, write an appeal to the admin.', appealLabel: 'Your appeal (what happened?)', appealSend: 'Send appeal', appealSent: 'Appeal sent to the admin', appealInfo: 'The admin gets a notification and decides. You will get a notification with the result.',
     appealPending: 'Appeal sent. Waiting for the admin.', appealApproved: 'Appeal approved: you are unbanned', appealApprovedText: 'Your old leaderboard scores were removed, you can start fresh.', appealDeclined: 'Appeal declined', appealShort: 'Please write a bit more (at least 10 characters).', appealWait: 'You can send a new appeal 7 days after a declined one.',
     appealIn: 'New appeal', reviewIn: 'Unusual leaderboard entries to check', appealsAdmin: 'Ban appeals',
+    padTutOffer: 'Controller detected. Show a short tutorial with the buttons of this controller?', padTutShow: 'Show tutorial', padTutLater: 'Not now', tabsSwitch: 'Tabs',
     deleteAccount: 'Delete account', deleteAccountInfo: 'Removes everything on the server. Local saves stay.', deleteAccountDone: 'Account and cloud data deleted',
   },
   de: {
@@ -39,6 +40,7 @@ module.exports = {
     banText: 'Solange du gebannt bist, werden deine Punkte nicht gesendet. Wenn das ein Irrtum ist, schreib einen Einspruch an den Admin.', appealLabel: 'Dein Einspruch (was ist passiert?)', appealSend: 'Einspruch senden', appealSent: 'Einspruch an den Admin gesendet', appealInfo: 'Der Admin bekommt eine Benachrichtigung und entscheidet. Du bekommst das Ergebnis als Benachrichtigung.',
     appealPending: 'Einspruch gesendet. Wartet auf den Admin.', appealApproved: 'Einspruch angenommen: du bist entbannt', appealApprovedText: 'Deine alten Ranglisten-Punkte wurden entfernt, du kannst neu beginnen.', appealDeclined: 'Einspruch abgelehnt', appealShort: 'Bitte schreib etwas mehr (mindestens 10 Zeichen).', appealWait: 'Nach einer Ablehnung kannst du nach 7 Tagen einen neuen Einspruch senden.',
     appealIn: 'Neuer Einspruch', reviewIn: 'Auffällige Ranglisten-Einträge prüfen', appealsAdmin: 'Bann-Einsprüche',
+    padTutOffer: 'Controller erkannt. Kurze Einführung mit den Tasten dieses Controllers zeigen?', padTutShow: 'Einführung zeigen', padTutLater: 'Jetzt nicht', tabsSwitch: 'Reiter',
     deleteAccount: 'Konto löschen', deleteAccountInfo: 'Löscht alles auf dem Server. Lokale Spielstände bleiben.', deleteAccountDone: 'Konto und Cloud-Daten gelöscht',
   },
 };

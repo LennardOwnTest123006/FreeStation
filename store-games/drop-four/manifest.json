@@ -1,0 +1,81 @@
+{
+  "id": "drop-four",
+  "title": "Drop Four",
+  "version": "1.0.0",
+  "author": "Lennard Pahl (FreeStation)",
+  "entry": "index.html",
+  "free": true,
+  "price": 0,
+  "license": "CC-BY-NC-4.0",
+  "assetsLicense": "CC-BY-NC-4.0",
+  "ageRating": 0,
+  "description": {
+    "en": "Drop discs and connect four in a row. Play online against another player, against the computer, or with a friend on one PC.",
+    "de": "Wirf Steine ein und verbinde vier in einer Reihe. Online gegen andere, gegen den Computer oder zu zweit an einem PC."
+  },
+  "graphics": {
+    "api": "dom",
+    "dimensions": "2d"
+  },
+  "icon": "icon.svg",
+  "banner": "banner.svg",
+  "logo": "logo.svg",
+  "languages": [
+    "all"
+  ],
+  "tags": [
+    "board",
+    "online",
+    "multiplayer"
+  ],
+  "controls": [
+    "gamepad",
+    "keyboard",
+    "mouse",
+    "touch"
+  ],
+  "platforms": [
+    "desktop",
+    "mobile"
+  ],
+  "features": [
+    "achievements",
+    "vibration",
+    "online"
+  ],
+  "achievements": [
+    {
+      "id": "first-win",
+      "name": {
+        "en": "First win",
+        "de": "Erster Sieg"
+      },
+      "description": {
+        "en": "Win a game.",
+        "de": "Gewinne eine Partie."
+      }
+    },
+    {
+      "id": "online-win",
+      "name": {
+        "en": "Online winner",
+        "de": "Online-Sieger"
+      },
+      "description": {
+        "en": "Win an online game.",
+        "de": "Gewinne eine Online-Partie."
+      }
+    },
+    {
+      "id": "hard-win",
+      "name": {
+        "en": "Beat the computer",
+        "de": "Computer besiegt"
+      },
+      "description": {
+        "en": "Win against the hard computer.",
+        "de": "Gewinne gegen den schweren Computer."
+      }
+    }
+  ]
+}

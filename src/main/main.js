@@ -154,7 +154,26 @@ function autoBackup() {
  * Gesendet werden eine zufällige Geräte-Kennung, der Name aus dem lokalen Profil und die Punkte. Kein Konto, kein Passwort, kein Standort.
  * Der Server speichert nur die besten 100 je Spiel: der Speicher wächst nicht mit der Zahl der Spieler. Abschaltbar in der Konto-Seite. */
 let lbTimer = null;
-function lbEnsureDevice(s) { if (!/^[0-9a-f]{32}$/.test(s.deviceId || '')) { s.deviceId = crypto.randomBytes(16).toString('hex'); writeSettings(s); } return s.deviceId; }
+/* ---------- Geräteschlüssel (Ed25519): Kennung für Rangliste, Bann und Online-Spiele ----------
+ * Die Kennung ist ein Teil der Prüfsumme des öffentlichen Schlüssels. Der geheime Schlüssel bleibt auf dem PC (Windows: durch die Anmeldung geschützt) und signiert die Züge in Online-Spielen. */
+const netKeyFile = () => path.join(app.getPath('userData'), 'net.key');
+let netKey = null;
+const netFromPriv = (priv) => { const pub = crypto.createPublicKey(priv).export({ type: 'spki', format: 'der' }).slice(-32); return { priv, pub: pub.toString('hex'), id: crypto.createHash('sha256').update(pub).digest('hex').slice(0, 32) }; };
+function netIdentity() {
+  if (netKey) return netKey;
+  try {
+    const t = fs.readFileSync(netKeyFile(), 'utf8');
+    const hex = t.startsWith('e:') && safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(Buffer.from(t.slice(2), 'base64')) : t.startsWith('p:') ? t.slice(2) : null;
+    if (hex) netKey = netFromPriv(crypto.createPrivateKey({ key: Buffer.from(hex, 'hex'), format: 'der', type: 'pkcs8' }));
+  } catch (e) { /* noch kein Schlüssel */ }
+  if (!netKey) {
+    const { privateKey } = crypto.generateKeyPairSync('ed25519'); const hex = privateKey.export({ format: 'der', type: 'pkcs8' }).toString('hex');
+    try { fs.mkdirSync(path.dirname(netKeyFile()), { recursive: true }); fs.writeFileSync(netKeyFile(), safeStorage.isEncryptionAvailable() ? 'e:' + safeStorage.encryptString(hex).toString('base64') : 'p:' + hex, { mode: 0o600 }); } catch (e) { /* nur diese Sitzung */ }
+    netKey = netFromPriv(privateKey);
+  }
+  return netKey;
+}
+function lbEnsureDevice(s) { const id = netIdentity().id; if (s.deviceId !== id) { s.deviceId = id; s.lbSent = {}; writeSettings(s); } return s.deviceId; }
 function scheduleLb(ms) {
   clearTimeout(lbTimer); const s = readSettings(); if (s.lbShare === false) return;
   const due = Math.max(10 * 60000, (s.lbLastUpload || 0) + 12 * 3600000 - Date.now());
@@ -414,7 +433,7 @@ function publicGame(id, g) {
     ageRating: m.ageRating, tags: m.tags || [], entry: m.entry, source: g.source, controls: m.controls || [], platforms: m.platforms || ['desktop'], category: m.category === 'media' ? 'media' : 'game',
     graphics: m.graphics || null, locales: own,
     achievements: Array.isArray(m.achievements) ? m.achievements.map((a) => ({ id: a.id, name: a.name, description: a.description || '' })) : [],
-    icon: url(icon), banner: url(m.banner), logo: url(m.logo),
+    online: Array.isArray(m.features) && m.features.includes('online'), icon: url(icon), banner: url(m.banner), logo: url(m.logo),
   };
 }
 const gameList = () => [...games].map(([id, g]) => publicGame(id, g));
@@ -737,6 +756,24 @@ function setupIpc() {
   });
   ipcMain.handle('fs:appeals', async () => { const s = readSettings(); if (!s.account || !s.account.isAdmin) return { ok: false, error: 'not_admin' }; try { const r = await account.api('appeals_list', { token: s.account.token }); return { ok: true, items: r.items || [] }; } catch (e) { return { ok: false, error: e.code || e.message }; } });
   ipcMain.handle('fs:appeal-decide', async (_e, id, decision, note) => { const s = readSettings(); if (!s.account || !s.account.isAdmin) return { ok: false, error: 'not_admin' }; try { await account.api('appeal_decide', { token: s.account.token, id: String(id), decision: decision === 'approve' ? 'approve' : 'decline', note: String(note || '').slice(0, 300) }); return { ok: true }; } catch (e) { return { ok: false, error: e.code || e.message }; } });
+  // Online-Spiele: Kennung, Züge signieren, Vermittlung (nur Spiele mit "online" im Manifest nutzen das über FreeStation)
+  ipcMain.handle('fs:net-identity', () => { const k = netIdentity(); return { id: k.id, pub: k.pub }; });
+  ipcMain.handle('fs:net-sign', (_e, msg) => {
+    if (typeof msg !== 'string' || !/^fs4\|[0-9a-f-]{36}\|\d{1,2}\|\d$/.test(msg) || !gameCtx) return null; // nur Züge, nur während ein Spiel läuft
+    return crypto.sign(null, Buffer.from(msg), netIdentity().priv).toString('hex');
+  });
+  ipcMain.handle('fs:mm', async (_e, op, a) => {
+    if (!gameCtx || !['find', 'offer', 'answer', 'poll', 'close', 'report'].includes(op)) return { ok: false, error: 'bad' };
+    a = a || {}; const device = netIdentity().id;
+    try {
+      if (op === 'find') return await account.api('mm_find', { device, game: gameCtx.id });
+      if (op === 'offer') return await account.api('mm_offer', { device, room: String(a.room), offer: String(a.offer || '') });
+      if (op === 'answer') return await account.api('mm_answer', { device, room: String(a.room), answer: String(a.answer || '') });
+      if (op === 'poll') return await account.api('mm_poll', { device, room: String(a.room) });
+      if (op === 'close') return await account.api('mm_close', { device, room: String(a.room) });
+      if (op === 'report') { const r = await account.api('report_cheat', { device, room: String(a.room), log: Array.isArray(a.log) ? a.log.slice(0, 42) : [] }); lbStatusCheck(); return r; }
+    } catch (e) { return { ok: false, error: e.code || e.message }; }
+  });
   ipcMain.handle('fs:pc-remove', (_e, id) => { const s = readSettings(); s.pcGames = (s.pcGames || []).filter((x) => x.id !== id); writeSettings(s); return { ok: true }; });
   ipcMain.handle('fs:pc-rename', (_e, id, name) => { const s = readSettings(); const g = (s.pcGames || []).find((x) => x.id === id); if (g && typeof name === 'string' && name.trim()) g.name = name.trim().slice(0, 40); writeSettings(s); return { ok: true }; });
   // TV-Modus: Oberfläche größer, passend zur Bildschirmhöhe (1080p → 1,2×; 720p bleibt 1×, sonst wird es zu eng).

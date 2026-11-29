@@ -538,6 +538,7 @@
     } else if (c === 'tutorial') {
       body.appendChild(optRow('📺 ' + gtext('setup').title, '▶', () => openSetup()));
       body.appendChild(optRow(t('tutorial'), '▶', () => openTutorial()));
+      body.appendChild(optRow('🎮 ' + t('controller') + ' · ' + t('tutorial') + (firstPad() ? ' (' + padName(firstPad()) + ')' : ''), '▶', () => openTutorial('pad')));
       body.appendChild(el('p', 'note', t('guides')));
       GUIDE_IDS.forEach((g) => body.appendChild(optRow(guideTitle(g), '›', () => openGuide(g))));
     } else {
@@ -612,7 +613,7 @@
     const own = gameLangOwn(g), fallback = (g.locales || []).includes('en') ? 'en' : '';
     const entry = g.entry.split('/').map(encodeURIComponent).join('/');
     const url = (g.base || 'fsgame://' + g.id + '/') + entry + '?lang=' + encodeURIComponent(S.lang) + '&gl=' + own + '&gf=' + fallback +
-      '&pad=' + padKind(firstPad()) + '&vib=' + (S.settings.vibration && gameOpt(g.id, 'vibration') !== false ? (STRENGTH[S.settings.vibStrength] || 0.75) : 0) +
+      '&pad=' + gameKind(padKind(firstPad())) + '&vib=' + (S.settings.vibration && gameOpt(g.id, 'vibration') !== false ? (STRENGTH[S.settings.vibStrength] || 0.75) : 0) +
       '&vol=' + (S.settings.sound === false ? 0 : (S.settings.volume != null ? S.settings.volume : 0.8)) + '&sink=' + encodeURIComponent(sinkLabel()) + '&t=' + encodeURIComponent(JSON.stringify(strings)) + '&s=' + encodeURIComponent(JSON.stringify((S.settings.saves || {})[g.id] || {}));
     closeQuick(true);
     S.inGame = g; S.gameStart = Date.now(); $('game').classList.remove('dim');
@@ -622,9 +623,97 @@
     $('gameHint').textContent = t('tutHome') + '  ·  ' + t('hintExit');
     $('gameBar').classList.add('show'); clearTimeout(barTimer); barTimer = setTimeout(() => $('gameBar').classList.remove('show'), 4200);
   }
+
+  /* ---------- Online-Spiele (nur Spiele mit "online" im Manifest) ----------
+   * FreeStation vermittelt über den Server nur kurz (Raum, Angebot, Antwort) und verbindet die Spieler dann direkt (WebRTC).
+   * Das Spiel hat keinen Netzwerkzugriff: Züge werden von FreeStation signiert, die Signatur des Gegners geprüft, alle signierten Züge gemerkt.
+   * Meldet das Spiel einen unmöglichen Zug, gehen die signierten Züge als Beweis an den Server (er prüft und sperrt den Schummler automatisch). */
+  const NET = { s: null };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const b2h = (u8) => [...new Uint8Array(u8)].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const h2b = (h) => Uint8Array.from(h.match(/../g).map((x) => parseInt(x, 16)));
+  function netEmit(ev) { try { $('frame').contentWindow.postMessage(Object.assign({ type: 'fs-net-ev' }, ev), '*'); } catch (e) { /* Spiel zu */ } }
+  function netLeave() {
+    const s = NET.s; if (!s) return; NET.s = null; s.dead = true;
+    try { s.dc && s.dc.close(); } catch (e) { /* schon zu */ } try { s.pc && s.pc.close(); } catch (e) { /* schon zu */ }
+    if (s.room && !s.closedRoom) window.fsapi.mm('close', { room: s.room }).catch(() => {});
+  }
+  function netErr(s, reason) { if (s.dead) return; netEmit({ ev: 'state', state: 'error', reason }); netLeave(); }
+  function waitIce(pc) { return new Promise((res) => { if (pc.iceGatheringState === 'complete') return res(); const t = setTimeout(res, 4500); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); }); }
+  async function netVerify(pubHex, msg, sigHex) {
+    try { const k = await crypto.subtle.importKey('raw', h2b(pubHex), { name: 'Ed25519' }, false, ['verify']); return await crypto.subtle.verify('Ed25519', k, h2b(sigHex), new TextEncoder().encode(msg)); } catch (e) { return false; }
+  }
+  async function netRecv(s, raw) {
+    if (s.dead || typeof raw !== 'string' || raw.length > 400) return;
+    let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    if (m.t === 'hello') {
+      if (s.peerPub || !/^[0-9a-f]{64}$/.test(m.pub || '')) return;
+      const id = b2h(await crypto.subtle.digest('SHA-256', h2b(m.pub))).slice(0, 32);
+      if (id !== m.id) return netErr(s, 'bad_peer');
+      s.peerPub = m.pub; s.peerId = id; clearTimeout(s.timer); s.closedRoom = true; window.fsapi.mm('close', { room: s.room }).catch(() => {});
+      netEmit({ ev: 'state', state: 'connected', role: s.role });
+    } else if (m.t === 'move' && s.peerPub) {
+      const n = m.n | 0, c = m.c | 0, sig = String(m.s || '');
+      if (!(n >= 1 && n <= 42 && c >= 0 && c <= 9 && /^[0-9a-f]{128}$/.test(sig))) return;
+      if (!(await netVerify(s.peerPub, 'fs4|' + s.room + '|' + n + '|' + c, sig))) return netErr(s, 'bad_signature');
+      s.log.push({ k: s.peerPub, n, c, s: sig }); netEmit({ ev: 'move', n, c });
+    } else if (m.t === 'say' && s.peerPub) { netEmit({ ev: 'say', data: m.d }); }
+  }
+  async function netFind(gid) {
+    netLeave();
+    const id = await window.fsapi.netIdentity();
+    const s = NET.s = { gid, id, log: [], room: null, role: null, pc: null, dc: null, peerPub: null, dead: false, open: false, closedRoom: false, timer: null };
+    netEmit({ ev: 'state', state: 'searching' });
+    const f = await window.fsapi.mm('find', {}); if (s.dead) return;
+    if (!f || !f.ok) return netErr(s, f && f.error === 'too_many_attempts' ? 'Too many tries, wait a few minutes.' : 'net');
+    s.room = f.room; s.role = f.role;
+    const pc = s.pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+    pc.addEventListener('connectionstatechange', () => { if (s.dead) return; if (pc.connectionState === 'failed') netErr(s, 'nat'); else if (pc.connectionState === 'disconnected' && s.peerPub) { netEmit({ ev: 'state', state: 'closed' }); netLeave(); } });
+    const bind = (dc) => { s.dc = dc; dc.onopen = () => { s.open = true; dc.send(JSON.stringify({ t: 'hello', pub: id.pub, id: id.id })); }; dc.onclose = () => { if (!s.dead && s.peerPub) { netEmit({ ev: 'state', state: 'closed' }); netLeave(); } }; dc.onmessage = (e) => netRecv(s, e.data); };
+    const arm = () => { s.timer = setTimeout(() => netErr(s, 'nat'), 25000); };   // nach dem Austausch muss die Verbindung in 25 Sekunden stehen
+    if (f.role === 'host') {
+      bind(pc.createDataChannel('fs'));
+      await pc.setLocalDescription(await pc.createOffer()); await waitIce(pc); if (s.dead) return;
+      await window.fsapi.mm('offer', { room: s.room, offer: JSON.stringify(pc.localDescription) });
+      // Auf einen Gegner warten: Abfragen mit wachsender Pause (2 bis 5 Sekunden), höchstens 90 Sekunden
+      const t0 = Date.now(); let wait = 2000;
+      while (!s.dead && Date.now() - t0 < 90000) {
+        await sleep(wait); wait = Math.min(5000, wait + 500); if (s.dead) return;
+        const r = await window.fsapi.mm('poll', { room: s.room }); if (s.dead) return;
+        if (!r || !r.ok) return netErr(s, 'net');
+        if (r.answer) { netEmit({ ev: 'state', state: 'connecting' }); await pc.setRemoteDescription(JSON.parse(r.answer)); arm(); return; }
+      }
+      netErr(s, 'timeout');
+    } else {
+      netEmit({ ev: 'state', state: 'connecting' });
+      pc.addEventListener('datachannel', (e) => bind(e.channel));
+      await pc.setRemoteDescription(JSON.parse(f.offer)); await pc.setLocalDescription(await pc.createAnswer()); await waitIce(pc); if (s.dead) return;
+      await window.fsapi.mm('answer', { room: s.room, answer: JSON.stringify(pc.localDescription) }); arm();
+    }
+  }
+  async function netMove(n, c) {
+    const s = NET.s; if (!s || !s.dc || s.dc.readyState !== 'open' || !s.peerPub || !(n >= 1 && n <= 42 && c >= 0 && c <= 9)) return;
+    const sig = await window.fsapi.netSign('fs4|' + s.room + '|' + n + '|' + c); if (!sig || s.dead) return;
+    s.log.push({ k: s.id.pub, n, c, s: sig }); s.dc.send(JSON.stringify({ t: 'move', n, c, s: sig }));
+  }
+  function netSay(d) { const s = NET.s; if (!s || !s.dc || s.dc.readyState !== 'open' || !s.peerPub) return; const raw = JSON.stringify({ t: 'say', d }); if (raw.length <= 400) s.dc.send(raw); }
+  async function netReport() {
+    const s = NET.s; if (!s || !s.room) return; const log = s.log.slice().sort((a, b) => a.n - b.n);
+    const r = await window.fsapi.mm('report', { room: s.room, log }); netEmit({ ev: 'report', verdict: r && r.verdict ? r.verdict : (r && r.error) || 'error' });
+  }
+  function handleNet(d) {
+    if (!S.inGame || !S.inGame.online) return;
+    if (d.op === 'hello') netEmit({ ev: 'hello' });
+    else if (d.op === 'find') netFind(S.inGame.id);
+    else if (d.op === 'move') netMove(d.n, d.c);
+    else if (d.op === 'say') netSay(d.data);
+    else if (d.op === 'report') netReport();
+    else if (d.op === 'leave') netLeave();
+  }
+
   function quitGame() {
     if (!S.inGame) return;
-    const g = S.inGame; S.inGame = null; $('frame').src = 'about:blank'; $('game').hidden = true; $('launch').hidden = true; window.fsapi.gameOpen(false);
+    netLeave(); const g = S.inGame; S.inGame = null; $('frame').src = 'about:blank'; $('game').hidden = true; $('launch').hidden = true; window.fsapi.gameOpen(false);
     window.fsapi.played(g.id, Date.now() - (S.gameStart || Date.now())).then((st) => { if (st) S.settings.stats = st; if (S.page === 'home' && !S.inGame) { S.sel.games = 1; renderHome(); S.focus = null; ensureFocus(); } });
     closeQuick(true); window.focus(); sfx.back(); S.focus = null; ensureFocus();
   }
@@ -633,6 +722,7 @@
     if (!S.inGame || ev.source !== $('frame').contentWindow || !ev.data) return;
     if (ev.data.type === 'fs-rumble') { if (!ev.data.handled && gameOpt(S.inGame.id, 'vibration') !== false) rumble(+ev.data.strong, +ev.data.weak, +ev.data.ms); return; }
     if (ev.data.type === 'fs-award') { award(S.inGame, String(ev.data.id)); return; }
+    if (ev.data.type === 'fs-net') { handleNet(ev.data); return; }
     if (ev.data.type !== 'fs-save') return;
     const d = ev.data.data; if (!d || typeof d !== 'object') return;
     const saves = S.settings.saves || (S.settings.saves = {});
@@ -724,7 +814,23 @@
   const PIC_TOUCH = '<svg viewBox="0 0 230 110"><rect x="60" y="6" width="110" height="98" rx="12" fill="none" stroke="currentColor" stroke-width="2"/><rect x="70" y="16" width="90" height="56" rx="4" fill="none" stroke="#8b5cf6" stroke-width="2"/><circle cx="92" cy="88" r="9" fill="none" stroke="#fff" stroke-width="2"/><path d="M86 88h12M92 82v12" stroke="#fff" stroke-width="2"/><circle cx="140" cy="84" r="5" fill="#fff"/><circle cx="150" cy="94" r="5" fill="none" stroke="#fff" stroke-width="2"/><path d="M118 44c0-6 8-6 8 0v14l6-2c4-1 6 2 5 5l-6 14h-14l-6-12c-2-4 2-6 5-4l2 2z" fill="#ff8a1f" opacity=".9"/></svg>';
   // Einführung: zuerst die Steuerung wählen (automatisch erkannt oder selbst gewählt), dann passende Schritte.
   function detectMode() { const m = S.settings.inputMode; if (m && m !== 'auto') return m === 'keyboard' ? 'kbm' : m === 'gamepad' ? 'pad' : m; return firstPad() || S.lastInput === 'gamepad' ? 'pad' : S.lastInput === 'touch' || S.platform === 'android' ? 'touch' : 'kbm'; }
-  function openTutorial() { S.tutStep = -1; S.tutMode = null; $('tutorial').hidden = false; renderTutorial(); }
+  function openTutorial(mode) { S.tutPad = null; if (mode === 'pad') { S.tutStep = 0; S.tutMode = 'pad'; } else { S.tutStep = -1; S.tutMode = null; } S.tutAuto = !mode; $('tutorial').hidden = false; renderTutorial(); }
+  /* Ein Controller wurde angeschlossen: Läuft gerade die Einführung, wechselt sie von selbst zur Controller-Einführung (mit den Tasten dieses Controllers).
+   * Sonst bietet FreeStation sie einmal je Controller-Art an. */
+  function onPadConnected(p) {
+    const kind = padKind(p), open = !$('tutorial').hidden && S.setupStep < 0;
+    if (open && S.tutMode !== 'pad') { S.tutMode = 'pad'; S.tutStep = 0; renderTutorial(); notify(I.pad, t('controller'), padName(p)); return; }
+    if (open) { renderTutorial(); return; }
+    const seen = S.settings.padTutSeen || {};
+    if (!S.started || S.inGame || !$('dialog').hidden || seen[kind]) return;
+    saveSettings({ padTutSeen: Object.assign({}, seen, { [kind]: true }) });
+    const d = $('dialog'); d.textContent = ''; d.hidden = false;
+    const box = el('div', 'dlg'); box.appendChild(el('h2', '', '🎮 ' + padName(p))); box.appendChild(el('p', '', t('padTutOffer')));
+    const row = el('div', 'dlg-row');
+    const go = btn('btn', t('padTutShow'), () => { closeDialog(); openTutorial('pad'); }, 'dlg'); go.dataset.default = '1';
+    row.appendChild(go); row.appendChild(btn('btn ghost', t('padTutLater'), closeDialog, 'dlg')); box.appendChild(row);
+    d.appendChild(box); S.focus = null; ensureFocus();
+  }
   function tutSteps(mode) {
     if (mode === 'pad') return [[t('controller'), t('hintNav')], [t('play'), t('tutPlay')], [t('home'), t('tutPadQuick')], [t('quitGame'), t('hintExit')]];
     if (mode === 'touch') return [[t('tutorial'), t('tutTouchNav')], [t('play'), t('tutTouchGame')], [t('home'), t('tutHome')]];
@@ -739,7 +845,7 @@
       const det = detectMode();
       const grid = el('div', 'tut-modes');
       [['auto', t('auto'), t('tutDetected') + ': ' + (det === 'pad' ? t('controller') : det === 'touch' ? 'Touch' : t('kbm')), null],
-        ['pad', t('controller'), 'A / ✕ · B / ○ · Start', PIC_PAD], ['kbm', t('kbm'), '← ↑ → ↓ · Enter · Esc · F1', PIC_KEYS], ['touch', 'Touch', t('tutTouch'), PIC_TOUCH]].forEach(([id, name, sub, pic]) => {
+        ['pad', t('controller') + (firstPad() ? ' · ' + padName(firstPad()) : ''), padLabels().a + ' · ' + padLabels().b + ' · ' + padLabels().start, picPad(padKind(firstPad()))], ['kbm', t('kbm'), '← ↑ → ↓ · Enter · Esc · F1', PIC_KEYS], ['touch', 'Touch', t('tutTouch'), PIC_TOUCH]].forEach(([id, name, sub, pic]) => {
         const b = btn('tut-mode', null, () => { S.tutMode = id === 'auto' ? det : id; S.tutStep = 0; renderTutorial(); }, 'tutmodes');
         if (pic) b.appendChild(svgEl(pic)); else b.appendChild(el('div', 'tut-auto', '✨'));
         b.appendChild(el('b', '', name)); b.appendChild(el('small', '', sub));
@@ -752,9 +858,15 @@
     card.appendChild(el('div', 'step', (S.tutStep + 1) + ' / ' + steps.length));
     card.appendChild(el('h2', '', steps[S.tutStep][0])); card.appendChild(el('p', '', steps[S.tutStep][1]));
     const pics = el('div', 'pics');
-    const pic = S.tutMode === 'pad' ? [PIC_PAD, t('controller')] : S.tutMode === 'touch' ? [PIC_TOUCH, 'Touch'] : [PIC_KEYS, t('kbm')];
+    const tk = S.tutPad || padKind(firstPad());
+    const pic = S.tutMode === 'pad' ? [picPad(tk), (firstPad() ? padName(firstPad()) : t('controller'))] : S.tutMode === 'touch' ? [PIC_TOUCH, 'Touch'] : [PIC_KEYS, t('kbm')];
     const p = el('div', 'pic'); p.appendChild(svgEl(pic[0])); p.appendChild(el('span', '', pic[1])); pics.appendChild(p);
     card.appendChild(pics);
+    if (S.tutMode === 'pad') { // die echten Tasten dieses Controllers
+      const L = padLabels(tk), leg = el('div', 'legend');
+      [[L.a, t('select')], [L.b, t('back')], [L.start + ' / ' + L.home, t('home')], [L.lb + ' ' + L.rb, t('tabsSwitch')]].forEach(([k, a]) => { const it = el('span', 'lg'); it.appendChild(el('b', '', k)); it.appendChild(document.createTextNode(' ' + a)); leg.appendChild(it); });
+      card.appendChild(leg);
+    }
     const foot = el('div', 'foot'); const dots = el('div', 'dots');
     steps.forEach((_, i) => dots.appendChild(el('i', i === S.tutStep ? 'on' : '')));
     foot.appendChild(dots);
@@ -781,7 +893,7 @@
     const box = $('tutorial'); box.textContent = '';
     const card = el('div', 'tut setup');
     card.appendChild(el('div', 'step', (i + 1) + ' / ' + steps.length));
-    card.appendChild(el('h2', '', st.h)); card.appendChild(el('p', '', st.p));
+    card.appendChild(el('h2', '', st.h)); card.appendChild(el('p', '', padText(st.p)));
     const live = el('div', 'setup-live'); card.appendChild(live);
     const acts = el('div', 'dlg-row'); card.appendChild(acts);
     const A = (label, fn, ghost) => { const b = btn('btn small' + (ghost ? ' ghost' : ''), label, fn, 'tut'); acts.appendChild(b); return b; };
@@ -956,14 +1068,36 @@
   /* ---------- Controller erkennen ---------- */
   let knownPads = {};
   function padName(p) { return (p.id || 'Controller').replace(/\s*\(.*?Vendor:.*?\)\s*/i, '').replace(/\s+/g, ' ').trim() || 'Controller'; }
-  function padKind(p) { const id = (p && p.id || '').toLowerCase(); return /054c|sony|dualsense|dualshock|wireless controller/.test(id) ? 'ps' : /057e|nintendo|pro controller/.test(id) ? 'nin' : 'xbox'; }
+  // Controller-Familie: PlayStation, Xbox, Nintendo oder andere (generic). Die Spiele bekommen bei "generic" die Xbox-Beschriftung (A/B).
+  function padKind(p) { const id = (p && p.id || '').toLowerCase(); return /054c|sony|dualsense|dualshock|wireless controller/.test(id) ? 'ps' : /057e|nintendo|pro controller|joy-?con/.test(id) ? 'nin' : /045e|xbox|xinput|microsoft/.test(id) || !id ? 'xbox' : 'generic'; }
+  const gameKind = (k) => (k === 'generic' ? 'xbox' : k);
+  // Tastennamen je Controller: a = unten (bestätigen), b = rechts (zurück), x = links, y = oben
+  const PAD_LABELS = {
+    xbox: { a: 'A', b: 'B', x: 'X', y: 'Y', lb: 'LB', rb: 'RB', start: 'Menu', select: 'View', home: 'Xbox' },
+    ps: { a: '✕', b: '○', x: '□', y: '△', lb: 'L1', rb: 'R1', start: 'Options', select: 'Create', home: 'PS' },
+    nin: { a: 'B', b: 'A', x: 'Y', y: 'X', lb: 'L', rb: 'R', start: '+', select: '−', home: 'Home' },
+    generic: { a: 'A', b: 'B', x: 'X', y: 'Y', lb: 'LB', rb: 'RB', start: 'Start', select: 'Select', home: 'Guide' },
+  };
+  const padLabels = (kind) => PAD_LABELS[kind || padKind(firstPad())] || PAD_LABELS.xbox;
+  /** Ersetzt {a} {b} {x} {y} {lb} {rb} {start} {select} {home} im Text durch die Tasten des angeschlossenen (oder gewählten) Controllers. */
+  const padText = (str, kind) => { const L = padLabels(kind); return String(str).replace(/\{(a|b|x|y|lb|rb|start|select|home)\}/g, (_m, k) => L[k]); };
+  function picPad(kind) {
+    const L = PAD_LABELS[kind] || PAD_LABELS.xbox, col = kind === 'ps' ? { a: '#5b9bff', b: '#ff6b6b', x: '#ff7ad9', y: '#3ddc84' } : kind === 'nin' ? { a: 'currentColor', b: 'currentColor', x: 'currentColor', y: 'currentColor' } : { a: '#3ddc84', b: '#ff6b6b', x: '#5b9bff', y: '#ffd23f' };
+    const btn = (cx, cy, k) => '<circle cx="' + cx + '" cy="' + cy + '" r="9.5" fill="none" stroke="' + col[k] + '" stroke-width="2"/><text x="' + cx + '" y="' + (cy + 4.2) + '" text-anchor="middle" font-size="11" font-weight="700" fill="' + col[k] + '" font-family="Segoe UI, sans-serif">' + L[k] + '</text>';
+    const body = kind === 'ps' ? 'M70 28h90a40 40 0 0 1 38 52l-8 22a15 15 0 0 1-26 4l-14-18h-60l-14 18a15 15 0 0 1-26-4l-8-22a40 40 0 0 1 38-52z' : kind === 'nin' ? 'M62 26h106a34 34 0 0 1 34 34v16a34 34 0 0 1-34 34h-20l-10-12h-40l-10 12H62a34 34 0 0 1-34-34V60a34 34 0 0 1 34-34z' : 'M60 22h110a38 38 0 0 1 36 49l-7 22a16 16 0 0 1-27 6l-17-19H75L58 99a16 16 0 0 1-27-6l-7-22a38 38 0 0 1 36-49z';
+    return '<svg viewBox="0 0 230 110"><path d="' + body + '" fill="none" stroke="currentColor" stroke-width="2"/>'
+      + '<circle cx="78" cy="62" r="11" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="148" cy="80" r="11" fill="none" stroke="currentColor" stroke-width="2"/>'
+      + '<path d="M54 44v14M47 51h14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>'
+      + btn(172, 66, 'a') + btn(186, 52, 'b') + btn(158, 52, 'x') + btn(172, 38, 'y')
+      + '<text x="72" y="16" font-size="10" fill="currentColor" font-family="Segoe UI, sans-serif">' + L.lb + '</text><text x="150" y="16" font-size="10" fill="currentColor" font-family="Segoe UI, sans-serif">' + L.rb + '</text></svg>';
+  }
   function firstPad() { const ps = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of ps) if (p && p.connected) return p; return null; }
-  function glyph(b) { const k = padKind(firstPad()); if (k === 'ps') return b === 'a' ? '✕' : '○'; if (k === 'nin') return b === 'a' ? 'B' : 'A'; return b === 'a' ? 'A' : 'B'; }
+  function glyph(b) { const L = padLabels(); return b === 'a' ? L.a : L.b; }
   function trackPads(pads) {
     const now = {};
     for (const p of pads) if (p && p.connected) now[p.index] = padName(p);
-    for (const i in now) if (!knownPads[i]) { if (S.started) notify(I.pad, t('connected'), now[i]); setTimeout(() => rumble(0.3, 0.6, 180), 50); hints(); }
-    for (const i in knownPads) if (!now[i] && S.started) { notify(I.pad, t('disconnected'), knownPads[i]); hints(); }
+    for (const p of pads) if (p && p.connected && knownPads[p.index] !== now[p.index]) { if (S.started) notify(I.pad, t('connected'), now[p.index]); setTimeout(() => rumble(0.3, 0.6, 180), 50); hints(); if (S.started) onPadConnected(p); }
+    for (const i in knownPads) if (!now[i] && S.started) { notify(I.pad, t('disconnected'), knownPads[i]); hints(); if (!$('tutorial').hidden && S.setupStep < 0 && S.tutMode === 'pad' && S.tutAuto && !firstPad()) { S.tutMode = detectMode(); S.tutStep = 0; renderTutorial(); } }
     knownPads = now;
     if (S.page === 'settings' && S.setCat === 'controller') updatePadTest();
   }
@@ -1493,7 +1627,7 @@
     const d = $('dialog'); d.textContent = ''; d.hidden = false;
     const box = el('div', 'dlg guide'); box.appendChild(el('h2', '', g.title));
     const ol = el('ol', 'guide-steps');
-    g.steps.forEach((x) => { const li = el('li', 'f', x); li.dataset.group = 'dlg'; li.tabIndex = -1; ol.appendChild(li); });
+    g.steps.forEach((x) => { const li = el('li', 'f', padText(x)); li.dataset.group = 'dlg'; li.tabIndex = -1; ol.appendChild(li); });
     box.appendChild(ol);
     if (id === 'pair') box.appendChild(btn('btn', 'Bluetooth ↗', () => window.fsapi.openSettings('bluetooth'), 'dlg'));
     if (id === 'tv') box.appendChild(btn('btn', t('castOpen') + ' ↗', () => window.fsapi.openSettings('cast'), 'dlg'));
@@ -1869,6 +2003,7 @@
     setTimeout(() => { $('boot').hidden = true; }, 800);
     showPage('home');
     if (!S.settings.tutorialDone) openTutorial();
+    else { const p0 = firstPad(); if (p0) setTimeout(() => onPadConnected(p0), 1500); } // Controller schon beim Start da: Controller-Einführung einmal anbieten
   }
   window.fsapi.onExitGame(quitGame);
   window.fsapi.onHome(toggleQuick);
