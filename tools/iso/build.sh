@@ -28,6 +28,7 @@ cp "$HERE/autologin.conf" config/includes.chroot/etc/systemd/system/getty@tty1.s
 
 lb build 2>&1 | tail -n 200
 ISO="$(ls -1 *.iso | head -1)"; [ -f "$ISO" ] || { echo "ISO fehlt"; ls -la; exit 1; }
-NAME="FreeStation-OS-amd64.iso"   # fester Name: jedes Release ersetzt die Datei, es bleiben keine alten Versionen liegen; mv "$ISO" "$OUT/$NAME"
+# fester Name: jedes Release ersetzt die Datei, es bleiben keine alten Versionen liegen
+NAME="FreeStation-OS-amd64.iso"; mv "$ISO" "$OUT/$NAME"
 ls -la "$OUT"; SIZE=$(stat -c %s "$OUT/$NAME"); echo "ISO-Größe: $SIZE Bytes"
 [ "$SIZE" -lt 2000000000 ] || { echo "ISO ist größer als 2 GB (GitHub-Grenze)"; exit 1; }
