@@ -48,3 +48,13 @@ Alles, was lokal läuft oder vom CDN kommt: Spielen, installierte Spiele, Store-
 | Nur lokal (Standard) | keine | **unbegrenzt** |
 | Online-Konto ohne Cloud-Spielstände | ca. 0,5 kB je Konto, wenige kB Datenverkehr pro Tag | ca. 500.000+ Konten, ca. 100.000 aktive pro Tag |
 | Online-Konto mit Cloud-Spielständen (mit Winterschlaf) | ca. 1 bis 6 kB je Konto | ca. 200.000 bis 300.000 Konten, ca. 40.000 bis 100.000 aktive pro Tag |
+
+## Endgültig (Update 1.3.0): lokales Konto, Server nur selten
+- **Es gibt keine Server-Konten mehr für Spieler.** Das Profil (Name, Spielstände, Erfolge, beste Punkte) ist **lokal**. Registrieren entfällt. Nur Admin-Konten (Veröffentlichen, Prüfen) gibt es weiter.
+- **Der Server wird nur für die Weltrangliste kurz gebraucht:** höchstens alle 12 Stunden werden die besten Punkte gesammelt gesendet (anonyme Geräte-Kennung + Profilname, kein Konto, kein Passwort). Die App sendet nur, wenn die Punkte in die Top 100 kommen könnten.
+- **Der Server speichert nur die besten 100 je Spiel** (`fs_lb`). Der Speicher wächst nicht mit der Zahl der Spieler: 8 Spiele × 100 Einträge sind weniger als 100 kB, egal ob 1.000 oder 10 Millionen Spieler.
+- Die Rangliste wird beim Öffnen eines Spiels geholt und 6 Stunden zwischengespeichert (ca. 1 kB).
+- Vorschläge für Spiele/Medien laufen über GitHub-Anfragen (kostenlos, keine Server-Last).
+- Grenzen der Weltrangliste: Sie beruht auf Vertrauen (ohne Konto kann man nicht prüfen, ob Punkte echt sind); höchstens 2 Sendungen je Gerät in 6 Stunden. Fälschungen kann der Admin per Datenbank löschen.
+
+**Reichweite:** praktisch **unbegrenzt viele Spieler** (auch gleichzeitig), weil pro Spieler nur wenige hundert Byte alle 12 Stunden anfallen. Die Obergrenze ist dann nur noch der Datenverkehr der Rangliste: etwa 1 bis 2 kB pro Spieler und Tag, also grob **mehrere Millionen aktive Spieler pro Monat** bei 5 GB, sofern nur wenige täglich die Rangliste öffnen. (Schätzung, nicht gemessen.)

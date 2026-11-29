@@ -31,7 +31,7 @@ const CHIAKI_URL = 'https://github.com/chiaki-ng/chiaki-ng';
 /* ---------- Einstellungen ---------- */
 const DEFAULTS = { lang: 'system', sound: true, fullscreen: true, renderer: 'auto', highPerf: true, tutorialDone: false, chiakiPath: '',
   vibration: true, vibStrength: 'medium', uiHaptics: true, clock: 'system', autoUpdate: true, saves: {}, achievements: {}, stats: {},
-  account: null, profile: { name: '' }, localScores: {}, cloud: false, online: true, gameOpts: {}, saveTimes: {}, lastSync: null,
+  account: null, profile: { name: '' }, localScores: {}, deviceId: null, lbShare: true, lbSent: {}, lbCache: {}, lbLastUpload: 0, cloud: false, online: true, gameOpts: {}, saveTimes: {}, lastSync: null,
   volume: 0.8, audioOut: 'auto', tvMode: false, overscan: 0, inputMode: 'auto', oskLayout: 'auto', autostart: false, defenderScan: true, pcGames: [], remoteOn: false, webDark: 'dark' };
 function readSettings() {
   try { return Object.assign({}, DEFAULTS, JSON.parse(fs.readFileSync(settingsFile(), 'utf8'))); }
@@ -107,6 +107,38 @@ function autoBackup() {
     fs.writeFileSync(path.join(backupDir(), 'auto-' + new Date().toISOString().slice(0, 10) + '.fsbackup'), backupPack(s));
     for (const f of fs.readdirSync(backupDir()).filter((x) => /\.fsbackup$/.test(x)).sort().slice(0, -7)) fs.rmSync(path.join(backupDir(), f), { force: true });
   } catch (e) { /* Sicherung ist nur ein Zusatz */ }
+}
+
+
+/* ---------- Weltrangliste ohne Konto: selten und gesammelt ----------
+ * Nur die besten Punkte je Spiel, höchstens alle 12 Stunden und nur, wenn sie in die Top 100 kommen könnten (die Grenze merkt sich die App).
+ * Gesendet werden eine zufällige Geräte-Kennung, der Name aus dem lokalen Profil und die Punkte. Kein Konto, kein Passwort, kein Standort.
+ * Der Server speichert nur die besten 100 je Spiel: der Speicher wächst nicht mit der Zahl der Spieler. Abschaltbar in der Konto-Seite. */
+let lbTimer = null;
+function lbEnsureDevice(s) { if (!/^[0-9a-f]{32}$/.test(s.deviceId || '')) { s.deviceId = crypto.randomBytes(16).toString('hex'); writeSettings(s); } return s.deviceId; }
+function scheduleLb(ms) {
+  clearTimeout(lbTimer); const s = readSettings(); if (s.lbShare === false) return;
+  const due = Math.max(10 * 60000, (s.lbLastUpload || 0) + 12 * 3600000 - Date.now());
+  lbTimer = setTimeout(lbUpload, jitter(ms || due, 0.1));
+}
+async function lbUpload() {
+  let s = readSettings(); if (s.lbShare === false) return;
+  if (Date.now() - (s.lbLastUpload || 0) < 12 * 3600000) return scheduleLb();
+  const entries = [];
+  for (const [id, list] of Object.entries(s.localScores || {})) {
+    if (!Array.isArray(list) || !list.length) continue;
+    const best = list[0].score; if ((s.lbSent || {})[id] === best) continue;
+    const g = games.get(id), asc = !!(g && g.manifest && g.manifest.leaderboard && g.manifest.leaderboard.order === 'asc');
+    const cut = s.lbCache && s.lbCache[id] && s.lbCache[id].r ? s.lbCache[id].r.cut : null;
+    if (cut != null && (asc ? best > cut : best < cut)) { s.lbSent = s.lbSent || {}; s.lbSent[id] = best; continue; } // schlechter als Platz 100: nicht senden
+    entries.push({ g: id, s: best });
+  }
+  if (!entries.length) { writeSettings(s); return; }
+  const device = lbEnsureDevice(s);
+  try {
+    const r = await account.api('lb_submit', { device, name: (s.profile && s.profile.name) || 'Player', entries: entries.slice(0, 12) });
+    if (r.ok) { s = readSettings(); s.lbSent = s.lbSent || {}; for (const e of entries) { s.lbSent[e.g] = e.s; if (s.lbCache) delete s.lbCache[e.g]; } s.lbLastUpload = Date.now(); writeSettings(s); }
+  } catch (e) { scheduleLb(2 * 3600000); }
 }
 
 /* ---------- PC-Spiele automatisch finden (nur lokal): beim Start und alle 12 Stunden ----------
@@ -198,6 +230,7 @@ function submitScore(id, score) {
       s.localScores[id] = list.slice(0, 10); writeSettings(s);
     }
   } catch (e) { /* lokal ist nur ein Zusatz */ }
+  scheduleLb();
   if (!s.account || s.online === false || gameOpt(s, id, 'online') === false) return;
   account.api('score_submit', { token: s.account.token, game_id: id, score }).catch(() => {});
 }
@@ -390,7 +423,7 @@ function createWindow() {
     },
   });
   Menu.setApplicationMenu(null);
-  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); startupUpdate(); setTimeout(autoUpdate, 30000 + Math.random() * 60000); setTimeout(() => { sync(true); }, 2500 + Math.random() * 20000); setTimeout(() => manageGames(true), 5000 + Math.random() * 30000); setTimeout(autoBackup, 20000); setInterval(autoBackup, 6 * 3600000); setTimeout(pcAutoScan, 6000); setInterval(pcAutoScan, 12 * 3600000); setTimeout(inboxRefresh, 12000 + Math.random() * 20000); setInterval(inboxRefresh, 6 * 3600000); setInterval(() => manageGames(false), 6 * 3600000); setInterval(() => sync(false), 20 * 60000); });
+  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); startupUpdate(); setTimeout(autoUpdate, 30000 + Math.random() * 60000); setTimeout(() => { sync(true); }, 2500 + Math.random() * 20000); setTimeout(() => manageGames(true), 5000 + Math.random() * 30000); setTimeout(() => scheduleLb(process.env.FS_TEST_LB ? 1000 : undefined), process.env.FS_TEST_LB ? 3000 : 60000 + Math.random() * 240000); setTimeout(autoBackup, 20000); setInterval(autoBackup, 6 * 3600000); setTimeout(pcAutoScan, 6000); setInterval(pcAutoScan, 12 * 3600000); setTimeout(inboxRefresh, 12000 + Math.random() * 20000); setInterval(inboxRefresh, 6 * 3600000); setInterval(() => manageGames(false), 6 * 3600000); setInterval(() => sync(false), 20 * 60000); });
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -608,6 +641,18 @@ function setupIpc() {
   // Lokales Profil (nur dieser PC): Name und Bestenliste, ganz ohne Server
   ipcMain.handle('fs:local-scores', (_e, id) => { const l = (readSettings().localScores || {})[String(id)]; return Array.isArray(l) ? l.slice(0, 10) : []; });
   ipcMain.handle('fs:profile-set', (_e, name) => { const s = readSettings(); s.profile = { name: String(name || '').trim().slice(0, 24) }; writeSettings(s); return { ok: true, profile: s.profile }; });
+  // Weltrangliste ohne Konto
+  ipcMain.handle('fs:lb-top', async (_e, id) => {
+    const s = readSettings(); id = String(id || ''); if (s.lbShare === false) return { ok: false, off: true };
+    const c = (s.lbCache || {})[id]; if (c && Date.now() - c.at < 6 * 3600000) return c.r;
+    try {
+      const r = await account.api('lb_top', { game: id }); const s2 = readSettings(); s2.lbCache = s2.lbCache || {};
+      s2.lbCache[id] = { at: Date.now(), r: { ok: true, order: r.order, top: (r.top || []).slice(0, 10), cut: r.cut == null ? null : r.cut } }; writeSettings(s2); return s2.lbCache[id].r;
+    } catch (e) { return c ? c.r : { ok: false }; }
+  });
+  ipcMain.handle('fs:lb-share', (_e, on) => { const s = readSettings(); s.lbShare = !!on; writeSettings(s); if (on) scheduleLb(); return { ok: true, lbShare: s.lbShare }; });
+  // Spiele oder Medien vorschlagen: ohne Konto über eine GitHub-Anfrage (kostenlos, die Admins bekommen die Meldung dort)
+  ipcMain.handle('fs:open-issue', () => { shell.openExternal('https://github.com/LennardOwnTest123006/FreeStation/issues/new?labels=game-request&title=' + encodeURIComponent('Game request: ') + '&body=' + encodeURIComponent('Name:\nType (game or media):\nDownload link (.fsgame or repository):\nLicense (must be free):\n')); return true; });
   ipcMain.handle('fs:pc-remove', (_e, id) => { const s = readSettings(); s.pcGames = (s.pcGames || []).filter((x) => x.id !== id); writeSettings(s); return { ok: true }; });
   ipcMain.handle('fs:pc-rename', (_e, id, name) => { const s = readSettings(); const g = (s.pcGames || []).find((x) => x.id === id); if (g && typeof name === 'string' && name.trim()) g.name = name.trim().slice(0, 40); writeSettings(s); return { ok: true }; });
   // TV-Modus: Oberfläche größer, passend zur Bildschirmhöhe (1080p → 1,2×; 720p bleibt 1×, sonst wird es zu eng).

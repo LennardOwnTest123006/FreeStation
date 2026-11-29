@@ -1253,8 +1253,10 @@
   // Einstellungen → Anfragen: Spieler senden Spiele/Medien an den Admin (Lenny); Admins prüfen und geben frei oder lehnen ab.
   async function renderRequests(body) {
     if (!S.account) {
-      body.appendChild(el('p', 'desc', t('needLogin')));
-      body.appendChild(btn('btn', t('account'), () => showPage('account'), 'setbody')); return;
+      body.appendChild(el('p', 'desc', t('requestsViaGithub')));
+      const gh = btn('btn', '↗ ' + t('submitGame') + ' (GitHub)', () => window.fsapi.openIssue(), 'setbody'); gh.dataset.default = '1'; body.appendChild(gh);
+      body.appendChild(el('p', 'note', t('adminSignIn') + ': ' + t('account') + ' →'));
+      body.appendChild(btn('btn small ghost', t('adminSignIn'), () => showPage('account'), 'setbody')); return;
     }
     const box = el('div'); body.appendChild(box);
     const out = el('div');
@@ -1632,27 +1634,19 @@
   const lbCache = {};
   function leaderboardCard(g) {
     const box = el('div', 'lb');
-    let fill = (r) => {
+    const profName = (S.settings.profile && S.settings.profile.name) || t('guest');
+    box.appendChild(el('p', '', '…'));
+    // Weltrangliste (selten vom Server geholt, 6 Stunden zwischengespeichert, ohne Konto) und die besten Punkte dieses PCs
+    Promise.all([window.fsapi.lbTop(g.id).catch(() => ({ ok: false })), window.fsapi.localScores(g.id)]).then(([w, l]) => {
       box.textContent = '';
-      if (!r || !r.ok) { box.appendChild(el('p', '', t('offline'))); return; }
-      if (!r.top.length) box.appendChild(el('p', '', S.account ? '–' : t('guest')));
-      r.top.slice(0, 5).forEach((row) => { const d = el('div', 'lb-row'); d.appendChild(el('b', '', String(row.rank))); d.appendChild(el('span', '', row.name)); d.appendChild(el('i', '', String(row.score))); box.appendChild(d); });
-      if (r.me && r.me.rank > 5) { const d = el('div', 'lb-row me'); d.appendChild(el('b', '', String(r.me.rank))); d.appendChild(el('span', '', S.account.displayName)); d.appendChild(el('i', '', String(r.me.score))); box.appendChild(d); }
-      if (!S.account) box.appendChild(el('p', 'acc-note', t('login') + ' → ' + t('online')));
-    };
-    const profName = () => (S.settings.profile && S.settings.profile.name) || t('guest');
-    const localFill = async () => {
-      const list = await window.fsapi.localScores(g.id); box.textContent = '';
+      if (w && w.ok && w.top && w.top.length) {
+        box.appendChild(el('p', 'acc-note', '🌍 ' + t('worldTop')));
+        w.top.slice(0, 5).forEach((row) => { const d = el('div', 'lb-row'); d.appendChild(el('b', '', String(row.rank))); d.appendChild(el('span', '', row.name)); d.appendChild(el('i', '', String(row.score))); box.appendChild(d); });
+      }
       box.appendChild(el('p', 'acc-note', '🖥 ' + t('thisPc')));
-      if (!list.length) box.appendChild(el('p', '', '–'));
-      list.slice(0, 5).forEach((row, i) => { const d = el('div', 'lb-row'); d.appendChild(el('b', '', String(i + 1))); d.appendChild(el('span', '', profName())); d.appendChild(el('i', '', String(row.score))); box.appendChild(d); });
-      if (!S.account) box.appendChild(el('p', 'acc-note', t('onlineOptional') + ' → ' + t('account')));
-    };
-    // Ohne Konto (oder Online aus) gibt es keinen Server-Aufruf: die Bestenliste kommt vom eigenen PC
-    if (!S.account || S.settings.online === false) { box.appendChild(el('p', '', '…')); localFill(); return box; }
-    const origFill = fill; fill = (r) => { if (!r || !r.ok) { localFill(); return; } origFill(r); };
-    const c = lbCache[g.id];
-    if (c && Date.now() - c.at < 60000) fill(c.r); else { box.appendChild(el('p', '', '…')); window.fsapi.scores(g.id).then((r) => { lbCache[g.id] = { r, at: Date.now() }; fill(r); }); }
+      if (!l.length) box.appendChild(el('p', '', '–'));
+      l.slice(0, 3).forEach((row, i) => { const d = el('div', 'lb-row'); d.appendChild(el('b', '', String(i + 1))); d.appendChild(el('span', '', profName)); d.appendChild(el('i', '', String(row.score))); box.appendChild(d); });
+    });
     return box;
   }
 
@@ -1677,7 +1671,6 @@
     const pf = el('div', 'acc-form'); const pn = inputRow(pf, 'profName', t('displayName'), 'text'); pn.value = profName; pn.maxLength = 24;
     const ps = btn('btn small', t('saveName'), async () => { await window.fsapi.profileSet(pn.value); const fresh = await window.fsapi.boot(); S.settings = fresh.settings; notify(I.home, t('localProfile'), pn.value || t('guest')); renderAccount(); }, 'acc'); ps.style.justifySelf = 'start'; pf.appendChild(ps);
     pf.appendChild(el('div', 'acc-note', t('localProfileInfo'))); b.appendChild(pf);
-    b.appendChild(el('h3', '', t('onlineOptional')));
     if (S.account) {
       const c = el('div', 'acc-card');
       c.appendChild(el('div', 'acc-ava', S.account.displayName.charAt(0).toUpperCase()));
@@ -1697,9 +1690,10 @@
       const lo = btn('row-opt', null, async () => { await window.fsapi.logout(); S.account = null; S.accTab = 'login'; notify(I.power, t('logout'), ''); renderAccount(); }, 'acc');
       lo.appendChild(el('span', '', t('logout'))); lo.appendChild(el('span', 'val', '⏻')); b.appendChild(lo);
     } else {
-      const tabs = el('div', 'acc-tabs');
-      [['login', t('login')], ['register', t('register')]].forEach(([id, label]) => { const tb = btn('btn small' + (S.accTab === id ? ' active-tab' : ''), label, () => { S.accTab = id; renderAccount(); }, 'acctabs'); if (S.accTab === id) { tb.style.background = 'rgba(255,255,255,.28)'; } tabs.appendChild(tb); });
-      b.appendChild(tabs);
+      S.accTab = 'login'; // Registrieren gibt es nicht mehr: das Profil ist lokal. Anmelden ist nur für Admins (Veröffentlichen, Prüfen).
+      b.appendChild(toggleRow('🌍 ' + t('lbShare'), S.settings.lbShare !== false, async () => { const r = await window.fsapi.lbShare(S.settings.lbShare === false); S.settings.lbShare = r.lbShare; renderAccount(); }));
+      b.appendChild(el('p', 'note', t('lbShareInfo')));
+      b.appendChild(el('h3', '', t('adminSignIn')));
       const f = el('div', 'acc-form');
       const u = inputRow(f, 'accUser', t('username'), 'text');
       const dn = S.accTab === 'register' ? inputRow(f, 'accName', t('displayName'), 'text') : null;
