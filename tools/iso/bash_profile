@@ -1,0 +1,4 @@
+# Automatisch FreeStation starten (Anmeldung auf Konsole 1 ist automatisch)
+if [ -z "${DISPLAY:-}" ] && [ "$(tty)" = "/dev/tty1" ]; then
+  exec startx -- -nocursor
+fi

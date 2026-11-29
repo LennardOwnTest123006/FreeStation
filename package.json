@@ -4,7 +4,10 @@
   "version": "1.5.3",
   "description": "FreeStation: die Gratis-Spielekonsole als Windows-App. Nur kostenlose Spiele, alle Sprachen, Vollbild.",
   "main": "src/boot.js",
-  "author": "Lennard Pahl (FreeStation)",
+  "author": {
+    "name": "Lennard Pahl",
+    "email": "lenny.to.p@proton.me"
+  },
   "license": "CC-BY-NC-4.0",
   "private": true,
   "scripts": {
@@ -73,6 +76,44 @@
           "**/*"
         ]
       }
-    ]
-  }
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "executableName": "freestation",
+      "category": "Game",
+      "icon": "build/icon.png",
+      "maintainer": "Lennard Pahl <lenny.to.p@proton.me>",
+      "synopsis": "FreeStation: the free game console",
+      "artifactName": "FreeStation-${version}-linux-${arch}.${ext}"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.games",
+      "icon": "build/icon.png",
+      "artifactName": "FreeStation-${version}-mac-${arch}.${ext}"
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "libasound2",
+        "xdg-utils",
+        "libnotify4",
+        "libgbm1",
+        "libdrm2"
+      ]
+    }
+  },
+  "homepage": "https://github.com/LennardOwnTest123006/FreeStation"
 }

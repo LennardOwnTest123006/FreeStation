@@ -1,0 +1,54 @@
+# Grundsystem und Anmeldung
+sudo
+dbus
+dbus-user-session
+libpam-systemd
+policykit-1
+ca-certificates
+# Bildschirm (X11, offene Grafiktreiber)
+xserver-xorg
+xserver-xorg-input-all
+xserver-xorg-video-all
+xinit
+x11-xserver-utils
+openbox
+# Grafik (OpenGL/Vulkan) für Spiele
+mesa-vulkan-drivers
+libgl1-mesa-dri
+libglx-mesa0
+libegl1
+libgbm1
+# Ton und Bluetooth
+pipewire
+pipewire-pulse
+wireplumber
+alsa-utils
+bluez
+libspa-0.2-bluez
+# Netzwerk (WLAN und LAN)
+network-manager
+wpasupplicant
+# Programmbibliotheken von FreeStation (Electron)
+libgtk-3-0
+libnss3
+libxss1
+libxtst6
+libatspi2.0-0
+libsecret-1-0
+libasound2
+libnotify4
+libcups2
+libdrm2
+xdg-utils
+fonts-noto-core
+fonts-noto-color-emoji
+fonts-dejavu-core
+# Treiber-Firmware (WLAN, Grafik, Ton)
+firmware-linux
+firmware-misc-nonfree
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+firmware-amd-graphics
+intel-microcode
+amd64-microcode

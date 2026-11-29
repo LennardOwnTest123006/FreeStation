@@ -1,0 +1,8 @@
+#!/bin/sh
+xset s off -dpms; xset s noblank
+openbox-session &
+# FreeStation im Konsolen-Modus (Vollbild, Controller-Bedienung). Wird beendet, startet es nach kurzer Pause neu.
+while true; do
+  freestation --no-sandbox --console
+  sleep 1
+done

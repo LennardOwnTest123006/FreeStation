@@ -8,8 +8,16 @@ The free game console for **Windows**. A black, grey and white console-style hom
 
 ## Download
 
-- **Windows:** get **FreeStation-Setup.zip** from the [latest release](../../releases/latest), unzip it and run **FreeStation-Setup.exe**.
-  The setup shows no version number: FreeStation installs the newest version by itself on first start and keeps itself up to date.
+All downloads are on the [latest release](../../releases/latest):
+
+| System | File |
+|---|---|
+| **Windows** | **FreeStation-Setup.zip** (unzip, run **FreeStation-Setup.exe**) |
+| **Linux** | **.AppImage** (make executable, run) or **.deb** (`sudo apt install ./FreeStation-….deb`) |
+| **macOS** | **.dmg** (Apple chip: `arm64`, Intel: `x64`). Not signed: first start with right click, Open |
+| **Boot it as its own system** | **FreeStation-OS-….iso**: write to a USB stick (Rufus, balenaEtcher, `dd`) or open in a VM, boot from it, FreeStation starts full screen with controller control. Nothing is installed; keep your progress with the cloud sync code |
+
+FreeStation installs the newest version by itself and keeps itself up to date. Windows has the most features (PC game detection, PS Remote Play); on Linux and macOS the games, store, online play and sync work.
 
 ## Features
 

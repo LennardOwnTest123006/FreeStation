@@ -1,6 +1,7 @@
 # FreeStation: Änderungen
 
 ## 1.5.3
+- Neu: Downloads für Linux (AppImage, deb), macOS (dmg) und ein startfähiges System (FreeStation-OS-ISO).
 - Impressum ohne Privatadresse (privates, nicht kommerzielles Projekt).
 
 ## 1.5.2
