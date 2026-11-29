@@ -7,12 +7,18 @@ on:
     - cron: '23 5 * * *'
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  actions: write
 
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - name: Dieser Workflow bleibt aktiv (GitHub schaltet geplante Workflows nach 60 Tagen ohne Aktivität sonst ab)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/keepalive.yml/enable" || true
       - name: Store abfragen
         run: |
           url=$(node -e "console.log(require('./src/shared/store-config.js').url)" 2>/dev/null || true)
