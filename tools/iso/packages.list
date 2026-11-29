@@ -24,7 +24,7 @@ pipewire-pulse
 wireplumber
 alsa-utils
 bluez
-libspa-0.2-bluez
+libspa-0.2-bluetooth
 # Netzwerk (WLAN und LAN)
 network-manager
 wpasupplicant
