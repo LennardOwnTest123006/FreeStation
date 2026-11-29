@@ -5,6 +5,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const backup = require('./backup');
+const cloudsync = require('./cloudsync');
 const ac = require('../shared/anticheat');
 const { validateGame } = require('../shared/validate-game');
 const { locales, resolveLang, GAME_KEYS } = require('../shared/locales');
@@ -103,7 +104,7 @@ let currentGame = null, syncTimer = null, syncError = null, lastPresence = null;
 function forRenderer(s) { const c = Object.assign({}, s); c.account = s.account ? { username: s.account.username, displayName: s.account.displayName, isAdmin: !!s.account.isAdmin } : null; return c; }
 const gameOpt = (s, id, k) => ((s.gameOpts || {})[id] || {})[k];
 function touch(s, id) { s.saveTimes = s.saveTimes || {}; s.saveTimes[id] = new Date().toISOString(); }
-function scheduleSync(ms) { clearTimeout(syncTimer); syncTimer = setTimeout(() => sync(false), ms || 4000); }
+function scheduleSync(ms) { clearTimeout(syncTimer); syncTimer = setTimeout(() => sync(false), ms || 4000); csSchedule(); }
 /** Cloud-Speicher: erst laden und zusammenführen (beim Anmelden/Start), dann alles hochladen. */
 let bootLibrary = null; // Liste der Store-Spiele im Konto, vom Start-Aufruf mitgebracht (spart einen zweiten Aufruf)
 async function sync(pull) {
@@ -129,6 +130,52 @@ async function sync(pull) {
     if (e.code === 'not_logged_in') { s.account = null; writeSettings(s); }
   }
 }
+
+
+/* ---------- Cloud-Sync (freiwillig): Sync-Code statt Konto, Daten verschlüsselt, Server sieht nichts ----------
+ * Ein Aufruf beim Start (fast immer nur "unverändert", ca. 100 Byte), Hochladen höchstens alle 5 Minuten und nur bei Änderungen.
+ * Nur unveränderte Daten (integrity ok) werden hochgeladen. Beim Laden zählen Bestzeiten/Punkte der Weltrangliste nie mit (nur Spielstände, Erfolge, Statistik).
+ * Sperren (Auto-Ban) gelten über das Cloud-Konto für alle verbundenen Geräte. */
+const sealKey = (txt) => (safeStorage.isEncryptionAvailable() ? 'e:' + safeStorage.encryptString(txt).toString('base64') : 'p:' + txt);
+const unsealKey = (t) => (String(t).startsWith('e:') ? safeStorage.decryptString(Buffer.from(String(t).slice(2), 'base64')) : String(t).slice(2));
+let csTimer = null, csBusy = false, csDirty = false;
+function csCreds(s) { try { return s.csync && s.csync.code ? cloudsync.derive(unsealKey(s.csync.code)) : null; } catch (e) { return null; } }
+function csSchedule(ms) { const s = readSettings(); if (!s.csync) return; csDirty = true; clearTimeout(csTimer); csTimer = setTimeout(() => cloudPush(), ms || 5 * 60000); }
+function csBan(r) {
+  if (!r || !r.ban) return;
+  const s = readSettings(); const until = r.ban.until || null;
+  s.ban = { on: true, until, permanent: !until, reason: 'sync' }; writeSettings(s); lbStatusCheck();
+}
+async function cloudPull() {
+  const s = readSettings(), c = csCreds(s); if (!c) return { ok: false, error: 'not_linked' };
+  try {
+    const r = await account.api('sync_get', { id: c.id, ver: s.csync.ver || null, device: lbEnsureDevice(s) });
+    csBan(r);
+    if (r.same) return { ok: true, same: true };
+    const b = cloudsync.open(r.blob, c.key), s2 = readSettings(), res = backupMerge(s2, b);
+    if (!res.ok) return res;
+    if (b.profile && b.profile.name && !(s2.profile && s2.profile.name)) s2.profile = { name: String(b.profile.name).slice(0, 24) };
+    s2.csync.ver = r.ver; s2.csync.at = new Date().toISOString(); writeSettings(s2);
+    if (win && !win.isDestroyed()) win.webContents.send('fs:synced', { settings: forRenderer(s2) });
+    return { ok: true, games: res.games, changed: true };
+  } catch (e) { return { ok: false, error: e.code || e.message }; }
+}
+async function cloudPush() {
+  if (csBusy) return { ok: false, error: 'busy' };
+  const s = readSettings(), c = csCreds(s); if (!c) return { ok: false, error: 'not_linked' };
+  if (s.integrity === 'modified') return { ok: false, error: 'tampered' };
+  csBusy = true;
+  try {
+    const r = await account.api('sync_put', { id: c.id, wtok: c.wtok, blob: cloudsync.seal(backup.data(s, VERSION), c.key), device: lbEnsureDevice(s) });
+    const s2 = readSettings(); csDirty = false; if (s2.csync) { s2.csync.ver = r.ver; s2.csync.at = new Date().toISOString(); writeSettings(s2); }
+    return { ok: true };
+  } catch (e) {
+    if (e.code === 'banned') { /* Sperre auf diesem Gerät übernehmen */ lbStatusCheck(); }
+    if (e.code === 'slow') csSchedule(60000); else if (e.code !== 'denied' && e.code !== 'banned') csSchedule(30 * 60000);
+    return { ok: false, error: e.code || e.message };
+  } finally { csBusy = false; }
+}
+const csStatus = () => { const s = readSettings(); return { linked: !!s.csync, at: s.csync && s.csync.at || null, tampered: s.integrity === 'modified' }; };
 
 /* ---------- Lokale Sicherung (Backup): Spielstände, Erfolge, Statistik in EINER kleinen Datei ----------
  * Alles bleibt auf dem PC. Täglich automatisch (die letzten 7 bleiben), von Hand exportieren/importieren (z. B. in einen Cloud-Ordner oder auf einen USB-Stick).
@@ -514,7 +561,7 @@ function createWindow() {
   });
   Menu.setApplicationMenu(null);
   if (app.isPackaged) win.webContents.on('devtools-opened', () => win.webContents.closeDevTools());
-  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); startupUpdate(); setTimeout(autoUpdate, 30000 + Math.random() * 60000); setTimeout(() => { sync(true); }, 2500 + Math.random() * 20000); setTimeout(() => manageGames(true), 5000 + Math.random() * 30000); setTimeout(() => scheduleLb(process.env.FS_TEST_LB ? 1000 : undefined), process.env.FS_TEST_LB ? 3000 : 60000 + Math.random() * 240000); setTimeout(() => { const s = readSettings(); if (s.ban || (s.appeal && s.appeal.status === 'pending')) lbStatusCheck(); }, 90000 + Math.random() * 60000); setInterval(() => { const s = readSettings(); if (s.ban || (s.appeal && s.appeal.status === 'pending')) lbStatusCheck(); }, 6 * 3600000); setTimeout(autoBackup, 20000); setInterval(autoBackup, 6 * 3600000); setTimeout(pcAutoScan, 6000); setInterval(pcAutoScan, 12 * 3600000); setTimeout(inboxRefresh, 12000 + Math.random() * 20000); setInterval(inboxRefresh, 6 * 3600000); setInterval(() => manageGames(false), 6 * 3600000); setInterval(() => sync(false), 20 * 60000); });
+  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); startupUpdate(); setTimeout(autoUpdate, 30000 + Math.random() * 60000); setTimeout(() => { sync(true); }, 2500 + Math.random() * 20000); setTimeout(async () => { if (readSettings().csync) { const r = await cloudPull(); if (r.changed || !readSettings().csync.at) csSchedule(30000); } }, 4000 + Math.random() * 15000); setTimeout(() => manageGames(true), 5000 + Math.random() * 30000); setTimeout(() => scheduleLb(process.env.FS_TEST_LB ? 1000 : undefined), process.env.FS_TEST_LB ? 3000 : 60000 + Math.random() * 240000); setTimeout(() => { const s = readSettings(); if (s.ban || (s.appeal && s.appeal.status === 'pending')) lbStatusCheck(); }, 90000 + Math.random() * 60000); setInterval(() => { const s = readSettings(); if (s.ban || (s.appeal && s.appeal.status === 'pending')) lbStatusCheck(); }, 6 * 3600000); setTimeout(autoBackup, 20000); setInterval(autoBackup, 6 * 3600000); setTimeout(pcAutoScan, 6000); setInterval(pcAutoScan, 12 * 3600000); setTimeout(inboxRefresh, 12000 + Math.random() * 20000); setInterval(inboxRefresh, 6 * 3600000); setInterval(() => manageGames(false), 6 * 3600000); setInterval(() => sync(false), 20 * 60000); });
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -749,6 +796,27 @@ function setupIpc() {
   // Wurden die lokalen Daten von außen verändert, gibt es nur diesen Weg zurück: Punkte der Weltrangliste neu beginnen
   ipcMain.handle('fs:integrity-reset', () => { const s = readSettings(); s.localScores = {}; s.lbSent = {}; s.lbCache = {}; s.integrity = 'ok'; writeSettings(s); return { ok: true, settings: forRenderer(s) }; });
   // Bann, Einspruch und Entscheidungen
+  ipcMain.handle('fs:cs-status', () => csStatus());
+  ipcMain.handle('fs:cs-create', async () => {
+    const s = readSettings(); if (s.csync) return { ok: false, error: 'already' };
+    if (s.integrity === 'modified') return { ok: false, error: 'tampered' };
+    const code = cloudsync.newCode(); s.csync = { code: sealKey(code), ver: null, at: null }; writeSettings(s);
+    const r = await cloudPush(); if (!r.ok && r.error !== 'busy') { const s2 = readSettings(); s2.csync = null; writeSettings(s2); return r; }
+    return { ok: true, code };
+  });
+  ipcMain.handle('fs:cs-login', async (_e, code) => {
+    if (!cloudsync.valid(code)) return { ok: false, error: 'bad_code' };
+    const s = readSettings(); if (s.csync) return { ok: false, error: 'already' };
+    const code2 = cloudsync.norm(code).match(/.{5}/g).join('-');
+    s.csync = { code: sealKey(code2), ver: null, at: null }; writeSettings(s);
+    const r = await cloudPull();
+    if (!r.ok) { const s2 = readSettings(); s2.csync = null; writeSettings(s2); return { ok: false, error: r.error === 'not_found' ? 'not_found' : r.error }; }
+    cloudPush(); return { ok: true, games: r.games || 0, settings: forRenderer(readSettings()) };
+  });
+  ipcMain.handle('fs:cs-code', () => { const s = readSettings(); try { return s.csync ? { ok: true, code: unsealKey(s.csync.code) } : { ok: false }; } catch (e) { return { ok: false }; } });
+  ipcMain.handle('fs:cs-now', async () => { const a = await cloudPull(); const b = await cloudPush(); return { ok: a.ok || b.ok, error: a.ok ? (b.ok || b.error === 'slow' ? null : b.error) : a.error, status: csStatus(), settings: forRenderer(readSettings()) }; });
+  ipcMain.handle('fs:cs-logout', () => { const s = readSettings(); s.csync = null; writeSettings(s); clearTimeout(csTimer); return { ok: true }; });
+  ipcMain.handle('fs:cs-delete', async () => { const s = readSettings(), c = csCreds(s); if (c) { try { await account.api('sync_del', { id: c.id, wtok: c.wtok }); } catch (e) { return { ok: false, error: e.code || e.message }; } } s.csync = null; writeSettings(s); return { ok: true }; });
   ipcMain.handle('fs:ban-status', async () => { const s = readSettings(); if (s.ban || (s.appeal && s.appeal.status === 'pending')) { const r = await lbStatusCheck(); if (r) return r; } return { ban: s.ban, appeal: s.appeal }; });
   ipcMain.handle('fs:appeal-send', async (_e, text) => {
     const s = readSettings(); if (!/^[0-9a-f]{32}$/.test(s.deviceId || '')) return { ok: false, error: 'bad' };
@@ -974,8 +1042,9 @@ else {
   let quitting = false;
   app.on('before-quit', (e) => {
     if (quitting) return;
-    const s = readSettings(); if (!s.account) return;
+    const s = readSettings(); if (!s.account && !(s.csync && csDirty)) return;
     e.preventDefault(); quitting = true;
+    if (!s.account) { Promise.race([cloudPush(), new Promise((r) => setTimeout(r, 3000))]).finally(() => app.quit()); return; }
     Promise.race([Promise.all([sync(false), account.api('offline', { token: s.account.token }).catch(() => {})]), new Promise((r) => setTimeout(r, 3000))]).finally(() => app.quit());
   });
 }

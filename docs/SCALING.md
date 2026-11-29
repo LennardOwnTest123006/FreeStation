@@ -58,3 +58,11 @@ Alles, was lokal läuft oder vom CDN kommt: Spielen, installierte Spiele, Store-
 - Grenzen der Weltrangliste: Sie beruht auf Vertrauen (ohne Konto kann man nicht prüfen, ob Punkte echt sind); höchstens 2 Sendungen je Gerät in 6 Stunden. Fälschungen kann der Admin per Datenbank löschen.
 
 **Reichweite:** praktisch **unbegrenzt viele Spieler** (auch gleichzeitig), weil pro Spieler nur wenige hundert Byte alle 12 Stunden anfallen. Die Obergrenze ist dann nur noch der Datenverkehr der Rangliste: etwa 1 bis 2 kB pro Spieler und Tag, also grob **mehrere Millionen aktive Spieler pro Monat** bei 5 GB, sofern nur wenige täglich die Rangliste öffnen. (Schätzung, nicht gemessen.)
+
+## Cloud-Sync (freiwillig, ab Update 1.5)
+- Kein Konto, kein Passwort: ein zufälliger **Sync-Code** (100 Bit, z. B. `T4EKT-S5AWN-1X8VA-2C2MR`) verbindet Geräte. Daraus entstehen auf dem Gerät Kennung, Schreib-Token und AES-256-Schlüssel.
+- Der Server (`fs_sync`) speichert pro Spieler **eine** verschlüsselte, gepackte Zeile (höchstens 90 kB, typisch 1 bis 5 kB), die er nicht lesen kann. Ohne Code kann niemand lesen oder schreiben; Direktzugriff auf die Tabelle ist gesperrt.
+- Aufrufe: 1× beim Start (fast immer „unverändert“, ca. 100 Byte), Hochladen frühestens 5 Minuten nach einer Änderung und beim Beenden, nie im Leerlauf. Server begrenzt zusätzlich (ein Schreiben je 20 s je Konto, Neuanlagen 30/min).
+- Lokal zuerst: alles läuft weiter offline; die Cloud ist nur Abgleich (neuerer Spielstand je Spiel gewinnt, Erfolge werden vereinigt).
+- Gegen Schummeln: veränderte lokale Daten (`integrity = modified`) werden nie hochgeladen; Punkte der Weltrangliste kommen nie aus der Cloud (nur Spielstände, Erfolge, Statistik); Sperren des Auto-Ban-Bots gelten für alle Geräte desselben Cloud-Kontos (Gerätekennungen werden verknüpft). Ehrlich: Wer den Code kennt, kann seine **eigenen** Spielstände ändern; das zählt aber nie für die Weltrangliste.
+- Speicher: ca. 1 bis 5 kB je Spieler; ohne Nutzung seit 2 Jahren wird die Zeile gelöscht. Bei 400 MB nutzbar: weit über 100.000 Cloud-Konten (Schätzung).

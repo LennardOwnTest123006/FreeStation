@@ -205,4 +205,32 @@
     own = r[0] || {}; ownEn = r[1] || {}; isReady = true;
     readyFns.splice(0).forEach(function (fn) { fn(); });
   });
+  /* Online (nur Spiele mit "online" bei features im Manifest). Das Spiel selbst hat keinen Netzwerkzugriff: FreeStation findet einen Gegner,
+   * verbindet die Spieler direkt (WebRTC), signiert jeden Zug und prüft die Signatur des Gegners. Meldet das Spiel einen unmöglichen Zug
+   * (FS.net.report()), prüft der Server die signierten Züge und sperrt den Schummler automatisch.
+   *   FS.net.find()          Gegner suchen und verbinden
+   *   FS.net.move(n, c)      Zug Nummer n (ab 1, fortlaufend) mit Wert c (0..9) senden (wird signiert)
+   *   FS.net.say(obj)        kleine, unsignierte Nachricht (höchstens 200 Zeichen als JSON)
+   *   FS.net.report()        unmöglichen Zug des Gegners melden (Server prüft die Beweise)
+   *   FS.net.leave()         Verbindung beenden
+   *   FS.net.on(fn)          Ereignisse: {ev:'hello'}, {ev:'state', state:'searching'|'connecting'|'connected'|'closed'|'error', role:'host'|'guest', reason},
+   *                          {ev:'move', n, c}, {ev:'say', data}, {ev:'report', verdict}
+   */
+  var netCbs = [];
+  FS.net = {
+    available: false,
+    on: function (fn) { netCbs.push(fn); },
+    find: function () { try { parent.postMessage({ type: 'fs-net', op: 'find' }, '*'); } catch (e) {} },
+    move: function (n, c) { try { parent.postMessage({ type: 'fs-net', op: 'move', n: n | 0, c: c | 0 }, '*'); } catch (e) {} },
+    say: function (o) { try { parent.postMessage({ type: 'fs-net', op: 'say', data: o }, '*'); } catch (e) {} },
+    report: function () { try { parent.postMessage({ type: 'fs-net', op: 'report' }, '*'); } catch (e) {} },
+    leave: function () { try { parent.postMessage({ type: 'fs-net', op: 'leave' }, '*'); } catch (e) {} }
+  };
+  addEventListener('message', function (ev) {
+    var d = ev.data; if (!d || d.type !== 'fs-net-ev' || ev.source !== parent) return;
+    if (d.ev === 'hello') FS.net.available = true;
+    netCbs.forEach(function (fn) { try { fn(d); } catch (e) {} });
+  });
+  try { parent.postMessage({ type: 'fs-net', op: 'hello' }, '*'); } catch (e) {}
+
 })();

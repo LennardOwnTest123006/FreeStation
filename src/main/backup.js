@@ -7,7 +7,7 @@ const zlib = require('zlib');
 const GAME_RE = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
 
-function data(s, version) { return { v: 1, at: new Date().toISOString(), app: version, saves: s.saves || {}, achievements: s.achievements || {}, stats: s.stats || {}, saveTimes: s.saveTimes || {}, gameOpts: s.gameOpts || {} }; }
+function data(s, version) { return { v: 1, at: new Date().toISOString(), app: version, saves: s.saves || {}, achievements: s.achievements || {}, stats: s.stats || {}, saveTimes: s.saveTimes || {}, gameOpts: s.gameOpts || {}, profile: s.profile || null }; }
 const pack = (s, version) => zlib.gzipSync(Buffer.from(JSON.stringify(data(s, version))), { level: 9 });
 const unpack = (buf) => JSON.parse(zlib.gunzipSync(buf, { maxOutputLength: 32 * 1024 * 1024 }).toString('utf8'));
 
@@ -32,4 +32,4 @@ function merge(s, b) {
   for (const [id, o] of Object.entries(b.gameOpts || {})) if (GAME_RE.test(id) && isObj(o) && !s.gameOpts[id]) s.gameOpts[id] = o;
   return { ok: true, games };
 }
-module.exports = { pack, unpack, merge };
+module.exports = { data, pack, unpack, merge };

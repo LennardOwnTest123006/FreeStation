@@ -1849,6 +1849,30 @@
       const w = el('div', 'result bad'); w.appendChild(el('b', '', '⚠ ' + t('tamperTitle'))); w.appendChild(el('p', '', t('tamperText'))); b.appendChild(w);
       b.appendChild(optRow(t('tamperReset'), '↺', async () => { const r = await window.fsapi.integrityReset(); S.settings = r.settings; notify(I.power, t('tamperReset'), ''); renderAccount(); }));
     }
+    // Cloud-Sync (freiwillig): derselbe Fortschritt auf jedem Gerät, ohne Datei und ohne Passwort. Der Server sieht nur verschlüsselte Daten.
+    {
+      const cs = await window.fsapi.csStatus();
+      b.appendChild(el('h3', '', '☁ ' + t('csTitle')));
+      b.appendChild(el('p', 'note', t('csInfo')));
+      const errs = { bad_code: t('csBadCode'), not_found: t('csNotFound'), tampered: t('csTampered'), already: t('csAlready'), network: t('offline'), paused: t('offline') };
+      if (cs.linked) {
+        b.appendChild(el('p', 'note', '✓ ' + t('csOn') + (cs.at ? ' · ' + t('lastSync') + ': ' + new Date(cs.at).toLocaleString(S.lang) : '')));
+        const now = btn('row-opt', null, async () => { now.lastChild.textContent = '…'; const r = await window.fsapi.csNow(); if (r.settings) S.settings = r.settings; notify(I.upload, t('csTitle'), r.ok ? t('csDone') : (errs[r.error] || String(r.error || ''))); renderAccount(); }, 'acc');
+        now.appendChild(el('span', '', t('syncNow'))); now.appendChild(el('span', 'val', '↻')); b.appendChild(now);
+        const sc = btn('row-opt', null, async () => { const r = await window.fsapi.csCode(); if (r.ok) showRecoveryCode('', r.code, renderAccount, { title: t('csCode'), text: t('csCodeText') }); }, 'acc');
+        sc.appendChild(el('span', '', t('csShow'))); sc.appendChild(el('span', 'val', '👁')); b.appendChild(sc);
+        const lo = btn('row-opt', null, async () => { await window.fsapi.csLogout(); notify(I.power, t('csTitle'), t('csOff')); renderAccount(); }, 'acc');
+        lo.appendChild(el('span', '', t('csLogout'))); lo.appendChild(el('span', 'val', '⏻')); b.appendChild(lo);
+        const dl = btn('row-opt', null, async () => { const r = await window.fsapi.csDelete(); notify(I.power, t('csTitle'), r.ok ? t('csDeleted') : (errs[r.error] || String(r.error || ''))); renderAccount(); }, 'acc');
+        dl.appendChild(el('span', '', '🗑 ' + t('csDelete'))); dl.appendChild(el('span', 'val', t('csDeleteInfo'))); b.appendChild(dl);
+      } else {
+        const mk = btn('row-opt', null, async () => { const r = await window.fsapi.csCreate(); if (!r.ok) return notify(I.upload, t('csTitle'), errs[r.error] || String(r.error || '')); showRecoveryCode('', r.code, renderAccount, { title: t('csCode'), text: t('csCodeText') }); }, 'acc');
+        mk.appendChild(el('span', '', t('csCreate'))); mk.appendChild(el('span', 'val', '＋')); b.appendChild(mk);
+        const f = el('div', 'acc-form'); const ci = inputRow(f, 'csCodeIn', t('csEnter'), 'text'); ci.maxLength = 30; ci.autocomplete = 'off'; ci.placeholder = 'XXXXX-XXXXX-XXXXX-XXXXX';
+        const go = btn('btn small', t('csLogin'), async () => { const r = await window.fsapi.csLogin(ci.value); if (!r.ok) return notify(I.upload, t('csTitle'), errs[r.error] || String(r.error || '')); S.settings = r.settings; notify(I.home, t('csTitle'), t('csLinked').replace('{n}', r.games)); renderAccount(); }, 'acc');
+        go.style.justifySelf = 'start'; f.appendChild(go); b.appendChild(f);
+      }
+    }
     if (S.account) {
       const c = el('div', 'acc-card');
       c.appendChild(el('div', 'acc-ava', S.account.displayName.charAt(0).toUpperCase()));
@@ -1893,13 +1917,14 @@
     S.focus = null; ensureFocus();
   }
   /* Wiederherstellungscode: einmal anzeigen. Weiter geht es erst, wenn er gespeichert oder kopiert UND bestätigt ist. */
-  function showRecoveryCode(username, code, done) {
+  function showRecoveryCode(username, code, done, opt) {
+    opt = opt || {};
     const d = $('dialog'); d.textContent = ''; d.hidden = false; S.dialogLocked = true;
-    const box = el('div', 'dlg code-dlg'); box.appendChild(el('h2', '', '🔑 ' + t('recoveryCode')));
-    box.appendChild(el('p', '', t('recoveryText')));
+    const box = el('div', 'dlg code-dlg'); box.appendChild(el('h2', '', '🔑 ' + (opt.title || t('recoveryCode'))));
+    box.appendChild(el('p', '', opt.text || t('recoveryText')));
     // Verdeckt anzeigen (Streamer, Bildschirmaufnahmen): erst "Anzeigen" zeigt den Code, erst danach geht Speichern/Kopieren.
     const c = el('div', 'code-big hidden-code', '•••• •••• •••• ••••'); box.appendChild(c);
-    box.appendChild(el('p', 'acc-note', '@' + username));
+    if (username) box.appendChild(el('p', 'acc-note', '@' + username));
     let kept = false, sure = false, shown = false;
     const row = el('div', 'dlg-row');
     const reveal = btn('btn', '👁 ' + t('showCode'), () => {
@@ -1908,7 +1933,7 @@
     }, 'dlg');
     reveal.dataset.default = '1'; row.appendChild(reveal); box.appendChild(row);
     const row2 = el('div', 'dlg-row');
-    const save = btn('btn', '💾 ' + t('saveFile'), async () => { if (!shown) return; const r = await window.fsapi.recoverySave(username, code); if (r.ok) { kept = true; save.textContent = '✓ ' + t('saved'); upd(); } }, 'dlg');
+    const save = btn('btn', '💾 ' + t('saveFile'), async () => { if (!shown) return; const r = await window.fsapi.recoverySave(username || 'sync', code); if (r.ok) { kept = true; save.textContent = '✓ ' + t('saved'); upd(); } }, 'dlg');
     const copy = btn('btn ghost', '📋 ' + t('copy'), async () => { if (!shown) return; await window.fsapi.copyText(code); kept = true; copy.textContent = '✓ ' + t('copied'); upd(); }, 'dlg');
     row2.appendChild(save); row2.appendChild(copy); box.appendChild(row2);
     const conf = btn('row-opt', null, () => { sure = !sure; conf.classList.toggle('on', sure); upd(); }, 'dlg');
