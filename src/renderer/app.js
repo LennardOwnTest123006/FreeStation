@@ -162,8 +162,12 @@
     else if (item.kind === 'media' && item.m.svg && item.m.id === 'browser') { const w = el('span', 'yt-logo web-logo'); w.appendChild(svgEl(item.m.svg)); art.appendChild(w); art.style.background = item.m.bg; }
     else if (item.kind === 'media' && item.m.svg) { const w = el('span', 'yt-logo'); w.appendChild(svgEl(item.m.svg)); art.appendChild(w); art.style.background = item.m.bg; }
     else if (item.kind === 'media') { art.appendChild(el('span', 'media-art', item.m.mark)); art.style.background = item.m.bg; }
-    else if (item.kind === 'pc' && item.p.image) { const im = el('img'); im.src = fileUrl(item.p.image); im.alt = ''; art.appendChild(im); }
-    else if (item.kind === 'pc') { art.appendChild(el('b', '', item.p.name.charAt(0))); art.style.background = PC_BG[item.p.kind] || PC_BG.exe; }
+    else if (item.kind === 'pc' && item.p.image) {
+      const im = el('img'); im.src = fileUrl(item.p.image); im.alt = ''; art.appendChild(im);
+      // Programm-Symbol (kein Titelbild): mittig auf einem zum Symbol passenden Hintergrund; Steam-Titelbilder füllen die ganze Kachel
+      if (item.p.art === 'icon') { art.classList.add('icon'); art.style.background = 'linear-gradient(135deg,' + (item.p.tint || '#2a2a3a') + ',#0b0b10)'; }
+    }
+    else if (item.kind === 'pc') { art.appendChild(svgEl(I.pad)); art.style.background = PC_BG[item.p.kind] || PC_BG.exe; }
     else if (item.kind === 'pcadd') art.appendChild(svgEl(I.plus));
     else art.appendChild(svgEl(item.kind === 'store' ? I.bag : item.kind === 'library' ? I.grid : I.remote));
     return art;
@@ -265,6 +269,7 @@
       box.appendChild(el('div', 'name', t('addPcGame')));
       box.appendChild(el('p', 'desc', t('pcAddInfo')));
       const a1 = btn('btn', '+ .exe', () => addPcGame(), 'actions'); a1.dataset.default = '1'; actions.appendChild(a1);
+      actions.appendChild(btn('btn', '☰ ' + t('pickProgram'), () => pickProgram(), 'actions'));
       actions.appendChild(btn('btn', '📁 ' + t('importFolder'), () => importPcFolder(), 'actions'));
     } else if (item.kind === 'media') {
       const m = item.m;
@@ -1176,6 +1181,21 @@
     const r = await window.fsapi.pcAdd(force === true, file);
     pcAdded(r, (f) => addPcGame(f, r.file));
   }
+  // Programm aus der Liste der installierten Programme wählen (Startmenü): Launcher und Spiele, die nicht automatisch erkannt wurden
+  async function pickProgram() {
+    const apps = await window.fsapi.pcApps().catch(() => []);
+    const d = $('dialog'); d.textContent = ''; d.hidden = false;
+    const box = el('div', 'dlg'); box.appendChild(el('h2', '', t('pickProgram')));
+    const list = el('div', 'prog-list');
+    if (!apps.length) list.appendChild(el('p', 'desc', t('pickProgramNone')));
+    apps.forEach((a, i) => {
+      const b = btn('row-opt', a.name, async () => { const r = await window.fsapi.pcAddLnk(a.id); closeDialog(); if (r && r.ok) { S.pcGames = r.games; S.tab = 'pc'; renderHome(); S.focus = null; ensureFocus(); notify(I.plus, t('added'), a.name); } }, 'dlg');
+      if (i === 0) b.dataset.default = '1'; list.appendChild(b);
+    });
+    box.appendChild(list);
+    const cl = btn('btn', t('cancel') || 'OK', () => closeDialog(), 'dlg'); if (!apps.length) cl.dataset.default = '1'; box.appendChild(cl);
+    d.appendChild(box); S.focus = null; ensureFocus();
+  }
   async function importPcFolder() {
     notify(I.plus, t('importFolder'), '…');
     const r = await window.fsapi.pcImport();
@@ -1651,6 +1671,11 @@
   }
   window.fsapi.onSynced((d) => { S.settings = d.settings; if (S.page === 'home' && !S.inGame) renderHome(); });
   // Spiele wurden im Hintergrund aktualisiert / aus dem Konto geladen
+  // Neue PC-Spiele wurden automatisch gefunden (nur lokal): kurz melden und die Liste aktualisieren
+  window.fsapi.onPcNew && window.fsapi.onPcNew(async (d) => {
+    await loadPc(); if (S.page === 'home' && S.tab === 'pc' && !S.inGame) { renderHome(); }
+    notify(I.pad, d.first ? t('pcFoundFirst').replace('{n}', d.count) : t('pcFoundNew'), d.names.join(', '));
+  });
   window.fsapi.onGames((d) => { S.games = d.games; if (S.page === 'home' && !S.inGame) renderHome(); else if (S.page === 'library') renderLibrary(); notify(I.bag, t('updateReady'), (d.done || []).join(', ')); });
   const PERM_NAMES = { microphone: 'permMic', camera: 'permCam', geolocation: 'permLoc', notifications: 'permNotify' };
   window.fsapi.onPermAsk((d) => {

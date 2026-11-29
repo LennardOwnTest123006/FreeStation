@@ -13,6 +13,7 @@ const updater = require('./updater');
 const account = require('./account');
 const media = require('./media');
 const system = require('./system');
+const pcscan = require('./pcscan');
 const remote = require('./remote');
 // Version dieses App-Pakets (nach einem Update die neue Version, nicht die installierte).
 const VERSION = require('../../package.json').version;
@@ -78,6 +79,16 @@ async function sync(pull) {
     syncError = e.code || e.message;
     if (e.code === 'not_logged_in') { s.account = null; writeSettings(s); }
   }
+}
+/* ---------- PC-Spiele automatisch finden (nur lokal): beim Start und alle 12 Stunden ----------
+ * Neue Funde werden gemeldet. Es wird nichts hochgeladen, die Liste bleibt auf diesem PC. */
+async function pcAutoScan() {
+  try {
+    const s = readSettings(), list = await system.pcGames(s.pcGames), seen = new Set(s.pcSeen || []);
+    const fresh = list.filter((g) => !g.custom && !seen.has(g.id));
+    if (fresh.length) { s.pcSeen = [...new Set([...seen, ...list.map((g) => g.id)])]; writeSettings(s); }
+    if (fresh.length && win && !win.isDestroyed()) win.webContents.send('fs:pc-new', { names: fresh.map((g) => g.name).slice(0, 8), count: fresh.length, first: !(seen.size) });
+  } catch (e) { /* kein Windows oder nichts gefunden */ }
 }
 /* ---------- Spiele aktuell halten und im Konto merken ----------
  * Beim Start (und alle 6 Stunden): installierte Store-Spiele auf die neueste Version bringen. Mit Konto zusätzlich alle Spiele laden,
@@ -304,7 +315,7 @@ function createWindow() {
     },
   });
   Menu.setApplicationMenu(null);
-  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); startupUpdate(); setTimeout(autoUpdate, 30000 + Math.random() * 60000); setTimeout(() => { sync(true); heartbeat(); }, 2500 + Math.random() * 20000); setTimeout(() => manageGames(true), 5000 + Math.random() * 30000); setInterval(() => manageGames(false), 6 * 3600000); setInterval(() => sync(false), 20 * 60000); });
+  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); startupUpdate(); setTimeout(autoUpdate, 30000 + Math.random() * 60000); setTimeout(() => { sync(true); heartbeat(); }, 2500 + Math.random() * 20000); setTimeout(() => manageGames(true), 5000 + Math.random() * 30000); setTimeout(pcAutoScan, 6000); setInterval(pcAutoScan, 12 * 3600000); setInterval(() => manageGames(false), 6 * 3600000); setInterval(() => sync(false), 20 * 60000); });
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -442,7 +453,7 @@ function setupIpc() {
     const s = readSettings();
     let sc = { result: 'off' };
     if (s.defenderScan !== false) { sc = await system.scan(path.dirname(file)); if (sc.result === 'threat' && force !== true) return { ok: false, error: 'threat', threats: sc.threats, file }; }
-    const name = path.basename(path.dirname(file)).replace(/[_.-]+/g, ' ').trim() || path.basename(file, '.exe');
+    const info = await system.exeInfo(file).catch(() => ({})), name = pcscan.pickExeName(file, info.product, info.description); // schöner Name ohne .exe
     s.pcGames = (s.pcGames || []).filter((x) => x.path !== file);
     s.pcGames.push({ id: 'pc-' + crypto.createHash('sha1').update(file).digest('hex').slice(0, 10), name: name.slice(0, 40), path: file, scan: sc.result, added: new Date().toISOString() });
     writeSettings(s); return { ok: true, scan: sc.result, games: await system.pcGames(s.pcGames) };
@@ -457,6 +468,14 @@ function setupIpc() {
     const exe = await dialog.showOpenDialog(win, { title: 'FreeStation', defaultPath: dest, properties: ['openFile'], filters: [{ name: 'Windows', extensions: ['exe'] }] });
     if (exe.canceled || !exe.filePaths[0] || !exe.filePaths[0].startsWith(dest)) return { ok: false, canceled: true };
     return { ok: true, file: exe.filePaths[0] };
+  });
+  // Programme aus dem Startmenü zum Hinzufügen (Launcher, Spiele ohne eigenen Eintrag): Liste und Auswahl
+  ipcMain.handle('fs:pc-apps', async () => system.pcApps(await system.pcGames(readSettings().pcGames)));
+  ipcMain.handle('fs:pc-add-lnk', async (_e, id) => {
+    const s = readSettings(), app0 = system.pcApps(await system.pcGames(s.pcGames)).find((a) => a.id === id);
+    if (!app0) return { ok: false, error: 'notFound' };
+    s.pcGames = (s.pcGames || []).filter((x) => x.id !== id); s.pcGames.push({ id, name: app0.name, lnk: app0.lnk, path: app0.path, scan: 'off', added: new Date().toISOString() });
+    writeSettings(s); return { ok: true, games: await system.pcGames(s.pcGames) };
   });
   ipcMain.handle('fs:pc-remove', (_e, id) => { const s = readSettings(); s.pcGames = (s.pcGames || []).filter((x) => x.id !== id); writeSettings(s); return { ok: true }; });
   ipcMain.handle('fs:pc-rename', (_e, id, name) => { const s = readSettings(); const g = (s.pcGames || []).find((x) => x.id === id); if (g && typeof name === 'string' && name.trim()) g.name = name.trim().slice(0, 40); writeSettings(s); return { ok: true }; });

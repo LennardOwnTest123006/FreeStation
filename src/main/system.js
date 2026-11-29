@@ -12,7 +12,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
-const { shell, screen } = require('electron');
+const { shell, screen, app, nativeImage } = require('electron');
+const pcs = require('./pcscan');
 
 const WIN = process.platform === 'win32';
 const SYS32 = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32');
@@ -189,7 +190,8 @@ function epicGames() {
       try {
         const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
         if (!j.AppName || !j.DisplayName || (j.AppCategories || []).indexOf('games') < 0) continue;
-        out.push({ id: 'epic-' + j.AppName.replace(/[^A-Za-z0-9]/g, '').toLowerCase(), kind: 'epic', appName: j.AppName, name: j.DisplayName, image: null, installed: true });
+        const exe = j.InstallLocation && j.LaunchExecutable ? path.join(j.InstallLocation, j.LaunchExecutable) : null;
+        out.push({ id: 'epic-' + j.AppName.replace(/[^A-Za-z0-9]/g, '').toLowerCase(), kind: 'epic', appName: j.AppName, name: j.DisplayName, image: null, iconSource: exe, installed: true });
       } catch (e) { /* überspringen */ }
     }
   } catch (e) { /* kein Epic */ }
@@ -197,19 +199,96 @@ function epicGames() {
 }
 function launcherApps() {
   if (!WIN) return [];
-  const pf86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', pf = process.env.ProgramFiles || 'C:\\Program Files';
+  const pf86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', pf = process.env.ProgramFiles || 'C:\\Program Files', local = process.env.LOCALAPPDATA || '';
   const out = [];
   const mc = [path.join(pf86, 'Minecraft Launcher', 'MinecraftLauncher.exe'), path.join(pf, 'Minecraft Launcher', 'MinecraftLauncher.exe')].find((p) => fs.existsSync(p));
-  if (mc) out.push({ id: 'minecraft', kind: 'exe', name: 'Minecraft Launcher', path: mc, image: null, installed: true });
-  // Minecraft aus dem Microsoft Store / Xbox-App
-  const pkgs = path.join(process.env.LOCALAPPDATA || '', 'Packages');
-  if (!mc && fs.existsSync(path.join(pkgs, 'Microsoft.4297127D64EC6_8wekyb3d8bbwe'))) out.push({ id: 'minecraft', kind: 'uwp', name: 'Minecraft Launcher', aumid: 'Microsoft.4297127D64EC6_8wekyb3d8bbwe!Minecraft', image: null, installed: true });
+  const pkgs = path.join(local, 'Packages');
+  if (mc) out.push({ id: 'minecraft', kind: 'exe', name: 'Minecraft Launcher', path: mc, iconSource: mc, image: null, installed: true });
+  // Minecraft aus dem Microsoft Store / Xbox-App (neuer Launcher) und die Bedrock Edition
+  else if (fs.existsSync(path.join(pkgs, 'Microsoft.4297127D64EC6_8wekyb3d8bbwe'))) out.push({ id: 'minecraft', kind: 'uwp', name: 'Minecraft Launcher', aumid: 'Microsoft.4297127D64EC6_8wekyb3d8bbwe!Minecraft', image: null, installed: true });
+  if (fs.existsSync(path.join(pkgs, 'Microsoft.MinecraftUWP_8wekyb3d8bbwe'))) out.push({ id: 'minecraft-bedrock', kind: 'uwp', name: 'Minecraft Bedrock', aumid: 'Microsoft.MinecraftUWP_8wekyb3d8bbwe!App', image: null, installed: true });
+  // Roblox: der Starter liegt je Version in einem eigenen Ordner
+  for (const base of [path.join(local, 'Roblox', 'Versions'), path.join(pf86, 'Roblox', 'Versions')]) {
+    try {
+      const exe = fs.readdirSync(base).map((v) => path.join(base, v, 'RobloxPlayerLauncher.exe')).find((f) => fs.existsSync(f));
+      if (exe) { out.push({ id: 'roblox', kind: 'exe', name: 'Roblox', path: exe, iconSource: exe, image: null, installed: true }); break; }
+    } catch (e) { /* kein Roblox hier */ }
+  }
   return out;
 }
+
+/* ---------- Startmenü: Spiele und Launcher finden (Roblox, Battle.net, GOG, EA, Riot …) ---------- */
+function startMenuDirs() {
+  return [path.join(process.env.ProgramData || 'C:\\ProgramData', 'Microsoft', 'Windows', 'Start Menu', 'Programs'), path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs')];
+}
+function walkLinks(dir, depth, out) {
+  let ents; try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+  for (const e of ents) { const f = path.join(dir, e.name); if (e.isDirectory()) { if (depth > 0) walkLinks(f, depth - 1, out); } else if (/\.lnk$/i.test(e.name)) out.push(f); }
+}
+/** Alle Programme aus dem Startmenü mit Einstufung (game = Spiel/Launcher, app = sonstiges Programm). Verknüpfungen werden nur gelesen, nie verändert. */
+function startMenuApps() {
+  if (!WIN) return [];
+  const files = []; for (const d of startMenuDirs()) walkLinks(d, 3, files);
+  const out = [];
+  for (const lnk of files) {
+    let sc; try { sc = shell.readShortcutLink(lnk); } catch (e) { continue; }
+    const target = sc && sc.target; if (!target || !/\.exe$/i.test(target) || !fs.existsSync(target)) continue;
+    const name = pcs.cleanName(path.basename(lnk)); const cls = pcs.classifyLink(name, target); if (cls === 'skip') continue;
+    out.push({ id: 'lnk-' + crypto.createHash('sha1').update(lnk.toLowerCase()).digest('hex').slice(0, 10), kind: 'lnk', name, lnk, path: target, iconSource: target, image: null, installed: true, game: cls === 'game' });
+  }
+  return out;
+}
+
+/* ---------- Symbole der Programme: echtes Programm-Symbol statt Anfangsbuchstabe ---------- */
+const iconDir = () => path.join(app.getPath('userData'), 'pc-icons');
+const iconMemo = new Map();
+/** Mittlere Farbe des Symbols, abgedunkelt: Hintergrund der Kachel passt dann zum Spiel. */
+function tintOf(img) {
+  const b = img.toBitmap(); let r = 0, g = 0, bl = 0, n = 0;
+  for (let i = 0; i + 3 < b.length; i += 16) { if (b[i + 3] > 128) { bl += b[i]; g += b[i + 1]; r += b[i + 2]; n++; } }
+  if (!n) return '#2a2a3a';
+  const mix = (c, k) => Math.round((c / n) * 0.5 + k * 0.5);
+  return '#' + [mix(r, 16), mix(g, 16), mix(bl, 24)].map((x) => Math.max(0, Math.min(255, x)).toString(16).padStart(2, '0')).join('');
+}
+async function iconFor(src) {
+  if (!WIN || !src || !fs.existsSync(src)) return null;
+  const key = crypto.createHash('sha1').update(src.toLowerCase()).digest('hex').slice(0, 12), file = path.join(iconDir(), key + '.png'), meta = file + '.json';
+  if (iconMemo.has(key)) return iconMemo.get(key);
+  let res = null;
+  try {
+    if (fs.existsSync(file) && fs.existsSync(meta)) res = { file, tint: JSON.parse(fs.readFileSync(meta, 'utf8')).tint };
+    else {
+      let img = null;
+      try { img = await nativeImage.createThumbnailFromPath(src, { width: 256, height: 256 }); } catch (e) { /* ältere Windows-Version */ }
+      if (!img || img.isEmpty()) img = await app.getFileIcon(src, { size: 'large' });
+      if (img && !img.isEmpty()) { fs.mkdirSync(iconDir(), { recursive: true }); const tint = tintOf(img); fs.writeFileSync(file, img.toPNG()); fs.writeFileSync(meta, JSON.stringify({ tint })); res = { file, tint }; }
+    }
+  } catch (e) { res = null; }
+  iconMemo.set(key, res); return res;
+}
+/** Produktname und Beschreibung aus den Dateieigenschaften einer .exe (Windows). Damit heißt "game.exe" später richtig. */
+async function exeInfo(file) {
+  if (!WIN) return { product: '', description: '' };
+  const r = await run(path.join(SYS32, 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', '$v=(Get-Item -LiteralPath $env:FS_EXE).VersionInfo; "$($v.ProductName)|$($v.FileDescription)"'], { env: Object.assign({}, process.env, { FS_EXE: file }), timeout: 8000 });
+  const [product, description] = r.out.trim().split('|'); return { product: product || '', description: description || '' };
+}
+
 async function pcGames(custom) {
-  const list = [...(await steamGames()), ...epicGames(), ...launcherApps()];
-  for (const c of custom || []) if (c && c.path) list.push({ id: c.id, kind: 'exe', name: c.name, path: c.path, image: c.image || null, installed: fs.existsSync(c.path), custom: true, scan: c.scan || null });
-  return list;
+  const mine = [];
+  for (const c of custom || []) if (c && (c.path || c.lnk)) mine.push({ id: c.id, kind: c.lnk ? 'lnk' : 'exe', name: pcs.cleanName(c.name), path: c.path, lnk: c.lnk || null, iconSource: c.path, image: c.image || null, installed: fs.existsSync(c.lnk || c.path), custom: true, scan: c.scan || null });
+  const steam = (await steamGames()).map((g) => Object.assign(g, { art: 'cover' }));
+  const menu = startMenuApps().filter((a) => a.game);
+  // Reihenfolge entscheidet bei Doppelten: eigene Einträge, dann Steam, Epic, bekannte Launcher, Startmenü
+  const list = pcs.dedupe([...mine, ...steam, ...epicGames(), ...launcherApps(), ...menu]);
+  const todo = list.filter((g) => !g.image && g.iconSource);
+  for (let i = 0; i < todo.length; i += 4) await Promise.all(todo.slice(i, i + 4).map(async (g) => { const m = await iconFor(g.iconSource); if (m) { g.image = m.file; g.tint = m.tint; g.art = 'icon'; } }));
+  for (const g of list) if (g.kind !== 'steam' && g.kind !== 'epic') g.name = pcs.cleanName(g.name);
+  return list.sort((x, y) => x.name.localeCompare(y.name, undefined, { sensitivity: 'base' }));
+}
+/** Sonstige Programme aus dem Startmenü zum Hinzufügen (ohne die schon gefundenen). */
+function pcApps(known) {
+  const have = new Set((known || []).map((g) => g.id));
+  return startMenuApps().filter((a) => !a.game && !have.has(a.id)).map((a) => ({ id: a.id, name: a.name, lnk: a.lnk, path: a.path })).sort((x, y) => x.name.localeCompare(y.name));
 }
 /** PC-Spiel starten. onExit wird gerufen, wenn das Spiel (bei .exe) wieder beendet ist. */
 function launchPc(g, onStart, onExit) {
@@ -217,6 +296,10 @@ function launchPc(g, onStart, onExit) {
   if (g.kind === 'steam') { if (!/^\d+$/.test(g.appid)) return { ok: false }; shell.openExternal('steam://rungameid/' + g.appid); onStart(); return { ok: true, external: true }; }
   if (g.kind === 'epic') { shell.openExternal('com.epicgames.launcher://apps/' + encodeURIComponent(g.appName) + '?action=launch&silent=true'); onStart(); return { ok: true, external: true }; }
   if (g.kind === 'uwp') { if (!/^[A-Za-z0-9._!-]+$/.test(g.aumid)) return { ok: false }; spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'explorer.exe'), ['shell:AppsFolder\\' + g.aumid], { detached: true, stdio: 'ignore' }).unref(); onStart(); return { ok: true, external: true }; }
+  if (g.kind === 'lnk') {
+    if (!g.lnk || !/\.lnk$/i.test(g.lnk) || !fs.existsSync(g.lnk)) return { ok: false, error: 'notFound' };
+    shell.openPath(g.lnk); onStart(); return { ok: true, external: true };
+  }
   if (g.kind === 'exe') {
     if (!fs.existsSync(g.path) || !/\.exe$/i.test(g.path)) return { ok: false, error: 'notFound' };
     return new Promise((resolve) => {
@@ -229,4 +312,4 @@ function launchPc(g, onStart, onExit) {
   }
   return { ok: false };
 }
-module.exports = { wifiList, wifiStatus, wifiConnect, openSettings, projectMode, displays, moveToDisplay, scan, defenderPath, pcGames, launchPc, parseNetworks, parseVdf };
+module.exports = { wifiList, wifiStatus, wifiConnect, openSettings, projectMode, displays, moveToDisplay, scan, defenderPath, pcGames, pcApps, exeInfo, iconFor, launchPc, parseNetworks, parseVdf };
