@@ -557,6 +557,12 @@
       body.appendChild(toggleRow(t('autoUpdate'), S.settings.autoUpdate !== false, async () => { await saveSettings({ autoUpdate: S.settings.autoUpdate === false }); renderSetBody(); refocus(); }));
       body.appendChild(toggleRow('🛡 ' + t('defenderScan'), S.settings.defenderScan !== false, async () => { await saveSettings({ defenderScan: S.settings.defenderScan === false }); renderSetBody(); refocus(); }));
       body.appendChild(el('p', 'note', t('scanWrong')));
+      // Lokale Sicherung: alles bleibt auf dem PC (täglich automatisch), Export/Import für Cloud-Ordner oder USB-Stick
+      body.appendChild(el('h3', '', t('backup')));
+      body.appendChild(el('p', 'note', t('backupInfo')));
+      body.appendChild(optRow(t('backupExport'), '⭳', async () => { const r = await window.fsapi.backupExport(); if (r && r.ok) notify(I.upload, t('backup'), t('backupDone')); else if (r && !r.canceled) notify(I.upload, t('backup'), t('requestFailed')); }));
+      body.appendChild(optRow(t('backupImport'), '⭱', async () => { const r = await window.fsapi.backupImport(); if (r && r.ok) { S.settings = r.settings; notify(I.upload, t('backup'), t('backupRestored').replace('{n}', r.games)); } else if (r && !r.canceled) notify(I.upload, t('backup'), t('backupInvalid')); }));
+      body.appendChild(optRow(t('backupFolder'), '📁', () => window.fsapi.backupFolder()));
       if (S.platform === 'win32') body.appendChild(toggleRow(t('autostart'), !!S.settings.autostart, async () => { await saveSettings({ autostart: !S.settings.autostart }); renderSetBody(); refocus(); }));
       body.appendChild(el('p', 'note', t('inputMode')));
       [['auto', t('auto')], ['gamepad', t('controller')], ['keyboard', t('kbm')], ['touch', 'Touch']].forEach(([id, label]) => {
@@ -1626,7 +1632,7 @@
   const lbCache = {};
   function leaderboardCard(g) {
     const box = el('div', 'lb');
-    const fill = (r) => {
+    let fill = (r) => {
       box.textContent = '';
       if (!r || !r.ok) { box.appendChild(el('p', '', t('offline'))); return; }
       if (!r.top.length) box.appendChild(el('p', '', S.account ? '–' : t('guest')));
@@ -1634,6 +1640,17 @@
       if (r.me && r.me.rank > 5) { const d = el('div', 'lb-row me'); d.appendChild(el('b', '', String(r.me.rank))); d.appendChild(el('span', '', S.account.displayName)); d.appendChild(el('i', '', String(r.me.score))); box.appendChild(d); }
       if (!S.account) box.appendChild(el('p', 'acc-note', t('login') + ' → ' + t('online')));
     };
+    const profName = () => (S.settings.profile && S.settings.profile.name) || t('guest');
+    const localFill = async () => {
+      const list = await window.fsapi.localScores(g.id); box.textContent = '';
+      box.appendChild(el('p', 'acc-note', '🖥 ' + t('thisPc')));
+      if (!list.length) box.appendChild(el('p', '', '–'));
+      list.slice(0, 5).forEach((row, i) => { const d = el('div', 'lb-row'); d.appendChild(el('b', '', String(i + 1))); d.appendChild(el('span', '', profName())); d.appendChild(el('i', '', String(row.score))); box.appendChild(d); });
+      if (!S.account) box.appendChild(el('p', 'acc-note', t('onlineOptional') + ' → ' + t('account')));
+    };
+    // Ohne Konto (oder Online aus) gibt es keinen Server-Aufruf: die Bestenliste kommt vom eigenen PC
+    if (!S.account || S.settings.online === false) { box.appendChild(el('p', '', '…')); localFill(); return box; }
+    const origFill = fill; fill = (r) => { if (!r || !r.ok) { localFill(); return; } origFill(r); };
     const c = lbCache[g.id];
     if (c && Date.now() - c.at < 60000) fill(c.r); else { box.appendChild(el('p', '', '…')); window.fsapi.scores(g.id).then((r) => { lbCache[g.id] = { r, at: Date.now() }; fill(r); }); }
     return box;
@@ -1653,6 +1670,14 @@
     $('accTitle').textContent = t('account');
     const b = $('accBody'); b.textContent = '';
     await refreshAccount();
+    // Lokales Profil: alles läuft auf diesem PC (Name, Spielstände, Erfolge, beste Punkte). Ein Online-Konto ist freiwillig.
+    const profName = (S.settings.profile && S.settings.profile.name) || '';
+    const lp = el('div', 'acc-card'); lp.appendChild(el('div', 'acc-ava', (profName || t('guest')).charAt(0).toUpperCase()));
+    const li = el('div'); li.appendChild(el('div', 'acc-name', profName || t('guest'))); li.appendChild(el('div', 'acc-sub', '🖥 ' + t('localProfile'))); lp.appendChild(li); b.appendChild(lp);
+    const pf = el('div', 'acc-form'); const pn = inputRow(pf, 'profName', t('displayName'), 'text'); pn.value = profName; pn.maxLength = 24;
+    const ps = btn('btn small', t('saveName'), async () => { await window.fsapi.profileSet(pn.value); const fresh = await window.fsapi.boot(); S.settings = fresh.settings; notify(I.home, t('localProfile'), pn.value || t('guest')); renderAccount(); }, 'acc'); ps.style.justifySelf = 'start'; pf.appendChild(ps);
+    pf.appendChild(el('div', 'acc-note', t('localProfileInfo'))); b.appendChild(pf);
+    b.appendChild(el('h3', '', t('onlineOptional')));
     if (S.account) {
       const c = el('div', 'acc-card');
       c.appendChild(el('div', 'acc-ava', S.account.displayName.charAt(0).toUpperCase()));
@@ -1667,6 +1692,8 @@
       const rc = btn('row-opt', null, () => askPassword(t('newCode'), async (pwv) => { const r = await window.fsapi.recoveryNew(pwv); if (!r.ok) return errText(r.error); showRecoveryCode(S.account.username, r.recoveryCode, renderAccount); return null; }), 'acc');
       rc.appendChild(el('span', '', t('recoveryCode'))); const rcv = el('span', 'val', '…'); rc.appendChild(rcv); b.appendChild(rc);
       window.fsapi.recoveryStatus().then((st) => { rcv.textContent = st && st.ok ? (st.hasCode ? '✓ ' + (st.createdAt ? new Date(st.createdAt).toLocaleDateString(S.lang) : '') + ' · ' + t('newCode') + ' ›' : '⚠ ' + t('noCode') + ' · ' + t('newCode') + ' ›') : '–'; if (st && st.ok && !st.hasCode) rc.classList.add('warn'); });
+      const del = btn('row-opt', null, () => askPassword(t('deleteAccount'), async (pwv) => { const r = await window.fsapi.deleteAccount(pwv); if (!r.ok) return errText(r.error); S.account = null; S.accTab = 'login'; closeDialog(); notify(I.power, t('deleteAccount'), t('deleteAccountDone')); renderAccount(); return null; }), 'acc');
+      del.appendChild(el('span', '', '🗑 ' + t('deleteAccount'))); del.appendChild(el('span', 'val', t('deleteAccountInfo'))); b.appendChild(del);
       const lo = btn('row-opt', null, async () => { await window.fsapi.logout(); S.account = null; S.accTab = 'login'; notify(I.power, t('logout'), ''); renderAccount(); }, 'acc');
       lo.appendChild(el('span', '', t('logout'))); lo.appendChild(el('span', 'val', '⏻')); b.appendChild(lo);
     } else {

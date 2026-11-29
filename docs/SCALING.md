@@ -35,3 +35,16 @@ Alles, was lokal läuft oder vom CDN kommt: Spielen, installierte Spiele, Store-
 - Typischer Tag eines Spielers: etwa 3 bis 6 Aufrufe, ca. 2 bis 5 kB Datenverkehr.
 
 **Grenze (kostenloser Tarif):** Datenverkehr ca. 5 GB/Monat ⇒ grob **40.000 bis 100.000 aktive Spieler pro Tag** mit Konto. Danach ist in diesem Aufbau nichts mehr herauszuholen; weiter geht es nur mit Pro oder einem zweiten Backend. Gleichzeitig spielende Spieler: je nach Andrang mehrere 100.000 (die Meldungen werden entsprechend gestreckt).
+
+## Lokal zuerst (Update 1.2.0)
+- **Lokales Profil:** Jeder hat sofort ein Profil auf dem eigenen PC (Name, Spielstände, Erfolge, beste Punkte, Bestenliste „Dieser PC“). Das braucht **keinen Server, kein Konto und keine Anmeldung**.
+- **Online-Konto ist freiwillig** und nur für die Weltrangliste, „wer ist online“ und Benachrichtigungen zu Anfragen nötig.
+- **Cloud-Spielstände sind standardmäßig aus.** Stattdessen: tägliche lokale Sicherung (die letzten 7), Export/Import als eine kleine Datei (Cloud-Ordner oder USB-Stick). Ein Online-Konto ohne Cloud-Spielstände braucht nur etwa 0,5 kB.
+- **Konto löschen** in der App (löscht alles auf dem Server, lokal bleibt alles).
+
+### Reichweite nach Nutzungsart (kostenloser Tarif, Schätzung)
+| Nutzung | Server-Last | Reichweite |
+|---|---|---|
+| Nur lokal (Standard) | keine | **unbegrenzt** |
+| Online-Konto ohne Cloud-Spielstände | ca. 0,5 kB je Konto, wenige kB Datenverkehr pro Tag | ca. 500.000+ Konten, ca. 100.000 aktive pro Tag |
+| Online-Konto mit Cloud-Spielständen (mit Winterschlaf) | ca. 1 bis 6 kB je Konto | ca. 200.000 bis 300.000 Konten, ca. 40.000 bis 100.000 aktive pro Tag |

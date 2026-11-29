@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
+const backup = require('./backup');
 const { validateGame } = require('../shared/validate-game');
 const { locales, resolveLang, GAME_KEYS } = require('../shared/locales');
 const guides = require('../shared/guides');
@@ -30,7 +31,7 @@ const CHIAKI_URL = 'https://github.com/chiaki-ng/chiaki-ng';
 /* ---------- Einstellungen ---------- */
 const DEFAULTS = { lang: 'system', sound: true, fullscreen: true, renderer: 'auto', highPerf: true, tutorialDone: false, chiakiPath: '',
   vibration: true, vibStrength: 'medium', uiHaptics: true, clock: 'system', autoUpdate: true, saves: {}, achievements: {}, stats: {},
-  account: null, cloud: true, online: true, gameOpts: {}, saveTimes: {}, lastSync: null,
+  account: null, profile: { name: '' }, localScores: {}, cloud: false, online: true, gameOpts: {}, saveTimes: {}, lastSync: null,
   volume: 0.8, audioOut: 'auto', tvMode: false, overscan: 0, inputMode: 'auto', oskLayout: 'auto', autostart: false, defenderScan: true, pcGames: [], remoteOn: false, webDark: 'dark' };
 function readSettings() {
   try { return Object.assign({}, DEFAULTS, JSON.parse(fs.readFileSync(settingsFile(), 'utf8'))); }
@@ -89,6 +90,25 @@ async function sync(pull) {
     if (e.code === 'not_logged_in') { s.account = null; writeSettings(s); }
   }
 }
+
+/* ---------- Lokale Sicherung (Backup): Spielstände, Erfolge, Statistik in EINER kleinen Datei ----------
+ * Alles bleibt auf dem PC. Täglich automatisch (die letzten 7 bleiben), von Hand exportieren/importieren (z. B. in einen Cloud-Ordner oder auf einen USB-Stick).
+ * Damit braucht niemand Cloud-Speicher auf dem Server; das hält den Server leer und die Nutzerzahl hoch. */
+const backupDir = () => path.join(app.getPath('userData'), 'backups');
+const backupPack = (s) => backup.pack(s, VERSION);
+const backupMerge = (s, b) => backup.merge(s, b);
+function autoBackup() {
+  try {
+    const s = readSettings(); if (!Object.keys(s.saves || {}).length && !Object.keys(s.achievements || {}).length) return;
+    fs.mkdirSync(backupDir(), { recursive: true });
+    const files = fs.readdirSync(backupDir()).filter((f) => /\.fsbackup$/.test(f)).sort();
+    const newest = files.length ? fs.statSync(path.join(backupDir(), files[files.length - 1])).mtimeMs : 0;
+    if (Date.now() - newest < 20 * 3600000) return;
+    fs.writeFileSync(path.join(backupDir(), 'auto-' + new Date().toISOString().slice(0, 10) + '.fsbackup'), backupPack(s));
+    for (const f of fs.readdirSync(backupDir()).filter((x) => /\.fsbackup$/.test(x)).sort().slice(0, -7)) fs.rmSync(path.join(backupDir(), f), { force: true });
+  } catch (e) { /* Sicherung ist nur ein Zusatz */ }
+}
+
 /* ---------- PC-Spiele automatisch finden (nur lokal): beim Start und alle 12 Stunden ----------
  * Neue Funde werden gemeldet. Es wird nichts hochgeladen, die Liste bleibt auf diesem PC. */
 async function pcAutoScan() {
@@ -169,6 +189,15 @@ async function manageGames(pull) {
 }
 function submitScore(id, score) {
   const s = readSettings();
+  // Bestenliste dieses PCs: immer lokal merken (die zehn besten), auch ohne Konto und ohne Internet
+  try {
+    const g = games.get(id), asc = !!(g && g.manifest && g.manifest.leaderboard && g.manifest.leaderboard.order === 'asc');
+    if (Number.isFinite(score) && score >= 0 && /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(id)) {
+      s.localScores = s.localScores || {}; const list = s.localScores[id] || [];
+      list.push({ score: Math.round(score), at: Date.now() }); list.sort((a, b) => (asc ? a.score - b.score : b.score - a.score) || a.at - b.at);
+      s.localScores[id] = list.slice(0, 10); writeSettings(s);
+    }
+  } catch (e) { /* lokal ist nur ein Zusatz */ }
   if (!s.account || s.online === false || gameOpt(s, id, 'online') === false) return;
   account.api('score_submit', { token: s.account.token, game_id: id, score }).catch(() => {});
 }
@@ -361,7 +390,7 @@ function createWindow() {
     },
   });
   Menu.setApplicationMenu(null);
-  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); startupUpdate(); setTimeout(autoUpdate, 30000 + Math.random() * 60000); setTimeout(() => { sync(true); }, 2500 + Math.random() * 20000); setTimeout(() => manageGames(true), 5000 + Math.random() * 30000); setTimeout(pcAutoScan, 6000); setInterval(pcAutoScan, 12 * 3600000); setTimeout(inboxRefresh, 12000 + Math.random() * 20000); setInterval(inboxRefresh, 6 * 3600000); setInterval(() => manageGames(false), 6 * 3600000); setInterval(() => sync(false), 20 * 60000); });
+  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); startupUpdate(); setTimeout(autoUpdate, 30000 + Math.random() * 60000); setTimeout(() => { sync(true); }, 2500 + Math.random() * 20000); setTimeout(() => manageGames(true), 5000 + Math.random() * 30000); setTimeout(autoBackup, 20000); setInterval(autoBackup, 6 * 3600000); setTimeout(pcAutoScan, 6000); setInterval(pcAutoScan, 12 * 3600000); setTimeout(inboxRefresh, 12000 + Math.random() * 20000); setInterval(inboxRefresh, 6 * 3600000); setInterval(() => manageGames(false), 6 * 3600000); setInterval(() => sync(false), 20 * 60000); });
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -554,6 +583,31 @@ function setupIpc() {
     const s = readSettings(); if (!s.account || !s.account.isAdmin) return { ok: false, error: 'not_admin' };
     try { const r = await requests.decide(s.account.token, String(id), decision === 'approve' ? 'approve' : 'reject', note); if (r.ok) setTimeout(() => store.catalog().catch(() => {}), 500); return r; } catch (e) { return { ok: false, error: e.code || e.message }; }
   });
+  // Lokale Sicherung und Konto löschen
+  ipcMain.handle('fs:backup-export', async () => {
+    const r = await dialog.showSaveDialog(win, { title: 'FreeStation', defaultPath: 'FreeStation-' + new Date().toISOString().slice(0, 10) + '.fsbackup', filters: [{ name: 'FreeStation backup', extensions: ['fsbackup'] }] });
+    if (r.canceled || !r.filePath) return { canceled: true };
+    try { const buf = backupPack(readSettings()); fs.writeFileSync(r.filePath, buf); return { ok: true, size: buf.length }; } catch (e) { return { ok: false, error: e.message }; }
+  });
+  ipcMain.handle('fs:backup-import', async () => {
+    const r = await dialog.showOpenDialog(win, { title: 'FreeStation', properties: ['openFile'], filters: [{ name: 'FreeStation backup', extensions: ['fsbackup'] }] });
+    if (r.canceled || !r.filePaths[0]) return { canceled: true };
+    try {
+      if (fs.statSync(r.filePaths[0]).size > 8 * 1024 * 1024) return { ok: false, error: 'tooBig' };
+      const b = backup.unpack(fs.readFileSync(r.filePaths[0]));
+      const s = readSettings(), res = backupMerge(s, b); if (!res.ok) return res; writeSettings(s); scheduleSync(2000); return { ok: true, games: res.games, settings: forRenderer(s) };
+    } catch (e) { return { ok: false, error: 'invalid' }; }
+  });
+  ipcMain.handle('fs:backup-folder', () => { fs.mkdirSync(backupDir(), { recursive: true }); shell.openPath(backupDir()); return true; });
+  // Konto und alle Daten auf dem Server löschen (braucht das Passwort). Lokal bleibt alles.
+  ipcMain.handle('fs:account-delete', async (_e, password) => {
+    const s = readSettings(); if (!s.account) return { ok: false, error: 'not_logged_in' };
+    try { await account.api('account_delete', { token: s.account.token, password: String(password || '') }); } catch (e) { return { ok: false, error: e.code || e.message }; }
+    const s2 = readSettings(); s2.account = null; s2.lastSync = null; s2.srvSyncAt = null; writeSettings(s2); lastPresence = null; return { ok: true };
+  });
+  // Lokales Profil (nur dieser PC): Name und Bestenliste, ganz ohne Server
+  ipcMain.handle('fs:local-scores', (_e, id) => { const l = (readSettings().localScores || {})[String(id)]; return Array.isArray(l) ? l.slice(0, 10) : []; });
+  ipcMain.handle('fs:profile-set', (_e, name) => { const s = readSettings(); s.profile = { name: String(name || '').trim().slice(0, 24) }; writeSettings(s); return { ok: true, profile: s.profile }; });
   ipcMain.handle('fs:pc-remove', (_e, id) => { const s = readSettings(); s.pcGames = (s.pcGames || []).filter((x) => x.id !== id); writeSettings(s); return { ok: true }; });
   ipcMain.handle('fs:pc-rename', (_e, id, name) => { const s = readSettings(); const g = (s.pcGames || []).find((x) => x.id === id); if (g && typeof name === 'string' && name.trim()) g.name = name.trim().slice(0, 40); writeSettings(s); return { ok: true }; });
   // TV-Modus: Oberfläche größer, passend zur Bildschirmhöhe (1080p → 1,2×; 720p bleibt 1×, sonst wird es zu eng).
