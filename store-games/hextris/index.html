@@ -1,63 +1,17 @@
-<!DOCTYPE html>
-<html lang='en'>
-	<head>
-		<title>Hextris</title>
-		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0"/>
-		<!-- FreeStation: SDK zuerst (Ersatz für localStorage und Cookies in der Sandbox) -->
-		<script src="fs-sdk.js"></script>
-		<link rel="stylesheet" href="style/fa/css/font-awesome.min.css">
-		<link rel="stylesheet" type="text/css" href="style/style.css">
-		<script type='text/javascript' src="vendor/hammer.min.js"></script>
-		<script type='text/javascript' src="vendor/js.cookie.js"></script>
-		<script type='text/javascript' src="vendor/jsonfn.min.js"></script>
-		<script type='text/javascript' src="vendor/keypress.min.js"></script>
-		<script type='text/javascript' src="vendor/jquery.js"></script>
-		<script type='text/javascript' src="js/save-state.js"></script>
-		<script type='text/javascript' src="js/view.js"></script>
-		<script type='text/javascript' src="js/wavegen.js"></script>
-		<script type='text/javascript' src="js/math.js"></script>
-		<script type='text/javascript' src="js/Block.js"></script>
-		<script type='text/javascript' src="js/Hex.js"></script>
-		<script type='text/javascript' src="js/Text.js"></script>
-		<script type='text/javascript' src="js/comboTimer.js"></script>
-		<script type='text/javascript' src="js/checking.js"></script>
-		<script type='text/javascript' src='js/update.js'></script>
-		<script type='text/javascript' src='js/render.js'></script>
-		<script type='text/javascript' src="js/input.js"></script>
-		<script type='text/javascript' src="js/main.js"></script>
-		<script type='text/javascript' src="js/initialization.js"></script>
-		<script src="vendor/sweet-alert.min.js"></script>
-		<script src="fs-bridge.js"></script>
-	</head>
-	<body>
-		<canvas id="canvas"></canvas>
-		<div id="overlay" class="faded overlay"></div>
-		<div id='startBtn' ></div>
-		<div id="helpScreen" class='unselectable'>
-			<div id='inst_main_body'></div>
-		</div>
-		<img id="openSideBar" class='helpText' src="./images/btn_help.svg"/>
-		<div class="faded overlay"></div>
-		<img id="pauseBtn" src="./images/btn_pause.svg"/>
-		<img id='restartBtn' src="./images/btn_restart.svg"/>
-		<div id='HIGHSCORE'>HIGH SCORE</div>
-		<div id='highScoreInGameText'>
-			<div id='highScoreInGameTextHeader'>HIGH SCORE</div><div id='currentHighScore'>10292</div>
-		</div>
-		<div id="gameoverscreen">
-			<div id='container'>
-				<div id='gameOverBox' class='GOTitle'>GAME OVER</div>
-				<div id='cScore'>1843</div>
-				<div id='highScoresTitle' class='GOTitle'>HIGH SCORES</div>
-				<div class='score'><span class='scoreNum'>1.</span> <div id="1place" style="display:inline;">0</div></div>
-				<div class='score'><span class='scoreNum'>2.</span> <div id="2place" style="display:inline;">0</div></div>
-				<div class='score'><span class='scoreNum'>3.</span> <div id="3place" style="display:inline;">0</div></div>
-			</div>
-			<div id='bottomContainer'>
-				<img id='restart' src='./images/btn_restart.svg' height='57px'>
-				<div id='buttonCont'></div><!-- FreeStation: Teilen-Knöpfe entfernt, Container bleibt für das Layout -->
-			</div>
-		</div>
-	</body>
-</html>
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hextris</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0b0f;overflow:hidden;color:#fff;font-family:"Segoe UI Variable","Segoe UI",system-ui,sans-serif;user-select:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;top:20px;left:28px;right:28px;display:flex;justify-content:space-between;gap:24px;font-weight:600;font-size:20px;pointer-events:none;text-shadow:0 2px 10px rgba(0,0,0,.8);font-variant-numeric:tabular-nums}
+.hud span:last-child{opacity:.7}
+.msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(6,6,10,.66);text-align:center;padding:24px}
+.msg[hidden]{display:none}
+.msg h1{margin:0;font-size:52px;font-weight:700;letter-spacing:-.02em}
+.msg p{margin:0;font-size:20px;opacity:.85}
+.msg .keys{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:15px;opacity:.75}
+.msg .keys b{border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:3px 10px;font-weight:600}
+.gpu{position:absolute;bottom:12px;right:16px;font-size:12px;opacity:.4}
+</style></head>
+<body><canvas id="c"></canvas><div class="hud" id="hud"></div><div class="msg" id="msg"></div><div class="gpu" id="gpu"></div>
+<script src="fs-sdk.js"></script><script src="game.js"></script></body></html>

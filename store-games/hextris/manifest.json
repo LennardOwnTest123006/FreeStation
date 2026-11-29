@@ -1,5 +1,5 @@
 {
-  "author": "Logan Engstrom, Garrett Finucane (FreeStation port)",
+  "author": "Lennard Pahl (FreeStation)",
   "entry": "index.html",
   "free": true,
   "price": 0,
@@ -8,19 +8,18 @@
   "banner": "banner.svg",
   "logo": "logo.svg",
   "languages": [
-    "en"
+    "all"
   ],
   "features": [
     "vibration",
-    "achievements",
-    "open-source"
+    "achievements"
   ],
   "title": "Hextris",
-  "license": "GPL-3.0",
-  "assetsLicense": "GPL-3.0",
+  "license": "CC-BY-NC-4.0",
+  "assetsLicense": "CC-BY-NC-4.0",
   "description": {
-    "en": "Rotate the hexagon and stack falling blocks by color. Ads and tracking removed for FreeStation.",
-    "de": "Drehe das Sechseck und staple fallende Blöcke nach Farbe. Werbung und Tracking für FreeStation entfernt."
+    "en": "Rotate the hexagon and catch falling bars. Stack three of the same color to clear them.",
+    "de": "Drehe das Sechseck und fange fallende Balken. Stapele drei gleiche Farben, um sie aufzulösen."
   },
   "graphics": {
     "api": "canvas2d",
@@ -37,11 +36,10 @@
   ],
   "tags": [
     "puzzle",
-    "arcade",
-    "open-source"
+    "arcade"
   ],
   "id": "hextris",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "achievements": [
     {
       "id": "first-clear",
@@ -64,6 +62,5 @@
         "de": "2000 Punkte"
       }
     }
-  ],
-  "source": "https://github.com/Hextris/hextris"
+  ]
 }

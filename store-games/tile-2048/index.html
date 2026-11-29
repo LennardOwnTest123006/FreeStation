@@ -1,97 +1,39 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <script src="fs-sdk.js"></script>
-  <meta charset="utf-8">
-  <title>2048</title>
-
-  <link href="style/main.css" rel="stylesheet" type="text/css">
-  <link rel="shortcut icon" href="favicon.ico">
-  <link rel="apple-touch-icon" href="meta/apple-touch-icon.png">
-  <link rel="apple-touch-startup-image" href="meta/apple-touch-startup-image-640x1096.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2)"> <!-- iPhone 5+ -->
-  <link rel="apple-touch-startup-image" href="meta/apple-touch-startup-image-640x920.png"  media="(device-width: 320px) and (device-height: 480px) and (-webkit-device-pixel-ratio: 2)"> <!-- iPhone, retina -->
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-
-  <meta name="HandheldFriendly" content="True">
-  <meta name="MobileOptimized" content="320">
-  <meta name="viewport" content="width=device-width, target-densitydpi=160dpi, initial-scale=1.0, maximum-scale=1, user-scalable=no, minimal-ui">
-</head>
-<body>
-  <div class="container">
-    <div class="heading">
-      <h1 class="title">2048</h1>
-      <div class="scores-container">
-        <div class="score-container">0</div>
-        <div class="best-container">0</div>
-      </div>
-    </div>
-
-    <div class="above-game">
-      <p class="game-intro">Join the numbers and get to the <strong>2048 tile!</strong></p>
-      <a class="restart-button">New Game</a>
-    </div>
-
-    <div class="game-container">
-      <div class="game-message">
-        <p></p>
-        <div class="lower">
-	        <a class="keep-playing-button">Keep going</a>
-          <a class="retry-button">Try again</a>
-        </div>
-      </div>
-
-      <div class="grid-container">
-        <div class="grid-row">
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-        </div>
-        <div class="grid-row">
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-        </div>
-        <div class="grid-row">
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-        </div>
-        <div class="grid-row">
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-          <div class="grid-cell"></div>
-        </div>
-      </div>
-
-      <div class="tile-container">
-
-      </div>
-    </div>
-
-    <p class="game-explanation">
-      <strong class="important">How to play:</strong> Arrow keys, D-pad or swipe to move the tiles. When two tiles with the same number touch, they <strong>merge into one!</strong>
-    </p>
-    <!-- FreeStation port: the original "official version" note was removed because this is a port (MIT licensed, see LICENSE.txt). -->
-    <p>
-    Created by Gabriele Cirulli (MIT). Based on 1024 by Veewo Studio and conceptually similar to Threes by Asher Vollmer. FreeStation port.
-    </p>
-  </div>
-
-  <script src="js/bind_polyfill.js"></script>
-  <script src="js/classlist_polyfill.js"></script>
-  <script src="js/animframe_polyfill.js"></script>
-  <script src="js/keyboard_input_manager.js"></script>
-  <script src="js/html_actuator.js"></script>
-  <script src="js/grid.js"></script>
-  <script src="js/tile.js"></script>
-  <script src="js/local_storage_manager.js"></script>
-  <script src="js/game_manager.js"></script>
-  <script src="js/application.js"></script>
-  <script src="fs-bridge.js"></script>
-</body>
-</html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>2048</title>
+<style>
+:root{--bg:#0b0b10;--board:#1c1a28;--cell:#262337;--text:#fff;--accent:#ff8a1f}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;color:var(--text);font-family:"Segoe UI Variable","Segoe UI",Inter,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+body{background:linear-gradient(180deg,#2a1d14 0%,#0b0b10 62%);display:flex;align-items:center;justify-content:center}
+#app{--s:min(86vw,calc(100vh - 210px),760px);width:var(--s);display:flex;flex-direction:column;gap:calc(var(--s)*.035)}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.logo{font-family:"Segoe UI Black","Segoe UI",Inter,Arial Black,sans-serif;font-weight:900;font-size:calc(var(--s)*.17);line-height:.9;letter-spacing:-.03em}
+.logo i{display:block;height:calc(var(--s)*.018);width:calc(var(--s)*.12);border-radius:99px;background:var(--accent);margin-top:calc(var(--s)*.02)}
+.scores{display:flex;gap:calc(var(--s)*.02)}
+.box{background:var(--board);border-radius:calc(var(--s)*.025);padding:calc(var(--s)*.018) calc(var(--s)*.035);text-align:center;min-width:calc(var(--s)*.2)}
+.box small{display:block;font-size:calc(var(--s)*.026);letter-spacing:.14em;text-transform:uppercase;opacity:.55;font-weight:700}
+.box b{display:block;font-size:calc(var(--s)*.06);font-weight:800;font-variant-numeric:tabular-nums;margin-top:2px}
+#board{position:relative;width:var(--s);height:var(--s);background:var(--board);border-radius:calc(var(--s)*.04);box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.cell,.tile{position:absolute;width:calc(var(--s)*.2275);height:calc(var(--s)*.2275);border-radius:calc(var(--s)*.032)}
+.cell{background:var(--cell)}
+.tile{display:flex;align-items:center;justify-content:center;font-family:"Segoe UI Black","Segoe UI",Inter,Arial Black,sans-serif;font-weight:900;color:#fff;transition:transform .12s cubic-bezier(.3,.7,.3,1);will-change:transform}
+.tile span{display:block;transition:transform .12s}
+.tile.new span{animation:pop .2s cubic-bezier(.2,1.6,.4,1) both}
+.tile.bump span{animation:bump .2s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes bump{50%{transform:scale(1.22)}}
+.msg{position:absolute;inset:0;border-radius:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--s)*.025);background:rgba(11,11,16,.78);backdrop-filter:blur(3px);text-align:center;animation:fade .25s both}
+.msg[hidden]{display:none}
+@keyframes fade{from{opacity:0}}
+.msg h1{margin:0;font-family:"Segoe UI Black","Segoe UI",Inter,Arial Black,sans-serif;font-weight:900;font-size:calc(var(--s)*.11);letter-spacing:-.02em}
+.msg p{margin:0;font-size:calc(var(--s)*.036);opacity:.8}
+.btn{border:0;border-radius:99px;background:var(--accent);color:#111;font:800 calc(var(--s)*.035)/1 inherit;padding:calc(var(--s)*.022) calc(var(--s)*.06);cursor:pointer;font-family:inherit}
+.hint{display:flex;justify-content:space-between;font-size:calc(var(--s)*.028);opacity:.55;gap:12px}
+.hint b{border:1px solid rgba(255,255,255,.35);border-radius:7px;padding:1px 8px;font-weight:700;margin:0 2px}
+</style></head>
+<body><div id="app">
+<div class="top"><div class="logo">2048<i></i></div><div class="scores"><div class="box"><small id="lScore">Score</small><b id="score">0</b></div><div class="box"><small id="lBest">Best</small><b id="best">0</b></div></div></div>
+<div id="board"><div class="msg" id="msg" hidden></div></div>
+<div class="hint"><span id="hMove"></span><span id="hNew"></span></div>
+</div>
+<script src="fs-sdk.js"></script><script src="game.js"></script></body></html>

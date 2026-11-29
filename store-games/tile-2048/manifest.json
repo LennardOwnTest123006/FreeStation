@@ -1,5 +1,5 @@
 {
-  "author": "Gabriele Cirulli (FreeStation port)",
+  "author": "Lennard Pahl (FreeStation)",
   "entry": "index.html",
   "free": true,
   "price": 0,
@@ -8,19 +8,18 @@
   "banner": "banner.svg",
   "logo": "logo.svg",
   "languages": [
-    "en"
+    "all"
   ],
   "features": [
     "vibration",
-    "achievements",
-    "open-source"
+    "achievements"
   ],
   "title": "2048",
-  "license": "MIT",
-  "assetsLicense": "MIT",
+  "license": "CC-BY-NC-4.0",
+  "assetsLicense": "CC-BY-NC-4.0",
   "description": {
-    "en": "Slide the tiles and merge equal numbers until you reach 2048. Open source classic.",
-    "de": "Schiebe die Kacheln und verbinde gleiche Zahlen, bis du 2048 erreichst. Open-Source-Klassiker."
+    "en": "Slide the tiles and merge equal numbers until you reach 2048. Made for FreeStation.",
+    "de": "Schiebe die Kacheln und verbinde gleiche Zahlen, bis du 2048 erreichst. Extra für FreeStation gemacht."
   },
   "graphics": {
     "api": "dom",
@@ -37,10 +36,10 @@
   ],
   "tags": [
     "puzzle",
-    "open-source"
+    "numbers"
   ],
   "id": "tile-2048",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "achievements": [
     {
       "id": "first-game",
@@ -63,6 +62,5 @@
         "de": "2048!"
       }
     }
-  ],
-  "source": "https://github.com/gabrielecirulli/2048"
+  ]
 }
