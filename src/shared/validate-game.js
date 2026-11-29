@@ -112,7 +112,8 @@ function validateGame(dir) {
 
   // --- Plattformen und Steuerung (für Filter im Store und in der Bibliothek) ---
   if (manifest.platforms !== undefined && (!Array.isArray(manifest.platforms) || !manifest.platforms.length || manifest.platforms.some((x) => !['desktop', 'mobile'].includes(x)))) errors.push('platforms: nur "desktop" und/oder "mobile"');
-  if (manifest.controls !== undefined && (!Array.isArray(manifest.controls) || manifest.controls.some((x) => !['gamepad', 'keyboard', 'mouse', 'touch'].includes(x)))) errors.push('controls: nur gamepad, keyboard, mouse, touch');
+  // FreeStation läuft nur mit Controller oder Handy-Fernbedienung/Touch, nicht mit Maus und Tastatur: Pflicht ist gamepad, erlaubt zusätzlich touch
+  if (manifest.controls !== undefined && (!Array.isArray(manifest.controls) || manifest.controls.some((x) => !['gamepad', 'touch'].includes(x)) || !manifest.controls.includes('gamepad'))) errors.push('controls: Pflicht gamepad (Controller), erlaubt zusätzlich touch. Maus und Tastatur werden nicht unterstützt');
 
   if (manifest.category !== undefined && !['game', 'media'].includes(manifest.category)) errors.push('category: "game" oder "media"');
 

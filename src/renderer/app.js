@@ -140,7 +140,7 @@
   /* ---------- Startbildschirm ---------- */
   function items() {
     if (S.tab === 'media') return MEDIA.map((m) => ({ kind: 'media', m })).concat(S.games.filter((g) => g.category === 'media').map((g) => ({ kind: 'game', g })), S.apps.map((a) => ({ kind: 'app', a })));
-    if (S.tab === 'pc') return (S.pcGames || []).map((p) => ({ kind: 'pc', p })).concat([{ kind: 'pcadd' }]);
+    if (S.tab === 'pc') { const q = (S.pcQ || '').trim().toLowerCase(); return [{ kind: 'pcsearch' }].concat((S.pcGames || []).filter((p) => !q || p.name.toLowerCase().includes(q)).map((p) => ({ kind: 'pc', p })), [{ kind: 'pcadd' }]); }
     const st = S.settings.stats || {};
     const sorted = S.games.filter((g) => g.category !== 'media').sort((a, b) => ((st[b.id] || {}).last || 0) - ((st[a.id] || {}).last || 0) || a.title.localeCompare(b.title));
     // Offline: kein Store, nur installierte Spiele.
@@ -170,13 +170,14 @@
     }
     else if (item.kind === 'pc') { art.appendChild(svgEl(I.pad)); art.style.background = PC_BG[item.p.kind] || PC_BG.exe; }
     else if (item.kind === 'pcadd') art.appendChild(svgEl(I.plus));
+    else if (item.kind === 'pcsearch') art.appendChild(el('span', 'glyph', '🔎'));
     else art.appendChild(svgEl(item.kind === 'store' ? I.bag : item.kind === 'library' ? I.grid : I.remote));
     return art;
   }
   const PC_BG = { steam: 'linear-gradient(135deg,#1b2838,#2a475e)', epic: 'linear-gradient(135deg,#202020,#3a3a3a)', exe: 'linear-gradient(135deg,#2a1d45,#1a1214)', uwp: 'linear-gradient(135deg,#1d3a22,#121a14)' };
   function fileUrl(p) { return 'file:///' + String(p).replace(/\\/g, '/').replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/').replace(/^([A-Za-z])%3A/, '$1:'); }
   function itemName(item) {
-    return item.kind === 'pc' ? item.p.name : item.kind === 'pcadd' ? t('addPcGame') : item.kind === 'game' ? item.g.title : item.kind === 'store' ? t('store') : item.kind === 'media' ? mediaName(item.m) : item.kind === 'library' ? t('library') : item.a.name;
+    return item.kind === 'pc' ? item.p.name : item.kind === 'pcadd' ? t('addPcGame') : item.kind === 'pcsearch' ? (S.pcQ ? t('search') + ': ' + S.pcQ : t('search')) : item.kind === 'game' ? item.g.title : item.kind === 'store' ? t('store') : item.kind === 'media' ? mediaName(item.m) : item.kind === 'library' ? t('library') : item.a.name;
   }
   function renderHome(keepTabFocus) {
     buildTabs();
@@ -223,6 +224,7 @@
     else if (item.kind === 'app') appAction(item.a);
     else if (item.kind === 'pc') launchPc(item.p);
     else if (item.kind === 'pcadd') addPcGame();
+    else if (item.kind === 'pcsearch') pcSearch();
   }
   function gameLangOwn(g) {
     if (!g.locales || !g.locales.length) return '';
@@ -266,6 +268,11 @@
       box.appendChild(el('p', 'desc', t('pcNote')));
       const pb = btn('btn', null, () => launchPc(pg), 'actions'); pb.appendChild(svgEl(I.play)); pb.appendChild(el('span', '', t('play'))); actions.appendChild(pb);
       if (pg.custom) actions.appendChild(btn('btn', t('uninstall'), async () => { await window.fsapi.pcRemove(pg.id); await loadPc(); renderHome(); }, 'actions'));
+    } else if (item.kind === 'pcsearch') {
+      box.appendChild(el('div', 'name', t('search')));
+      box.appendChild(el('p', 'desc', S.pcQ ? t('search') + ': ' + S.pcQ : t('pcSearchInfo')));
+      const a0 = btn('btn', '🔎 ' + t('search'), () => pcSearch(), 'actions'); a0.dataset.default = '1'; actions.appendChild(a0);
+      if (S.pcQ) actions.appendChild(btn('btn ghost', '✕', () => { S.pcQ = ''; renderHome(); S.focus = null; ensureFocus(); }, 'actions'));
     } else if (item.kind === 'pcadd') {
       box.appendChild(el('div', 'name', t('addPcGame')));
       box.appendChild(el('p', 'desc', t('pcAddInfo')));
@@ -277,7 +284,7 @@
       box.appendChild(el('div', 'name', mediaName(m)));
       meta.appendChild(el('span', 'pill free', t('free'))); meta.appendChild(el('span', 'pill', 'FreeStation')); if (m.tv) meta.appendChild(el('span', 'pill gpu', 'TV'));
       box.appendChild(meta);
-      box.appendChild(el('p', 'desc', m.id === 'browser' ? 'Y ' + t('address') + ' · X ' + t('typeText') + ' · L-Stick 🖱 · A ' + t('select') + ' · R-Stick ↕ · ' + glyph('b') + ' ' + t('back') : glyph('a') + ' ' + t('select') + ' · ' + glyph('b') + ' ' + t('back') + ' · ' + t('hintExit')));
+      box.appendChild(el('p', 'desc', m.id === 'browser' ? 'Y ' + t('address') + ' · X ' + t('typeText') + ' · L-Stick 🖱 · A ' + t('select') + ' · R-Stick ↕ · ' + glyph('b') + ' ' + t('back') : glyph('a') + ' ' + t('select') + ' · ' + glyph('b') + ' ' + t('back') + ' · ' + padText(t('hintExitPad'))));
       const pb = btn('btn', null, () => openMedia(m), 'actions'); pb.appendChild(svgEl(I.play)); pb.appendChild(el('span', '', t('play'))); actions.appendChild(pb);
     } else {
       const a = item.a;
@@ -295,10 +302,10 @@
     const wrap = el('div', 'keys');
     const has = (c) => !g || !g.controls || !g.controls.length || g.controls.includes(c);
     if (has('gamepad')) { const k = el('span', 'key'); k.appendChild(svgEl(I.pad)); k.querySelector('svg').style.cssText = 'width:16px;height:16px;vertical-align:-3px'; wrap.appendChild(k); }
-    ['← ↑ → ↓', 'Enter / ' + glyph('a'), 'Esc / ' + glyph('b')].forEach((x) => wrap.appendChild(el('span', 'key', x)));
+    ['✛ / ' + t('stick'), glyph('a') + ' ' + t('select'), glyph('b') + ' ' + t('back')].forEach((x) => wrap.appendChild(el('span', 'key', x)));
     if (has('mouse')) { const k = el('span', 'key'); k.appendChild(svgEl(I.mouse)); k.querySelector('svg').style.cssText = 'width:16px;height:16px;vertical-align:-3px'; wrap.appendChild(k); }
     const box = el('div'); box.style.cssText = 'display:flex;flex-direction:column;gap:10px';
-    box.appendChild(wrap); box.appendChild(el('p', '', t('hintExit'))); return box;
+    box.appendChild(wrap); box.appendChild(el('p', '', padText(t('hintExitPad')))); return box;
   }
   function renderCards(item) {
     const c = $('cards'); c.textContent = '';
@@ -337,7 +344,7 @@
   document.querySelectorAll('[data-back]').forEach((b) => { b._act = back; b.dataset.group = 'head'; });
 
   /* Filter: Handy, nur PC, Touch, Controller, Tastatur/Maus */
-  const FILTERS = ['all', 'games', 'media', 'gamepad', 'kbm', 'touch'];
+  const FILTERS = ['all', 'games', 'media', 'gamepad', 'touch'];
   function matchFilter(g, f) {
     const pl = g.platforms || ['desktop'], c = g.controls || [];
     if (f === 'mobile') return pl.includes('mobile');
@@ -346,7 +353,6 @@
     if (f === 'media') return g.category === 'media';
     if (f === 'touch') return c.includes('touch');
     if (f === 'gamepad') return !c.length || c.includes('gamepad');
-    if (f === 'kbm') return !c.length || c.includes('keyboard') || c.includes('mouse');
     return true;
   }
   function filterName(f) { return f === 'games' ? '🎮 ' + t('games') : f === 'media' ? '▶ ' + t('media') : f === 'all' ? t('all') : f === 'mobile' ? '📱 ' + t('mobile') : f === 'desktopOnly' ? '🖥 ' + t('desktopOnly') : f === 'touch' ? '👆 Touch' : f === 'gamepad' ? '🎮 ' + t('controller') : '⌨ ' + t('kbm'); }
@@ -431,8 +437,8 @@
   }
 
   /* ---------- Einstellungen ---------- */
-  const CATS = ['language', 'controller', 'display', 'tv', 'sound', 'network', 'remote', 'tutorial', 'requests', 'system', 'about'];
-  function catName(c) { return { controller: t('controller'), language: t('language'), display: t('display'), tv: t('tvMode'), sound: t('sound'), network: t('network'), remote: t('remotePlay'), tutorial: t('tutorial'), requests: t('requests'), about: t('about') }[c] || 'FreeStation'; }
+  const CATS = ['language', 'controller', 'display', 'mods', 'tv', 'sound', 'network', 'remote', 'tutorial', 'requests', 'system', 'about'];
+  function catName(c) { return { controller: t('controller'), language: t('language'), display: t('display'), mods: t('mods'), tv: t('tvMode'), sound: t('sound'), network: t('network'), remote: t('remotePlay'), tutorial: t('tutorial'), requests: t('requests'), about: t('about') }[c] || 'FreeStation'; }
   function renderSettings() {
     $('setTitle').textContent = t('settings');
     const nav = $('setNav'); nav.textContent = '';
@@ -525,6 +531,18 @@
       renderTvSettings(body);
     } else if (c === 'network') {
       renderNetSettings(body);
+    } else if (c === 'mods') {
+      body.appendChild(el('p', 'note', t('modsInfo')));
+      window.fsapi.mods().then((m) => {
+        const row = (id, label, sub) => { const r = optRow(label, sub || null, async () => { applyMod(await window.fsapi.modSet(id)); renderSetBody(); refocus(); }, (m.active || null) === id ? 'chosen' : ''); r.insertBefore(el('i', 'radio'), r.firstChild); body.appendChild(r); };
+        row(null, t('modDefault'));
+        m.list.forEach((x) => row(x.id, x.name, [x.author, x.accent || '', x.background ? '🖼' : ''].filter(Boolean).join(' · ')));
+        body.appendChild(optRow(t('modAddBg'), '🖼', async () => { const r = await window.fsapi.modAddBg(); if (r && r.ok) { applyMod(r); notify(I.plus, t('mods'), r.activeMod.name); renderSetBody(); refocus(); } else if (r && !r.canceled) notify(I.upload, t('mods'), t('modBad')); }));
+        if (m.active) body.appendChild(optRow(t('modRemove'), '🗑', async () => { applyMod(await window.fsapi.modRemove(m.active)); renderSetBody(); refocus(); }));
+        body.appendChild(optRow(t('modFolder'), '📁', () => window.fsapi.modsFolder()));
+        body.appendChild(el('p', 'note', t('modSafe')));
+        ensureFocus();
+      });
     } else if (c === 'requests') {
       renderRequests(body);
     } else if (c === 'about') {
@@ -566,7 +584,7 @@
       body.appendChild(optRow(t('backupFolder'), '📁', () => window.fsapi.backupFolder()));
       if (S.platform === 'win32') body.appendChild(toggleRow(t('autostart'), !!S.settings.autostart, async () => { await saveSettings({ autostart: !S.settings.autostart }); renderSetBody(); refocus(); }));
       body.appendChild(el('p', 'note', t('inputMode')));
-      [['auto', t('auto')], ['gamepad', t('controller')], ['keyboard', t('kbm')], ['touch', 'Touch']].forEach(([id, label]) => {
+      [['auto', t('auto')], ['gamepad', t('controller')], ['touch', t('phoneRemote')]].forEach(([id, label]) => {
         const r = optRow(label, null, async () => { await saveSettings({ inputMode: id }); renderSetBody(); refocus(); }, (S.settings.inputMode || 'auto') === id ? 'chosen' : '');
         r.insertBefore(el('i', 'radio'), r.firstChild); body.appendChild(r);
       });
@@ -620,7 +638,7 @@
     $('frame').src = url; window.fsapi.gameOpen(true, g.id); sfx.open(); rumble(0.2, 0.4, 120);
     if (g.icon) { $('launchImg').src = g.icon; $('launch').hidden = false; }
     setTimeout(() => { if (S.inGame === g) { $('game').hidden = false; $('launch').hidden = true; $('frame').focus(); } }, g.icon ? 850 : 0);
-    $('gameHint').textContent = t('tutHome') + '  ·  ' + t('hintExit');
+    $('gameHint').textContent = t('tutHome') + '  ·  ' + padText(t('hintExitPad'));
     $('gameBar').classList.add('show'); clearTimeout(barTimer); barTimer = setTimeout(() => $('gameBar').classList.remove('show'), 4200);
   }
 
@@ -834,7 +852,7 @@
   const PIC_PAD = '<svg viewBox="0 0 230 110"><path d="M60 22h110a38 38 0 0 1 36 49l-7 22a16 16 0 0 1-27 6l-17-19H75L58 99a16 16 0 0 1-27-6l-7-22a38 38 0 0 1 36-49z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M56 44h10v10h10v10H66v10H56V64H46V54h10z" fill="#fff"/><circle cx="170" cy="48" r="7" fill="none" stroke="#fff" stroke-width="2"/><circle cx="184" cy="62" r="7" fill="none" stroke="#fff" stroke-width="2"/><circle cx="156" cy="62" r="7" fill="none" stroke="#fff" stroke-width="2"/><circle cx="170" cy="76" r="7" fill="#fff"/><text x="170" y="80" font-size="9" text-anchor="middle" font-family="Segoe UI,sans-serif">A</text><text x="184" y="66" font-size="9" fill="#fff" text-anchor="middle" font-family="Segoe UI,sans-serif">B</text><circle cx="115" cy="52" r="8" fill="none" stroke="#3ddc84" stroke-width="2.5"/><rect x="98" y="34" width="10" height="6" rx="3" fill="#ff8a1f"/><rect x="122" y="34" width="10" height="6" rx="3" fill="#ff8a1f"/></svg>';
   const PIC_TOUCH = '<svg viewBox="0 0 230 110"><rect x="60" y="6" width="110" height="98" rx="12" fill="none" stroke="currentColor" stroke-width="2"/><rect x="70" y="16" width="90" height="56" rx="4" fill="none" stroke="#8b5cf6" stroke-width="2"/><circle cx="92" cy="88" r="9" fill="none" stroke="#fff" stroke-width="2"/><path d="M86 88h12M92 82v12" stroke="#fff" stroke-width="2"/><circle cx="140" cy="84" r="5" fill="#fff"/><circle cx="150" cy="94" r="5" fill="none" stroke="#fff" stroke-width="2"/><path d="M118 44c0-6 8-6 8 0v14l6-2c4-1 6 2 5 5l-6 14h-14l-6-12c-2-4 2-6 5-4l2 2z" fill="#ff8a1f" opacity=".9"/></svg>';
   // Einführung: zuerst die Steuerung wählen (automatisch erkannt oder selbst gewählt), dann passende Schritte.
-  function detectMode() { const m = S.settings.inputMode; if (m && m !== 'auto') return m === 'keyboard' ? 'kbm' : m === 'gamepad' ? 'pad' : m; return firstPad() || S.lastInput === 'gamepad' ? 'pad' : S.lastInput === 'touch' || S.platform === 'android' ? 'touch' : 'kbm'; }
+  function detectMode() { const m = S.settings.inputMode; if (m && m !== 'auto') return m === 'gamepad' ? 'pad' : m === 'touch' ? 'touch' : 'pad'; return firstPad() || S.lastInput === 'gamepad' ? 'pad' : S.lastInput === 'touch' || S.platform === 'android' ? 'touch' : 'pad'; }
   function openTutorial(mode) { S.tutPad = null; if (mode === 'pad') { S.tutStep = 0; S.tutMode = 'pad'; } else { S.tutStep = -1; S.tutMode = null; } S.tutAuto = !mode; $('tutorial').hidden = false; renderTutorial(); }
   /* Ein Controller wurde angeschlossen: Läuft gerade die Einführung, wechselt sie von selbst zur Controller-Einführung (mit den Tasten dieses Controllers).
    * Sonst bietet FreeStation sie einmal je Controller-Art an. */
@@ -853,9 +871,8 @@
     d.appendChild(box); S.focus = null; ensureFocus();
   }
   function tutSteps(mode) {
-    if (mode === 'pad') return [[t('controller'), t('hintNav')], [t('play'), t('tutPlay')], [t('home'), t('tutPadQuick')], [t('quitGame'), t('hintExit')]];
+    if (mode === 'pad') return [[t('controller'), padText(t('hintNavPad'))], [t('play'), t('tutPlay')], [t('home'), t('tutPadQuick')], [t('quitGame'), padText(t('hintExitPad'))]];
     if (mode === 'touch') return [[t('tutorial'), t('tutTouchNav')], [t('play'), t('tutTouchGame')], [t('home'), t('tutHome')]];
-    return [[t('kbm'), t('hintNav')], [t('play'), t('tutPlay')], [t('home'), t('tutKeysQuick')], [t('quitGame'), t('hintExit')]];
   }
   function renderTutorial() {
     const box = $('tutorial'); box.textContent = '';
@@ -865,8 +882,8 @@
       card.appendChild(el('h2', '', t('tutChoose')));
       const det = detectMode();
       const grid = el('div', 'tut-modes');
-      [['auto', t('auto'), t('tutDetected') + ': ' + (det === 'pad' ? t('controller') : det === 'touch' ? 'Touch' : t('kbm')), null],
-        ['pad', t('controller') + (firstPad() ? ' · ' + padName(firstPad()) : ''), padLabels().a + ' · ' + padLabels().b + ' · ' + padLabels().start, picPad(padKind(firstPad()))], ['kbm', t('kbm'), '← ↑ → ↓ · Enter · Esc · F1', PIC_KEYS], ['touch', 'Touch', t('tutTouch'), PIC_TOUCH]].forEach(([id, name, sub, pic]) => {
+      [['auto', t('auto'), t('tutDetected') + ': ' + (det === 'touch' ? t('phoneRemote') : t('controller')), null],
+        ['pad', t('controller') + (firstPad() ? ' · ' + padName(firstPad()) : ''), padLabels().a + ' · ' + padLabels().b + ' · ' + padLabels().start, picPad(padKind(firstPad()))], ['touch', t('phoneRemote'), t('tutTouch'), PIC_TOUCH]].forEach(([id, name, sub, pic]) => {
         const b = btn('tut-mode', null, () => { S.tutMode = id === 'auto' ? det : id; S.tutStep = 0; renderTutorial(); }, 'tutmodes');
         if (pic) b.appendChild(svgEl(pic)); else b.appendChild(el('div', 'tut-auto', '✨'));
         b.appendChild(el('b', '', name)); b.appendChild(el('small', '', sub));
@@ -880,7 +897,7 @@
     card.appendChild(el('h2', '', steps[S.tutStep][0])); card.appendChild(el('p', '', steps[S.tutStep][1]));
     const pics = el('div', 'pics');
     const tk = S.tutPad || padKind(firstPad());
-    const pic = S.tutMode === 'pad' ? [picPad(tk), (firstPad() ? padName(firstPad()) : t('controller'))] : S.tutMode === 'touch' ? [PIC_TOUCH, 'Touch'] : [PIC_KEYS, t('kbm')];
+    const pic = S.tutMode === 'pad' ? [picPad(tk), (firstPad() ? padName(firstPad()) : t('controller'))] : [PIC_TOUCH, t('phoneRemote')];
     const p = el('div', 'pic'); p.appendChild(svgEl(pic[0])); p.appendChild(el('span', '', pic[1])); pics.appendChild(p);
     card.appendChild(pics);
     if (S.tutMode === 'pad') { // die echten Tasten dieses Controllers
@@ -951,7 +968,7 @@
   /* ---------- Hinweise, Uhr, Meldungen ---------- */
   function hints() {
     const h = $('hints'); h.textContent = '';
-    [[glyph('a'), 'OK'], [glyph('b'), t('back')], ['F1', t('home')]].forEach(([k, l]) => { const s = el('span'); s.appendChild(el('b', '', k)); s.appendChild(document.createTextNode(l)); h.appendChild(s); });
+    [[glyph('a'), 'OK'], [glyph('b'), t('back')], [padLabels().home, t('home')]].forEach(([k, l]) => { const s = el('span'); s.appendChild(el('b', '', k)); s.appendChild(document.createTextNode(l)); h.appendChild(s); });
   }
   function clockText(d, withSec) {
     const o = { hour: '2-digit', minute: '2-digit' };
@@ -1313,7 +1330,7 @@
   function ctlBadges(g) {
     const ctl = el('span', 'ctl'); const c = g.controls || [], pl = g.platforms || ['desktop'];
     if (!c.length || c.includes('gamepad')) ctl.appendChild(svgEl(I.pad));
-    if (!c.length || c.includes('mouse') || c.includes('keyboard')) ctl.appendChild(svgEl(I.mouse));
+    
     if (c.includes('touch')) ctl.appendChild(el('b', '', '👆'));
     return ctl;
   }
@@ -1331,6 +1348,21 @@
 
 
   /* ---------- PC-Spiele: Steam, Epic, Minecraft, eigene .exe ---------- */
+  /** Aktiven Mod anwenden: Hintergrundbild und Akzentfarbe (nur Daten, kein Code). */
+  function applyMod(m) {
+    const a = m && m.activeMod, bg = $('modBg'), root = document.documentElement;
+    if (a && a.bgUrl) { bg.style.backgroundImage = 'url("' + a.bgUrl.replace(/"/g, '%22') + '")'; root.style.setProperty('--mod-dim', String(a.dim)); document.body.classList.add('has-modbg'); }
+    else { bg.style.backgroundImage = ''; document.body.classList.remove('has-modbg'); }
+    if (a && a.accent) root.style.setProperty('--accent', a.accent); else root.style.removeProperty('--accent');
+  }
+  /** Suche in den PC-Spielen (Eingabe mit Bildschirmtastatur am Controller) */
+  function pcSearch() {
+    const d = $('dialog'); d.textContent = ''; d.hidden = false;
+    const box = el('div', 'dlg'); box.appendChild(el('h2', '', t('search')));
+    const f = el('div', 'acc-form'); const q = inputRow(f, 'pcQ', t('search'), 'search', 'pcQGo'); q.dataset.group = 'dlg'; q.dataset.default = '1'; q.value = S.pcQ || '';
+    const go = btn('btn', 'OK', () => { S.pcQ = q.value; closeDialog(); renderHome(); S.focus = null; ensureFocus(); }, 'dlg'); go.id = 'pcQGo';
+    f.appendChild(go); box.appendChild(f); d.appendChild(box); S.focus = null; ensureFocus();
+  }
   async function loadPc() { try { S.pcGames = await window.fsapi.pcGames(); } catch (e) { S.pcGames = []; } return S.pcGames; }
   async function launchPc(pg) {
     const r = await window.fsapi.pcLaunch(pg.id);
@@ -1341,7 +1373,7 @@
     if (!r || r.canceled) return;
     if (!r.ok && r.error === 'threat') { scanWarning(r.file || '', r.threats, () => retry(true)); return; }
     if (!r.ok) { notify(I.plus, t('rejected'), r.error || ''); return; }
-    S.pcGames = r.games; S.tab = 'pc'; S.sel.pc = Math.max(0, S.pcGames.length - 1); renderHome(); S.focus = null; ensureFocus();
+    S.pcGames = r.games; S.tab = 'pc'; S.sel.pc = Math.max(1, S.pcGames.length); renderHome(); S.focus = null; ensureFocus();
     notify(I.plus, t('added'), r.scan === 'clean' ? '🛡 ' + t('scanClean') : r.scan === 'unavailable' ? t('scanNone') : '');
   }
   async function addPcGame(force, file) {
@@ -1453,7 +1485,7 @@
     const r = await window.fsapi.requests();
     list.textContent = '';
     if (!r || !r.ok) { list.appendChild(el('p', 'desc', t('offline'))); return; }
-    const intro = el('p', 'desc', r.admin ? t('requestsInfoAdmin') : t('requestsInfoUser')); box.insertBefore(intro, sub);
+    const intro = el('p', 'desc', r.admin ? t('requestsInfoAdmin') : t('requestsInfoUser')); box.insertBefore(intro, sub); ['rulesGames', 'rulesMedia', 'controllerOnlyNote'].forEach((k) => box.insertBefore(el('p', 'note', t(k)), sub));
     list.appendChild(el('h3', '', r.admin ? t('openRequests') : t('myRequests')));
     if (!r.items.length) list.appendChild(el('p', 'desc', t('noRequests')));
     r.items.forEach((x) => {
@@ -1647,7 +1679,7 @@
   }
 
   /* ---------- Anleitungen (Controller, Tastatur, Touch, Koppeln, TV, Spiele veröffentlichen, FreeStation als Konsole) ---------- */
-  const GUIDE_IDS = ['pad', 'kbm', 'touch', 'pair', 'tv', 'publish', 'os'];
+  const GUIDE_IDS = ['pad', 'touch', 'pair', 'tv', 'publish', 'os'];
   function gtext(id) { const G = S.guides || {}; const l = G[S.lang] || G[S.lang.split('-')[0]] || G.en || {}; return l[id] || (G.en || {})[id] || { title: id, steps: [] }; }
   function guideTitle(id) { return gtext(id).title; }
   function openGuide(id) {
@@ -2076,7 +2108,7 @@
   window.fsapi.boot().then(async (d) => {
     S.settings = d.settings; S.lang = d.lang; S.systemLang = d.systemLang; S.systemLocale = d.systemLocale; S.locales = d.locales; S.gameKeys = d.gameKeys;
     S.games = d.games; S.apps = d.apps; S.fullscreen = d.fullscreen; S.version = d.version; S.platform = d.platform; S.guides = d.guides || {};
-    applyTv(); if (!navigator.onLine) S.offline = true;
+    applyTv(); window.fsapi.mods().then(applyMod).catch(() => {}); if (!navigator.onLine) S.offline = true;
     loadPc().then(() => { if (S.page === 'home' && S.tab === 'pc') renderHome(); });
     applyLang(); tickClock(); setInterval(syncSystem, 30000); hints();
     requestAnimationFrame(padLoop);

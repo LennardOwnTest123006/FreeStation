@@ -27,7 +27,6 @@
   },
   "controls": [
     "gamepad",
-    "keyboard",
     "touch"
   ],
   "platforms": [
@@ -39,7 +38,7 @@
     "numbers"
   ],
   "id": "tile-2048",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "achievements": [
     {
       "id": "first-game",

@@ -207,13 +207,18 @@ function launcherApps() {
   // Minecraft aus dem Microsoft Store / Xbox-App (neuer Launcher) und die Bedrock Edition
   else if (fs.existsSync(path.join(pkgs, 'Microsoft.4297127D64EC6_8wekyb3d8bbwe'))) out.push({ id: 'minecraft', kind: 'uwp', name: 'Minecraft Launcher', aumid: 'Microsoft.4297127D64EC6_8wekyb3d8bbwe!Minecraft', image: null, installed: true });
   if (fs.existsSync(path.join(pkgs, 'Microsoft.MinecraftUWP_8wekyb3d8bbwe'))) out.push({ id: 'minecraft-bedrock', kind: 'uwp', name: 'Minecraft Bedrock', aumid: 'Microsoft.MinecraftUWP_8wekyb3d8bbwe!App', image: null, installed: true });
-  // Roblox: der Starter liegt je Version in einem eigenen Ordner
-  for (const base of [path.join(local, 'Roblox', 'Versions'), path.join(pf86, 'Roblox', 'Versions')]) {
+  // Roblox: Starter/Player liegen je Version in einem eigenen Ordner (Roblox\Versions\version-xxxx); außerdem gibt es die Microsoft-Store-Version
+  let robloxDone = false;
+  for (const base of [path.join(local, 'Roblox', 'Versions'), path.join(pf86, 'Roblox', 'Versions'), path.join(pf, 'Roblox', 'Versions')]) {
+    if (robloxDone) break;
     try {
-      const exe = fs.readdirSync(base).map((v) => path.join(base, v, 'RobloxPlayerLauncher.exe')).find((f) => fs.existsSync(f));
-      if (exe) { out.push({ id: 'roblox', kind: 'exe', name: 'Roblox', path: exe, iconSource: exe, image: null, installed: true }); break; }
+      for (const v of fs.readdirSync(base)) {
+        const exe = ['RobloxPlayerLauncher.exe', 'RobloxPlayerBeta.exe'].map((n) => path.join(base, v, n)).find((f) => fs.existsSync(f));
+        if (exe) { out.push({ id: 'roblox', kind: 'exe', name: 'Roblox', path: exe, iconSource: exe, image: null, installed: true }); robloxDone = true; break; }
+      }
     } catch (e) { /* kein Roblox hier */ }
   }
+  if (!robloxDone && fs.existsSync(path.join(pkgs, 'ROBLOXCORPORATION.ROBLOX_55nm5eh3cm0pr'))) out.push({ id: 'roblox', kind: 'uwp', name: 'Roblox', aumid: 'ROBLOXCORPORATION.ROBLOX_55nm5eh3cm0pr!App', pkg: 'ROBLOXCORPORATION.ROBLOX', image: null, installed: true });
   return out;
 }
 
@@ -308,13 +313,21 @@ async function exeInfo(file) {
   const [product, description] = r.out.trim().split('|'); return { product: product || '', description: description || '' };
 }
 
+/** Logo einer Microsoft-Store-App (Minecraft, Roblox): aus dem Manifest des Pakets, größte Version. */
+async function uwpLogo(pkg) {
+  if (!WIN || !/^[A-Za-z0-9._-]+$/.test(pkg || '')) return null;
+  const r = await run(path.join(SYS32, 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command',
+    "$p=Get-AppxPackage -Name $env:FS_PKG | Select-Object -First 1; if(-not $p){exit}; $m=[xml](Get-Content -LiteralPath (Join-Path $p.InstallLocation 'AppxManifest.xml')); $a=@($m.Package.Applications.Application)[0]; $l=$a.VisualElements.Square150x150Logo; if(-not $l){$l=$a.VisualElements.Square44x44Logo}; if(-not $l){exit}; $f=Join-Path $p.InstallLocation $l; $d=Split-Path $f; $b=[IO.Path]::GetFileNameWithoutExtension($f); Get-ChildItem -LiteralPath $d -Filter ($b+'*.png') | Sort-Object Length -Descending | Select-Object -First 1 -ExpandProperty FullName"], { env: Object.assign({}, process.env, { FS_PKG: pkg }) });
+  const f = r.out.trim().split(/\r?\n/)[0]; return f && fs.existsSync(f) ? f : null;
+}
 async function pcGames(custom) {
   const mine = [];
   for (const c of custom || []) if (c && (c.path || c.lnk)) mine.push({ id: c.id, kind: c.lnk ? 'lnk' : 'exe', name: pcs.cleanName(c.name), path: c.path, lnk: c.lnk || null, iconSource: c.path, image: c.image || null, installed: fs.existsSync(c.lnk || c.path), custom: true, scan: c.scan || null });
   const steam = (await steamGames()).map((g) => Object.assign(g, { art: 'cover' }));
   const menu = startMenuApps().filter((a) => a.game);
   // Reihenfolge entscheidet bei Doppelten: eigene Einträge, dann Steam, Epic, bekannte Launcher, Startmenü, Installationsordner
-  const list = pcs.dedupe([...mine, ...steam, ...epicGames(), ...launcherApps(), ...menu, ...scanGameFolders()]);
+  const list = pcs.dedupe([...mine, ...steam, ...epicGames(), ...launcherApps(), ...menu, ...scanGameFolders()]).filter((g) => !pcs.isSelf(g.name, g.path, process.execPath));
+  for (const g of list) if (g.kind === 'uwp' && !g.image && !g.iconSource) { const pkg = g.pkg || (g.aumid || '').split('_')[0]; const f = await uwpLogo(pkg).catch(() => null); if (f) g.iconSource = f; }
   const todo = list.filter((g) => !g.image && g.iconSource);
   for (let i = 0; i < todo.length; i += 4) await Promise.all(todo.slice(i, i + 4).map(async (g) => { const m = await iconFor(g.iconSource); if (m) { g.image = m.file; g.tint = m.tint; g.art = 'icon'; } }));
   for (const g of list) if (g.kind !== 'steam' && g.kind !== 'epic') g.name = pcs.cleanName(g.name);

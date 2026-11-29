@@ -474,3 +474,9 @@ img { -webkit-user-drag: none; }
 
 .legend { display: flex; flex-wrap: wrap; gap: 10px 18px; justify-content: center; margin: 4px 0 14px; font-size: 15px; opacity: .9; }
 .legend .lg b { display: inline-block; min-width: 28px; padding: 2px 9px; border-radius: 9px; border: 1px solid rgba(255,255,255,.4); text-align: center; font-weight: 800; }
+
+/* Mods: eigenes Hintergrundbild ersetzt den animierten Hintergrund */
+#modBg { position: absolute; inset: 0; background-size: cover; background-position: center; display: none; }
+#modBg::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, var(--mod-dim, .45)); }
+body.has-modbg #modBg { display: block; }
+body.has-modbg #gl3d, body.has-modbg .hero-img, body.has-modbg #waves { display: none; }

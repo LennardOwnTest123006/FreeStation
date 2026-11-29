@@ -19,6 +19,14 @@ All downloads are on the [latest release](../../releases/latest):
 
 FreeStation installs the newest version by itself and keeps itself up to date. Windows has the most features (PC game detection, PS Remote Play); on Linux and macOS the games, store, online play and sync work.
 
+## Rules for games and media / Controls
+
+- **Controls:** FreeStation works with a **controller** or the **phone remote**. It does not support mouse and keyboard (the on-screen keyboard is operated with the controller).
+- **Games:** free, **no ads, no real-money purchases**, controller support required (`controls` must include `gamepad`).
+- **Media:** the one exception: services like **YouTube** may show ads or offer a premium plan, because they are not games.
+- **PC games:** only games are listed (Steam, Epic, Roblox, Minecraft and others), with a search. They start as their own program; FreeStation comes back when you close them.
+- **Mods:** change the look (background image, accent color) under Settings → Mods. Mods contain only data, never program code.
+
 ## Features
 
 - **Free games only.** Every store game is checked: price 0, free license, no ads, no purchases, no tracking, no internet.

@@ -36,3 +36,12 @@ test('Richtige .exe zum Starten, Launcher und Programme werden nicht als Spiel a
 test('Doppelte Einträge aus mehreren Quellen werden zusammengefasst', () => {
   assert.deepEqual(p.dedupe([{ id: 'a', name: 'Minecraft Launcher' }, { id: 'b', name: 'Minecraft' }, { id: 'c', name: 'Roblox' }]).map((x) => x.id), ['a', 'c']);
 });
+
+test('Electron-Programme und FreeStation selbst sind keine Spiele', () => {
+  const p = require('../src/main/pcscan');
+  assert.equal(p.looksLikeGame(['chrome_100_percent.pak', 'resources.pak', 'd3dcompiler_47.dll', 'vulkan-1.dll', 'libegl.dll'], 'C:\\Arduino\\arduino.exe'), false);
+  assert.equal(p.looksLikeGame(['unityplayer.dll'], 'C:\\G\\g.exe'), true);
+  assert.equal(p.isSelf('FreeStation', ''), true);
+  assert.equal(p.isSelf('Roblox', ''), false);
+  assert.equal(p.classifyLink('Cosumer Tool', 'C:\\x.exe'), 'app');
+});

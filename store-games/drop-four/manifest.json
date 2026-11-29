@@ -1,7 +1,7 @@
 {
   "id": "drop-four",
   "title": "Drop Four",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "author": "Lennard Pahl (FreeStation)",
   "entry": "index.html",
   "free": true,
@@ -30,8 +30,6 @@
   ],
   "controls": [
     "gamepad",
-    "keyboard",
-    "mouse",
     "touch"
   ],
   "platforms": [

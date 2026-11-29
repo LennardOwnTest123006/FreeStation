@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' file: fsgame: data: https://fpuwmdlqhrsqmjzewywe.supabase.co; frame-src fsgame:; connect-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' file: fsgame: data: https://fpuwmdlqhrsqmjzewywe.supabase.co https://cdn.jsdelivr.net https://raw.githubusercontent.com; frame-src fsgame:; connect-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FreeStation</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <!-- Hintergrund: Banner des gewählten Spiels, weich überblendet -->
-  <div id="bg" aria-hidden="true"><canvas id="gl3d"></canvas><div class="hero-img" id="bgA"></div><div class="hero-img" id="bgB"></div><div class="shade"></div><canvas id="waves"></canvas></div>
+  <div id="bg" aria-hidden="true"><div id="modBg"></div><canvas id="gl3d"></canvas><div class="hero-img" id="bgA"></div><div class="hero-img" id="bgB"></div><div class="shade"></div><canvas id="waves"></canvas></div>
 
   <div id="boot" aria-hidden="true">
     <img src="assets/logo.svg" alt="" width="132" height="132">

@@ -5,7 +5,7 @@
     "en": "Flip the cards and find all eight pairs in as few moves as you can.",
     "de": "Dreh die Karten um und finde alle acht Paare mit möglichst wenigen Zügen."
   },
-  "version": "3.1.2",
+  "version": "3.1.3",
   "author": "Lennard Pahl (FreeStation)",
   "entry": "index.html",
   "free": true,
@@ -29,8 +29,6 @@
   ],
   "controls": [
     "gamepad",
-    "keyboard",
-    "mouse",
     "touch"
   ],
   "achievements": [

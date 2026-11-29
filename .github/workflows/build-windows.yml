@@ -143,14 +143,17 @@ jobs:
           target_commitish: ${{ github.sha }}
           make_latest: true
           body: |
-            **FreeStation: the free game console.** Windows, Linux, macOS, or boot it as its own system (ISO).
+            **FreeStation: the free game console.** For Windows, Linux and macOS, or boot it as its own system. Works with a controller or the phone remote.
 
-            | System | Download |
-            |---|---|
-            | Windows | **FreeStation-Setup.exe** (download and run) |
-            | Linux | **FreeStation-…-linux-x86_64.AppImage** (make it executable, run it) or the **.deb** (Debian/Ubuntu: `sudo apt install ./FreeStation-….deb`) |
-            | macOS | **FreeStation-…-mac-arm64.dmg** (Apple chip) or **-x64.dmg** (Intel). Not signed: first start with right click → Open |
-            | Boot it (own system) | **FreeStation-OS-….iso**: write it to a USB stick (Rufus, balenaEtcher, `dd`) or open it in a VM, boot from it, FreeStation starts full screen. Nothing is installed; progress is kept with the sync code |
+            ### Which file do I need?
+            | I want to… | Download | Type |
+            |---|---|---|
+            | Install on **Windows** | **FreeStation-Setup.exe** | installer |
+            | Install on **Linux** | **FreeStation-…-linux-x86_64.AppImage** (make executable, run) or **.deb** (`sudo apt install ./FreeStation-….deb`) | app |
+            | Install on **macOS** | **FreeStation-…-mac-arm64.dmg** (Apple chip) or **-mac-x64.dmg** (Intel). Not signed: first start with right click, Open | app |
+            | **Boot** FreeStation as its own system | **FreeStation-BOOT-ISO-amd64.iso** | **boot file**: write it to a USB stick (Rufus, balenaEtcher, `dd`) or open it in a VM, then boot from it. Nothing is installed; keep progress with the sync code |
+
+            Only **FreeStation-BOOT-ISO-amd64.iso** is a boot file. All other files are normal installers or apps.
 
             FreeStation installs newer versions by itself. Every new game is checked by a virus scanner (Microsoft Defender on Windows). Scanners can be wrong: if Windows warns about the setup, see README → Antivirus.
           files: |

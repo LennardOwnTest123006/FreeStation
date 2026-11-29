@@ -31,6 +31,14 @@ mit kleinen Akzenten in Orange, Lila und Grün.
 
 Alle Dateien stehen im [neuesten Release](../../releases/latest): **Windows** (FreeStation-Setup.exe), **Linux** (.AppImage oder .deb), **macOS** (.dmg, nicht signiert: erster Start per Rechtsklick, Öffnen) und **FreeStation-OS-….iso** zum Starten von USB-Stick oder in einer virtuellen Maschine (FreeStation startet im Vollbild, es wird nichts installiert; Fortschritt per Cloud-Sync-Code sichern). Windows hat die meisten Funktionen (PC-Spiele-Erkennung, PS Remote Play); unter Linux und macOS laufen Spiele, Store, Online-Spiel und Sync.
 
+## Regeln für Spiele und Medien / Bedienung
+
+- **Bedienung:** FreeStation funktioniert mit **Controller** oder **Handy-Fernbedienung**, nicht mit Maus und Tastatur (die Bildschirmtastatur bedienst du mit dem Controller).
+- **Spiele:** gratis, **keine Werbung, keine Käufe mit echtem Geld**, Controller-Unterstützung Pflicht (`controls` muss `gamepad` enthalten).
+- **Medien:** die einzige Ausnahme: Dienste wie **YouTube** dürfen Werbung zeigen oder ein Premium-Abo anbieten, weil sie keine Spiele sind.
+- **PC-Spiele:** Es werden nur Spiele angezeigt (Steam, Epic, Roblox, Minecraft und andere), mit Suche. Sie starten als eigenes Programm; FreeStation kommt zurück, wenn du sie schließt.
+- **Mods:** Aussehen ändern (Hintergrundbild, Akzentfarbe) unter Einstellungen → Mods. Mods enthalten nur Daten, nie Programmcode.
+
 ## Starten
 
 ```bash

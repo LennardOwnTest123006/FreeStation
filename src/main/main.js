@@ -18,6 +18,7 @@ const media = require('./media');
 const system = require('./system');
 const pcscan = require('./pcscan');
 const requests = require('./requests');
+const modsLib = require('./mods');
 const remote = require('./remote');
 // Version dieses App-Pakets (nach einem Update die neue Version, nicht die installierte).
 const VERSION = require('../../package.json').version;
@@ -839,6 +840,20 @@ function setupIpc() {
   ipcMain.handle('fs:cs-now', async () => { const a = await cloudPull(); const b = await cloudPush(); return { ok: a.ok || b.ok, error: a.ok ? (b.ok || b.error === 'slow' ? null : b.error) : a.error, status: csStatus(), settings: forRenderer(readSettings()) }; });
   ipcMain.handle('fs:cs-logout', () => { const s = readSettings(); s.csync = null; writeSettings(s); clearTimeout(csTimer); return { ok: true }; });
   ipcMain.handle('fs:cs-delete', async () => { const s = readSettings(), c = csCreds(s); if (c) { try { await account.api('sync_del', { id: c.id, wtok: c.wtok }); } catch (e) { return { ok: false, error: e.code || e.message }; } } s.csync = null; writeSettings(s); return { ok: true }; });
+  // Mods: Aussehen anpassen (Hintergrundbild, Akzentfarbe). Nur Daten, kein Programmcode.
+  const modsDir = () => path.join(app.getPath('userData'), 'mods');
+  const modState = () => { const s = readSettings(), list = modsLib.list(modsDir()).map((m) => Object.assign({}, m, { bgUrl: m.background ? require('url').pathToFileURL(path.join(modsDir(), m.id, m.background)).href : null })); const active = list.find((m) => m.id === s.activeMod) || null; return { list, active: active ? active.id : null, activeMod: active }; };
+  ipcMain.handle('fs:mods', () => modState());
+  ipcMain.handle('fs:mod-set', (_e, id) => { const s = readSettings(); s.activeMod = typeof id === 'string' && modsLib.ID_RE.test(id) ? id : null; writeSettings(s); return modState(); });
+  ipcMain.handle('fs:mod-add-bg', async () => {
+    const pick = await dialog.showOpenDialog(win, { title: 'FreeStation', properties: ['openFile'], filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'] }] });
+    if (pick.canceled || !pick.filePaths[0]) return { canceled: true };
+    fs.mkdirSync(modsDir(), { recursive: true });
+    const r = modsLib.createBackground(modsDir(), pick.filePaths[0]); if (!r.ok) return r;
+    const s = readSettings(); s.activeMod = r.mod.id; writeSettings(s); return Object.assign({ ok: true }, modState());
+  });
+  ipcMain.handle('fs:mod-remove', (_e, id) => { if (typeof id === 'string' && modsLib.ID_RE.test(id)) { fs.rmSync(path.join(modsDir(), id), { recursive: true, force: true }); const s = readSettings(); if (s.activeMod === id) { s.activeMod = null; writeSettings(s); } } return modState(); });
+  ipcMain.handle('fs:mods-folder', () => { fs.mkdirSync(modsDir(), { recursive: true }); shell.openPath(modsDir()); return true; });
   ipcMain.handle('fs:ban-status', async () => { const s = readSettings(); if (s.ban || (s.appeal && s.appeal.status === 'pending')) { const r = await lbStatusCheck(); if (r) return r; } return { ban: s.ban, appeal: s.appeal }; });
   ipcMain.handle('fs:appeal-send', async (_e, text) => {
     const s = readSettings(); if (!/^[0-9a-f]{32}$/.test(s.deviceId || '')) return { ok: false, error: 'bad' };

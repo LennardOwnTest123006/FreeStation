@@ -5,7 +5,7 @@
     "en": "Drop sliding blocks into a perfect tower. Miss and the edge falls away. Land five perfect drops in a row to grow again.",
     "de": "Lass gleitende Blöcke zu einem perfekten Turm fallen. Daneben, und die Kante fällt ab. Fünf perfekte Treffer am Stück lassen ihn wieder wachsen."
   },
-  "version": "1.1.2",
+  "version": "1.1.3",
   "author": "Lennard Pahl (FreeStation)",
   "entry": "index.html",
   "free": true,
@@ -30,8 +30,6 @@
   ],
   "controls": [
     "gamepad",
-    "keyboard",
-    "mouse",
     "touch"
   ],
   "features": [
