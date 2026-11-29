@@ -1,0 +1,379 @@
+[
+ {
+  "id": "hextris",
+  "title": "Hextris",
+  "description": {
+   "de": "Drehe das Sechseck und fange fallende Balken. Stapele drei gleiche Farben, um sie aufzulösen.",
+   "en": "Rotate the hexagon and catch falling bars. Stack three of the same color to clear them."
+  },
+  "author": "Lennard Pahl (FreeStation)",
+  "version": "2.0.0",
+  "license": "CC-BY-NC-4.0",
+  "age_rating": 0,
+  "graphics": {
+   "api": "canvas2d",
+   "dimensions": "2d"
+  },
+  "tags": [
+   "puzzle",
+   "arcade"
+  ],
+  "languages": [
+   "all"
+  ],
+  "achievements": 3,
+  "package_path": "games/hextris/2.0.0/hextris-2.0.0.fsgame",
+  "package_sha256": "01090378a233de1abba1d103dfa9b0b1f474952ad2b572fcceaca1682370b6ad",
+  "package_size": 11532,
+  "icon_path": "games/hextris/2.0.0/icon.svg",
+  "banner_path": "games/hextris/2.0.0/banner.svg",
+  "logo_path": "games/hextris/2.0.0/logo.svg",
+  "downloads": 0,
+  "status": "approved",
+  "created_at": "2026-11-28T13:57:20.647061+00:00",
+  "updated_at": "2026-11-29T07:35:42.846+00:00",
+  "leaderboard_order": "desc",
+  "platforms": [
+   "desktop",
+   "mobile"
+  ],
+  "controls": [
+   "gamepad",
+   "keyboard",
+   "touch"
+  ],
+  "source_url": null,
+  "category": "game"
+ },
+ {
+  "id": "tile-2048",
+  "title": "2048",
+  "description": {
+   "de": "Schiebe die Kacheln und verbinde gleiche Zahlen, bis du 2048 erreichst. Extra für FreeStation gemacht.",
+   "en": "Slide the tiles and merge equal numbers until you reach 2048. Made for FreeStation."
+  },
+  "author": "Lennard Pahl (FreeStation)",
+  "version": "2.0.0",
+  "license": "CC-BY-NC-4.0",
+  "age_rating": 0,
+  "graphics": {
+   "api": "dom",
+   "dimensions": "2d"
+  },
+  "tags": [
+   "puzzle",
+   "numbers"
+  ],
+  "languages": [
+   "all"
+  ],
+  "achievements": 3,
+  "package_path": "games/tile-2048/2.0.0/tile-2048-2.0.0.fsgame",
+  "package_sha256": "97a6b27160737aefd2d630b19468fa142d28b71dbc378b7061420695fa596c4e",
+  "package_size": 12502,
+  "icon_path": "games/tile-2048/2.0.0/icon.svg",
+  "banner_path": "games/tile-2048/2.0.0/banner.svg",
+  "logo_path": "games/tile-2048/2.0.0/logo.svg",
+  "downloads": 0,
+  "status": "approved",
+  "created_at": "2026-11-28T13:57:56.158431+00:00",
+  "updated_at": "2026-11-29T07:35:34.882+00:00",
+  "leaderboard_order": "desc",
+  "platforms": [
+   "desktop",
+   "mobile"
+  ],
+  "controls": [
+   "gamepad",
+   "keyboard",
+   "touch"
+  ],
+  "source_url": null,
+  "category": "game"
+ },
+ {
+  "id": "hop-isle",
+  "title": "Hop Isle",
+  "description": {
+   "de": "Hüpf über eine schwebende Insel und färbe jedes Feld grün, bevor dich der orange Würfel erwischt.",
+   "en": "Hop across a floating isometric island and paint every tile green before the orange cube catches you."
+  },
+  "author": "Lennard Pahl (FreeStation)",
+  "version": "3.2.2",
+  "license": "CC-BY-NC-4.0",
+  "age_rating": 0,
+  "graphics": {
+   "api": "webgpu",
+   "dimensions": "2.5d"
+  },
+  "tags": [
+   "puzzle",
+   "arcade"
+  ],
+  "languages": [
+   "all"
+  ],
+  "achievements": 3,
+  "package_path": "games/hop-isle/3.2.2/hop-isle-3.2.2.fsgame",
+  "package_sha256": "805d735121d86a951d9151cdadbca69403aecccce4e46092f0ce12baeaaee6c3",
+  "package_size": 20791,
+  "icon_path": "games/hop-isle/3.2.2/icon.svg",
+  "banner_path": "games/hop-isle/3.2.2/banner.svg",
+  "logo_path": "games/hop-isle/3.2.2/logo.svg",
+  "downloads": 0,
+  "status": "approved",
+  "created_at": "2026-11-28T10:18:04.219266+00:00",
+  "updated_at": "2026-11-28T16:36:07.484+00:00",
+  "leaderboard_order": "desc",
+  "platforms": [
+   "desktop",
+   "mobile"
+  ],
+  "controls": [
+   "gamepad",
+   "keyboard",
+   "mouse",
+   "touch"
+  ],
+  "source_url": null,
+  "category": "game"
+ },
+ {
+  "id": "prism-stack",
+  "title": "Prism Stack",
+  "description": {
+   "de": "Lass gleitende Blöcke zu einem perfekten Turm fallen. Daneben, und die Kante fällt ab. Fünf perfekte Treffer am Stück lassen ihn wieder wachsen.",
+   "en": "Drop sliding blocks into a perfect tower. Miss and the edge falls away. Land five perfect drops in a row to grow again."
+  },
+  "author": "Lennard Pahl (FreeStation)",
+  "version": "1.1.2",
+  "license": "CC-BY-NC-4.0",
+  "age_rating": 0,
+  "graphics": {
+   "api": "webgpu",
+   "dimensions": "3d"
+  },
+  "tags": [
+   "arcade",
+   "3d"
+  ],
+  "languages": [
+   "en",
+   "de"
+  ],
+  "achievements": 3,
+  "package_path": "games/prism-stack/1.1.2/prism-stack-1.1.2.fsgame",
+  "package_sha256": "c679a240a3f3578a78b07547cc5358b1b55f88ccb908fe223e7ba361848bd30b",
+  "package_size": 19681,
+  "icon_path": "games/prism-stack/1.1.2/icon.svg",
+  "banner_path": "games/prism-stack/1.1.2/banner.svg",
+  "logo_path": "games/prism-stack/1.1.2/logo.svg",
+  "downloads": 0,
+  "status": "approved",
+  "created_at": "2026-11-28T10:18:04.219266+00:00",
+  "updated_at": "2026-11-28T16:36:01.163+00:00",
+  "leaderboard_order": "desc",
+  "platforms": [
+   "desktop",
+   "mobile"
+  ],
+  "controls": [
+   "gamepad",
+   "keyboard",
+   "mouse",
+   "touch"
+  ],
+  "source_url": null,
+  "category": "game"
+ },
+ {
+  "id": "pair-pop",
+  "title": "Pair Pop",
+  "description": {
+   "de": "Dreh die Karten um und finde alle acht Paare mit möglichst wenigen Zügen.",
+   "en": "Flip the cards and find all eight pairs in as few moves as you can."
+  },
+  "author": "Lennard Pahl (FreeStation)",
+  "version": "3.1.2",
+  "license": "CC-BY-NC-4.0",
+  "age_rating": 0,
+  "graphics": {
+   "api": "webgpu",
+   "dimensions": "2d"
+  },
+  "tags": [
+   "puzzle",
+   "memory"
+  ],
+  "languages": [
+   "all"
+  ],
+  "achievements": 3,
+  "package_path": "games/pair-pop/3.1.2/pair-pop-3.1.2.fsgame",
+  "package_sha256": "06b0fb5a396c0f2eb43afd225393e5f771ab0331a789b93dd75bb0cecf82d236",
+  "package_size": 18454,
+  "icon_path": "games/pair-pop/3.1.2/icon.svg",
+  "banner_path": "games/pair-pop/3.1.2/banner.svg",
+  "logo_path": "games/pair-pop/3.1.2/logo.svg",
+  "downloads": 0,
+  "status": "approved",
+  "created_at": "2026-11-28T10:18:04.219266+00:00",
+  "updated_at": "2026-11-28T16:35:55.796+00:00",
+  "leaderboard_order": "asc",
+  "platforms": [
+   "desktop",
+   "mobile"
+  ],
+  "controls": [
+   "gamepad",
+   "keyboard",
+   "mouse",
+   "touch"
+  ],
+  "source_url": null,
+  "category": "game"
+ },
+ {
+  "id": "orbit-breaker",
+  "title": "Orbit Breaker",
+  "description": {
+   "de": "Lenke die Kugel, zerschlage jeden Stein, jage den Multiball. Jedes Level wird schneller.",
+   "en": "Bounce the orb, smash every brick, chase the multiball. Gets faster every level."
+  },
+  "author": "Lennard Pahl (FreeStation)",
+  "version": "3.1.2",
+  "license": "CC-BY-NC-4.0",
+  "age_rating": 0,
+  "graphics": {
+   "api": "webgpu",
+   "dimensions": "2d"
+  },
+  "tags": [
+   "arcade",
+   "breakout"
+  ],
+  "languages": [
+   "all"
+  ],
+  "achievements": 3,
+  "package_path": "games/orbit-breaker/3.1.2/orbit-breaker-3.1.2.fsgame",
+  "package_sha256": "b7b4076f0fe1993e20e0b07e72cc001f5acccf0516d4f022f02c2b5f65d54d50",
+  "package_size": 19541,
+  "icon_path": "games/orbit-breaker/3.1.2/icon.svg",
+  "banner_path": "games/orbit-breaker/3.1.2/banner.svg",
+  "logo_path": "games/orbit-breaker/3.1.2/logo.svg",
+  "downloads": 0,
+  "status": "approved",
+  "created_at": "2026-11-28T10:18:04.219266+00:00",
+  "updated_at": "2026-11-28T16:35:49.813+00:00",
+  "leaderboard_order": "desc",
+  "platforms": [
+   "desktop",
+   "mobile"
+  ],
+  "controls": [
+   "gamepad",
+   "keyboard",
+   "mouse",
+   "touch"
+  ],
+  "source_url": null,
+  "category": "game"
+ },
+ {
+  "id": "neon-snake",
+  "title": "Neon Snake",
+  "description": {
+   "de": "Sammle die leuchtenden Kugeln, werde länger und triff nie die Wand. Arcade pur in Neongrün.",
+   "en": "Eat the glowing orbs, grow longer, never hit the wall. Pure arcade in neon green."
+  },
+  "author": "Lennard Pahl (FreeStation)",
+  "version": "3.1.2",
+  "license": "CC-BY-NC-4.0",
+  "age_rating": 0,
+  "graphics": {
+   "api": "webgpu",
+   "dimensions": "2d"
+  },
+  "tags": [
+   "arcade",
+   "classic"
+  ],
+  "languages": [
+   "all"
+  ],
+  "achievements": 3,
+  "package_path": "games/neon-snake/3.1.2/neon-snake-3.1.2.fsgame",
+  "package_sha256": "c86de4f02f9e06fa121697bf5164883a0b2cdb8624aab96726b55d60ffc74149",
+  "package_size": 19362,
+  "icon_path": "games/neon-snake/3.1.2/icon.svg",
+  "banner_path": "games/neon-snake/3.1.2/banner.svg",
+  "logo_path": "games/neon-snake/3.1.2/logo.svg",
+  "downloads": 0,
+  "status": "approved",
+  "created_at": "2026-11-28T10:18:04.219266+00:00",
+  "updated_at": "2026-11-28T16:35:42.267+00:00",
+  "leaderboard_order": "desc",
+  "platforms": [
+   "desktop",
+   "mobile"
+  ],
+  "controls": [
+   "gamepad",
+   "keyboard",
+   "mouse"
+  ],
+  "source_url": null,
+  "category": "game"
+ },
+ {
+  "id": "vektor-run",
+  "title": "Vektor Run",
+  "description": {
+   "de": "Ein 3D-Runner mit Vollgas. Wechsle die Spur, spring über Balken, sammle grüne Würfel.",
+   "en": "A 3D runner at full speed. Switch lanes, jump the bars, grab the green cubes."
+  },
+  "author": "Lennard Pahl (FreeStation)",
+  "version": "3.1.2",
+  "license": "CC-BY-NC-4.0",
+  "age_rating": 6,
+  "graphics": {
+   "api": "webgpu",
+   "dimensions": "3d"
+  },
+  "tags": [
+   "action",
+   "runner"
+  ],
+  "languages": [
+   "en",
+   "de",
+   "ja",
+   "es"
+  ],
+  "achievements": 3,
+  "package_path": "games/vektor-run/3.1.2/vektor-run-3.1.2.fsgame",
+  "package_sha256": "2e1edbcfa93c54ace8a9544e09a74c381a8b0d0103e9cfc218103a3da735c6d2",
+  "package_size": 20287,
+  "icon_path": "games/vektor-run/3.1.2/icon.svg",
+  "banner_path": "games/vektor-run/3.1.2/banner.svg",
+  "logo_path": "games/vektor-run/3.1.2/logo.svg",
+  "downloads": 0,
+  "status": "approved",
+  "created_at": "2026-11-28T10:18:04.219266+00:00",
+  "updated_at": "2026-11-28T16:35:35.756+00:00",
+  "leaderboard_order": "desc",
+  "platforms": [
+   "desktop",
+   "mobile"
+  ],
+  "controls": [
+   "gamepad",
+   "keyboard",
+   "mouse",
+   "touch"
+  ],
+  "source_url": null,
+  "category": "game"
+ }
+]

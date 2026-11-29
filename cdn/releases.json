@@ -1,0 +1,28 @@
+[
+ {
+  "version": "1.0.1",
+  "asar_path": "releases/1.0.1/app.asar",
+  "sha256": "2e18ef8f2d5311454a13cb957af28a1f8674c42c835ed690e16ac4868197b252",
+  "size": 1077369,
+  "signature": "DdlEj9vixa827pxfa6r2sJxinJrDXHJq59WI3J2hLNcB4cSAq4OjASxcYMie6scP11UXABTpI5zwCX0KRFzXAw==",
+  "notes": {
+   "de": "Store reconnects automatically if the server is waking up. New 2048 and Hextris.",
+   "en": "Store reconnects automatically if the server is waking up. New 2048 and Hextris."
+  },
+  "published": true,
+  "created_at": "2026-11-29T07:41:34.597037+00:00"
+ },
+ {
+  "version": "1.0.0",
+  "asar_path": "releases/1.0.0/app.asar",
+  "sha256": "c6983c0659100763c5322604a71992b20aa98afb111f017318bbf5f1f97f2c2a",
+  "size": 1077356,
+  "signature": "n9jX8cY6xlLTHfYjC8qShMlsFnbX0FVcBPntLiNxhHIthYKuXVQsYlOc02HgDsY6OAA6/v/KXXmcC4OyT7oRBQ==",
+  "notes": {
+   "de": "1.0.0: dark mode for websites by default, browser with controller, YouTube like a game, PC games, TV setup guide, phone remote, account library, recovery code",
+   "en": "1.0.0: dark mode for websites by default, browser with controller, YouTube like a game, PC games, TV setup guide, phone remote, account library, recovery code"
+  },
+  "published": true,
+  "created_at": "2026-11-28T19:39:53.679482+00:00"
+ }
+]

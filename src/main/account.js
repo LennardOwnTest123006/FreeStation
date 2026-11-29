@@ -7,9 +7,35 @@ const { net } = require('electron');
 const cfg = require('../shared/store-config');
 
 const FN = cfg.url + '/functions/v1/fs-api';
-async function api(action, payload) {
-  const r = await net.fetch(FN, { method: 'POST', headers: { apikey: cfg.anonKey, Authorization: 'Bearer ' + cfg.anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ action }, payload || {})) });
+const HDR = { apikey: cfg.anonKey, Authorization: 'Bearer ' + cfg.anonKey, 'Content-Type': 'application/json' };
+// Häufige Aufrufe laufen als Datenbank-Funktionen (REST/RPC): im kostenlosen Tarif nicht begrenzt, schnell und ohne Server-Funktion.
+// Anmelden, Registrieren, Passwort und Upload bleiben in der Server-Funktion (selten, braucht Geheimnisse).
+const RPC = {
+  presence: ['fs_presence', (p) => ({ p_token: p.token, p_game: p.game_id || null })],
+  offline: ['fs_offline', (p) => ({ p_token: p.token })],
+  saves_get: ['fs_saves_get', (p) => ({ p_token: p.token })],
+  saves_put: ['fs_saves_put', (p) => ({ p_token: p.token, p_saves: p.saves || [] })],
+  library_get: ['fs_library_get', (p) => ({ p_token: p.token })],
+  library_put: ['fs_library_put', (p) => ({ p_token: p.token, p_games: p.games || [] })],
+  score_submit: ['fs_score_submit', (p) => ({ p_token: p.token, p_game: p.game_id, p_score: p.score })],
+  scores_top: ['fs_scores_top', (p) => ({ p_game: p.game_id, p_token: p.token || null })],
+};
+async function call(url, body) {
+  const r = await net.fetch(url, { method: 'POST', headers: HDR, body: JSON.stringify(body) });
   let j = {}; try { j = await r.json(); } catch (e) { /* keine Antwort */ }
+  return { r, j };
+}
+async function api(action, payload) {
+  payload = payload || {};
+  let res = null;
+  if (RPC[action]) {
+    const [fn, map] = RPC[action];
+    res = await call(cfg.url + '/rest/v1/rpc/' + fn, map(payload));
+    // Funktion fehlt oder Server-Fehler (z. B. alter Stand): Ersatzweg über die Server-Funktion
+    if (res.r.status === 404 || res.r.status >= 500 || (res.j && res.j.code === 'PGRST202')) res = null;
+  }
+  if (!res) res = await call(FN, Object.assign({ action }, payload));
+  const { r, j } = res;
   if (!j.ok) { const err = new Error(j.error || ('HTTP ' + r.status)); err.code = j.error || 'network'; throw err; }
   return j;
 }

@@ -15,6 +15,17 @@ const { validateGame } = require('../shared/validate-game');
 const HEADERS = { apikey: cfg.anonKey, Authorization: 'Bearer ' + cfg.anonKey };
 const publicUrl = (p) => `${cfg.url}/storage/v1/object/public/${cfg.bucket}/${p.split('/').map(encodeURIComponent).join('/')}`;
 
+const CDN = cfg.cdn || [];
+const encPath = (p) => p.split('/').map(encodeURIComponent).join('/');
+/** Alle Adressen für eine Datei im Store: zuerst die kostenlosen CDNs, zuletzt der Store-Server. */
+const urlsFor = (p) => CDN.map((b) => b + '/' + encPath(p)).concat(publicUrl(p));
+/** Kleine JSON-Datei (Katalog, Updates) von den CDNs holen; null, wenn keins antwortet. */
+async function cdnJson(name) {
+  for (const b of CDN) {
+    try { const r = await net.fetch(b + '/' + name, { signal: AbortSignal.timeout(8000) }); if (r.ok) { const j = await r.json(); if (Array.isArray(j)) return j; } } catch (e) { /* nächstes CDN */ }
+  }
+  return null;
+}
 async function getJson(query) {
   const r = await net.fetch(cfg.url + '/rest/v1/' + query, { headers: HEADERS });
   if (!r.ok) throw new Error('Store antwortet nicht (HTTP ' + r.status + ')');
@@ -38,28 +49,39 @@ async function fetchVerified(url, size, sha256, onProgress) {
   return buf;
 }
 
-function rowToGame(r) {
+function rowToGame(r, viaCdn) {
+  const pu = viaCdn && CDN.length ? (p) => CDN[0] + '/' + encPath(p) : publicUrl;
   return {
     id: r.id, title: r.title, description: r.description, author: r.author, version: r.version, license: r.license,
     ageRating: r.age_rating, graphics: r.graphics, tags: r.tags || [], languages: r.languages || [], achievements: r.achievements,
     size: Number(r.package_size), downloads: Number(r.downloads), updatedAt: r.updated_at,
     platforms: r.platforms || ['desktop'], category: r.category === 'media' ? 'media' : 'game', controls: r.controls || [], sourceUrl: r.source_url || null,
-    icon: r.icon_path ? publicUrl(r.icon_path) : null, banner: r.banner_path ? publicUrl(r.banner_path) : null, logo: r.logo_path ? publicUrl(r.logo_path) : null,
+    icon: r.icon_path ? pu(r.icon_path) : null, banner: r.banner_path ? pu(r.banner_path) : null, logo: r.logo_path ? pu(r.logo_path) : null,
   };
 }
 
+/** Probiert mehrere Adressen nacheinander; die Prüfsumme gilt für jede, ein verändertes Paket wird also nie genommen. */
+async function fetchVerifiedAny(urls, size, sha256, onProgress) {
+  let last = null;
+  for (const u of urls) { try { return await fetchVerified(u, size, sha256, onProgress); } catch (e) { last = e; } }
+  throw last || new Error('Download fehlgeschlagen');
+}
+
 async function catalog() {
+  const cdn = await cdnJson('catalog.json');
+  if (cdn && cdn.length) return cdn.filter((r) => r.status === 'approved' || !r.status).map((r) => rowToGame(r, true));
   const rows = await getJson('fs_games?select=*&status=eq.approved&order=updated_at.desc');
-  return rows.map(rowToGame);
+  return rows.map((r) => rowToGame(r, false));
 }
 
 /** Lädt ein Spiel, prüft es und installiert es nach gamesDir/<id>. Ersetzt eine ältere Version. */
 async function install(id, gamesDir, tmpRoot, onProgress, opts) {
   opts = opts || {};
-  const rows = await getJson('fs_games?select=*&status=eq.approved&id=eq.' + encodeURIComponent(id));
-  const row = rows[0];
+  const cdn = await cdnJson('catalog.json');
+  let row = cdn ? cdn.find((r) => r.id === id && (r.status === 'approved' || !r.status)) : null;
+  if (!row) { const rows = await getJson('fs_games?select=*&status=eq.approved&id=eq.' + encodeURIComponent(id)); row = rows[0]; }
   if (!row) throw new Error('Spiel ist nicht im Store');
-  const buf = await fetchVerified(publicUrl(row.package_path), Number(row.package_size), row.package_sha256, onProgress);
+  const buf = await fetchVerifiedAny(urlsFor(row.package_path), Number(row.package_size), row.package_sha256, onProgress);
   fs.mkdirSync(tmpRoot, { recursive: true });
   const tmp = fs.mkdtempSync(path.join(tmpRoot, id + '-'));
   try {
@@ -84,4 +106,4 @@ async function install(id, gamesDir, tmpRoot, onProgress, opts) {
   return row.version;
 }
 
-module.exports = { catalog, install, fetchVerified, getJson, publicUrl };
+module.exports = { catalog, install, fetchVerified, fetchVerifiedAny, getJson, publicUrl, urlsFor, cdnJson };

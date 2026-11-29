@@ -13,7 +13,9 @@ const store = require('./store');
 const { signedMessage, verifySignature } = require('./updater-sign');
 
 async function latest() {
-  const rows = await store.getJson('fs_releases?select=*&published=eq.true&order=created_at.desc&limit=20');
+  let rows = await store.cdnJson('releases.json');
+  if (!rows || !rows.length) rows = await store.getJson('fs_releases?select=*&published=eq.true&order=created_at.desc&limit=20');
+  rows = rows.filter((r) => r.published !== false);
   return rows.sort((a, b) => semver.cmp(b.version, a.version))[0] || null;
 }
 
@@ -28,7 +30,7 @@ async function download(current, updatesDir, onProgress) {
   const rel = await latest();
   if (!rel || !semver.gt(rel.version, current)) return { ok: false, error: 'none' };
   if (!verifySignature(rel.version, rel.sha256, rel.signature)) return { ok: false, error: 'signature' };
-  const buf = await store.fetchVerified(store.publicUrl(rel.asar_path), Number(rel.size), rel.sha256, onProgress);
+  const buf = await store.fetchVerifiedAny(store.urlsFor(rel.asar_path), Number(rel.size), rel.sha256, onProgress);
   ofs.mkdirSync(updatesDir, { recursive: true });
   const file = 'app-' + rel.version + '.asar', tmp = path.join(updatesDir, file + '.download');
   ofs.writeFileSync(tmp, buf); ofs.renameSync(tmp, path.join(updatesDir, file));

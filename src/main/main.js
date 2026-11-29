@@ -68,7 +68,10 @@ async function sync(pull) {
   if (!s.account || s.cloud === false) return;
   try {
     if (pull) { const r = await account.api('saves_get', { token: s.account.token }); account.mergeIntoLocal(s, r.saves); }
-    await account.api('saves_put', { token: s.account.token, saves: account.collectLocal(s) });
+    // Nur Geändertes hochladen (spart Datenverkehr); beim Anmelden/Start (pull) alles abgleichen.
+    const all = account.collectLocal(s), since = s.lastSync ? new Date(s.lastSync).getTime() - 60000 : 0;
+    const list = pull || !since ? all : all.filter((x) => new Date(x.updated_at).getTime() >= since);
+    if (list.length || pull) await account.api('saves_put', { token: s.account.token, saves: list });
     s.lastSync = new Date().toISOString(); syncError = null; writeSettings(s);
     if (pull && win && !win.isDestroyed()) win.webContents.send('fs:synced', { settings: forRenderer(s) });
   } catch (e) {
@@ -114,10 +117,10 @@ function submitScore(id, score) {
   if (!s.account || s.online === false || gameOpt(s, id, 'online') === false) return;
   account.api('score_submit', { token: s.account.token, game_id: id, score }).catch(() => {});
 }
-/** Online-Status: alle 60 Sekunden "ich bin da" (und welches Spiel), nur wenn Online an ist. */
+/** Online-Status: alle 5 Minuten "ich bin da" (und welches Spiel), nur wenn Online an ist. */
 let hbTimer = null;
 async function heartbeat() {
-  clearTimeout(hbTimer); hbTimer = setTimeout(heartbeat, 60000);
+  clearTimeout(hbTimer); hbTimer = setTimeout(heartbeat, 300000);
   const s = readSettings();
   if (!s.account || s.online === false) { lastPresence = null; return; }
   const game = currentGame && gameOpt(s, currentGame, 'online') !== false ? currentGame : null;
@@ -300,7 +303,7 @@ function createWindow() {
     },
   });
   Menu.setApplicationMenu(null);
-  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); startupUpdate(); setTimeout(autoUpdate, 30000); setTimeout(() => { sync(true); heartbeat(); }, 2500); setTimeout(() => manageGames(true), 5000); setInterval(() => manageGames(false), 30 * 60000); setInterval(() => sync(false), 5 * 60000); });
+  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); startupUpdate(); setTimeout(autoUpdate, 30000); setTimeout(() => { sync(true); heartbeat(); }, 2500); setTimeout(() => manageGames(true), 5000); setInterval(() => manageGames(false), 6 * 3600000); setInterval(() => sync(false), 20 * 60000); });
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));

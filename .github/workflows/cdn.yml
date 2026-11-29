@@ -1,0 +1,46 @@
+name: Store-Spiegel (CDN)
+
+# Hält den Ordner cdn/ aktuell (Katalog, Spiele, Bilder, Updates aus dem Store-Server) und leert den Cache von jsDelivr,
+# damit neue Spiele und Updates sofort bei allen Spielern ankommen. Läuft alle 3 Stunden, bei Änderungen an cdn/ und von Hand.
+on:
+  schedule:
+    - cron: '41 */3 * * *'
+  push:
+    paths: ['cdn/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cdn-mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Store spiegeln
+        run: node tools/cdn-sync.js
+      - name: Änderungen speichern
+        run: |
+          if [ -n "$(git status --porcelain cdn)" ]; then
+            git config user.name "FreeStation CDN"
+            git config user.email "cdn@users.noreply.github.com"
+            git add cdn
+            git commit -m "CDN: Store-Stand aktualisiert"
+            git pull --rebase -q || true
+            git push
+          else
+            echo "Keine Änderungen"
+          fi
+      - name: jsDelivr-Cache leeren
+        run: |
+          ref="${GITHUB_REF_NAME}"
+          for f in catalog.json releases.json; do
+            curl -s -m 30 "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${ref}/cdn/${f}" | head -c 200; echo
+          done
