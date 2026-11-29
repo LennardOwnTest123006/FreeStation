@@ -59,7 +59,6 @@ FreeStation is built with free and open-source software. Thank you!
 | Software | Use | License |
 |---|---|---|
 | [Electron](https://www.electronjs.org/) / Chromium / Node.js | App runtime | MIT / BSD-3-Clause and others |
-| [chiaki-ng](https://github.com/chiaki-ng/chiaki-ng) | PS4/PS5 Remote Play, shipped unchanged as a separate program | AGPL-3.0-only with OpenSSL exception (source: github.com/chiaki-ng/chiaki-ng, also offered on request) |
 | [Moonlight](https://github.com/moonlight-stream/moonlight-qt) | PC game streaming client, shipped unchanged as a separate program | GPL-3.0 (source: github.com/moonlight-stream/moonlight-qt) |
 | [NSIS](https://nsis.sourceforge.io/) | Windows setup | zlib |
 | [resedit](https://github.com/jet2jet/resedit-js) | Setup icon and version info | MIT |

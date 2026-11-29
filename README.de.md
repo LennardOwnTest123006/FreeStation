@@ -23,7 +23,7 @@ mit kleinen Akzenten in Orange, Lila und Grün.
   **Cloud-Speicher** automatisch, **Ranglisten**, **wer ist online**. Pro Spiel: Vibration, Online, Auto-Speichern an/aus.
 - **Store (Supabase)** mit Filtern (Handy, nur PC, Touch, Controller, Tastatur & Maus). Siehe [docs/STORE.md](docs/STORE.md).
 - **Updates:** FreeStation aktualisiert sich selbst (signiert, mit automatischem Zurückfallen). Siehe [docs/RELEASE.md](docs/RELEASE.md).
-- **Medien:** nur noch **YouTube** (TV-Oberfläche, mit Controller). **chiaki-ng** (PS4/PS5 Remote Play) wird mit dem Windows-Setup mitgeliefert.
+- **Medien:** nur noch **YouTube** (TV-Oberfläche, mit Controller).
 - **44 Sprachen** plus System-Standard, Englisch als Rückfall. **WebGPU**-Grafik für 2D, 2.5D und 3D.
 - **Konsolen-Modus:** mit Windows starten, Anleitung für Shell Launcher / Kiosk in [docs/OS.md](docs/OS.md).
 - **Impressum, Datenschutz, Danksagungen:** in der App unter Einstellungen → Über und in [LEGAL.md](LEGAL.md).
@@ -102,17 +102,10 @@ Das **Schnellmenü** pausiert das laufende Spiel (Fortsetzen, Spiel beenden, Ton
 - Spiele **können** sich selbst übersetzen: `locales/<sprache>.json` im Spiele-Ordner. FreeStation wählt automatisch die
   Datei zur eingestellten Sprache und zeigt in der Spiel-Info „Vom Spiel übersetzt“ oder „Nutzt FreeStation-Texte“.
 
-## chiaki-ng (Remote Play)
-
-chiaki-ng ist ein eigenes, freies Programm unter der AGPL-3.0. FreeStation enthält **keinen Code** daraus. Es sucht das
-installierte Programm (`C:\Program Files\chiaki-ng\chiaki.exe`, Flatpak unter Linux) oder du wählst es unter
-**Medien → Programm wählen**. Dann startet FreeStation es wie ein Startmenü und kommt nach dem Beenden zurück.
-Remote Play braucht eine eigene PS4 oder PS5.
-
 ## Aufbau
 
 ```
-src/main/        Electron-Hauptprozess (Vollbild, Grafik-Schalter, Spiele-Sandbox, Prüfung, chiaki-ng-Start)
+src/main/        Electron-Hauptprozess (Vollbild, Grafik-Schalter, Spiele-Sandbox, Prüfung)
 src/renderer/    Oberfläche (Startbildschirm, Bibliothek, Einstellungen, Schnellmenü, Einführung)
 src/shared/      Spiele-Prüfung und Übersetzungen
 games/           5 mitgelieferte Gratis-Spiele (2D: Neon Snake, Orbit Breaker, Pair Pop · 2.5D: Hop Isle · 3D: Vektor Run)
@@ -125,7 +118,7 @@ tools/           fs-publish.js (prüfen, packen, hochladen, freigeben), release.
 
 - Getestet unter Linux mit Xvfb und WebGPU über SwiftShader (Software-Vulkan): Start, Einführung, Startbildschirm, alle 5 Spiele,
   Schnellmenü mit Pause, Esc-Halten zum Verlassen, Bibliothek, Einstellungen, Arabisch (rechts nach links), Hinzufügen und Ablehnen von Spielen.
-- **Nicht getestet:** der echte Windows-Installer, ein echter Controller, echte Grafikkarten, chiaki-ng auf einem PC mit PlayStation.
+- **Nicht getestet:** der echte Windows-Installer, ein echter Controller, echte Grafikkarten.
 - Die Übersetzungen stammen von einer KI und sollten von Muttersprachlern geprüft werden.
 - Aussehen und Aufbau orientieren sich an Konsolen-Oberflächen. Es werden keine Logos, Symbole, Schriften oder Bilder von Sony oder Microsoft verwendet.
   Vor einer Veröffentlichung den Namen „FreeStation“ auf Markenkonflikte prüfen.

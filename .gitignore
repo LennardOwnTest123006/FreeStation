@@ -8,9 +8,6 @@ dist-games/
 *.pem
 !build/*.pub.pem
 
-# chiaki-ng wird im CI heruntergeladen (nur die README bleibt im Repo)
-vendor/chiaki-ng/*
-!vendor/chiaki-ng/README.txt
 
 
 # Android-Schlüssel: niemals einchecken

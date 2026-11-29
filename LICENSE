@@ -9,7 +9,7 @@ Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0).
   You may NOT: use it for commercial purposes, which means selling it or using it to make money
               (also no ads, paid access, paid hosting of it, or selling games or services that contain it).
 
-Third-party software keeps its own license (see LEGAL.md): Electron (MIT), chiaki-ng (AGPL-3.0), 2048 (MIT), javascript-tetris (MIT),
+Third-party software keeps its own license (see LEGAL.md): Electron (MIT), Moonlight (GPL-3.0), 2048 (MIT), javascript-tetris (MIT),
 Hextris (GPL-3.0) and others. Those licenses apply to those parts; this license does not change them.
 
 Note: CC BY-NC is a "source-available, non-commercial" license. It is not an OSI "open source" license, because it forbids commercial use.

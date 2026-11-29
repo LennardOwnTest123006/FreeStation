@@ -1,7 +1,7 @@
 {
   "name": "freestation",
   "productName": "FreeStation",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "FreeStation: die Gratis-Spielekonsole als Windows-App. Nur kostenlose Spiele, alle Sprachen, Vollbild.",
   "main": "src/boot.js",
   "author": {
@@ -69,13 +69,6 @@
       "buildResources": "build"
     },
     "extraResources": [
-      {
-        "from": "vendor/chiaki-ng",
-        "to": "chiaki-ng",
-        "filter": [
-          "**/*"
-        ]
-      },
       {
         "from": "vendor/moonlight",
         "to": "moonlight",

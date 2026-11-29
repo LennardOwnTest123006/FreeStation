@@ -44,7 +44,7 @@ FreeStation installs the newest version by itself and keeps itself up to date. W
 - **Account without email** (username, name, password) with a **one-time recovery code** for "forgot password",
   **automatic cloud saves**, leaderboards and who is online.
 - **Store** with downloads, updates and filters (mobile, PC only, touch, controller, keyboard & mouse).
-- **YouTube** (TV interface, controller-friendly). **chiaki-ng** (PS4/PS5 Remote Play) is shipped with the Windows setup.
+- **YouTube** (TV interface, controller-friendly).
 - **44 languages**, system language by default, English as fallback.
 - **Self-updates** (signed, automatic rollback), **WebGPU** graphics for 2D, 2.5D and 3D.
   (portrait, keyboard + touchpad in the lower half).

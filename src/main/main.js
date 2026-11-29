@@ -33,10 +33,9 @@ if (process.env.FS_USER_DATA) app.setPath('userData', process.env.FS_USER_DATA);
 const BUNDLED_DIR = path.join(__dirname, '..', '..', 'games');
 const userGamesDir = () => path.join(app.getPath('userData'), 'games');
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
-const CHIAKI_URL = 'https://github.com/chiaki-ng/chiaki-ng';
 
 /* ---------- Einstellungen ---------- */
-const DEFAULTS = { lang: 'system', sound: true, fullscreen: true, renderer: 'auto', highPerf: true, tutorialDone: false, chiakiPath: '',
+const DEFAULTS = { lang: 'system', sound: true, fullscreen: true, renderer: 'auto', highPerf: true, tutorialDone: false,
   vibration: true, vibStrength: 'medium', uiHaptics: true, clock: 'system', autoUpdate: true, saves: {}, achievements: {}, stats: {},
   account: null, profile: { name: '' }, localScores: {}, deviceId: null, ban: null, appeal: null, lbShare: true, lbSent: {}, lbCache: {}, lbLastUpload: 0, cloud: false, online: true, gameOpts: {}, saveTimes: {}, lastSync: null,
   volume: 0.8, audioOut: 'auto', tvMode: false, overscan: 0, inputMode: 'auto', oskLayout: 'auto', autostart: false, defenderScan: true, pcGames: [], remoteOn: false, webDark: 'dark' };
@@ -497,34 +496,8 @@ function publicGame(id, g) {
 }
 const gameList = () => [...games].map(([id, g]) => publicGame(id, g));
 
-/* ---------- Apps: chiaki-ng (Remote Play) ----------
- * chiaki-ng ist ein eigenes, freies Programm (AGPL-3.0). Der Windows-Installer liefert das unveränderte
- * Original-Programm mit (eigener Ordner resources/chiaki-ng, mit Lizenz und Link zum Quellcode).
- * FreeStation startet es als eigenes Programm; es wird kein chiaki-ng-Code in FreeStation eingebaut. */
-function chiakiCandidates() {
-  const s = readSettings();
-  const list = [];
-  if (s.chiakiPath) list.push({ cmd: s.chiakiPath, args: [] });
-  // Mit FreeStation mitgeliefert (resources/chiaki-ng), siehe Danksagungen.
-  if (process.resourcesPath) list.push({ cmd: path.join(process.resourcesPath, 'chiaki-ng', process.platform === 'win32' ? 'chiaki.exe' : 'chiaki'), args: [], bundled: true });
-  if (process.platform === 'win32') {
-    for (const base of [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs')]) {
-      if (base) list.push({ cmd: path.join(base, 'chiaki-ng', 'chiaki.exe'), args: [] });
-    }
-  } else if (process.platform === 'darwin') {
-    list.push({ cmd: '/Applications/chiaki-ng.app/Contents/MacOS/chiaki', args: [] });
-  } else {
-    list.push({ cmd: '/usr/bin/chiaki', args: [] }, { cmd: '/usr/local/bin/chiaki', args: [] });
-    const flat = ['/var/lib/flatpak/app/io.github.streetpea.Chiaki4deck', path.join(app.getPath('home'), '.local/share/flatpak/app/io.github.streetpea.Chiaki4deck')];
-    if (flat.some((p) => fs.existsSync(p))) list.push({ cmd: '/usr/bin/flatpak', args: ['run', 'io.github.streetpea.Chiaki4deck'], marker: true });
-  }
-  return list;
-}
-function findChiaki() { return chiakiCandidates().find((c) => c.marker || fs.existsSync(c.cmd)) || null; }
-function appList() {
-  const c = findChiaki();
-  return [{ id: 'chiaki-ng', name: 'chiaki-ng', installed: !!c, path: c ? c.cmd : '', website: CHIAKI_URL, license: 'AGPL-3.0' }];
-}
+/* Zusätzliche Programme gibt es nicht mehr (chiaki-ng wurde entfernt). Die Liste bleibt leer, damit die Oberfläche einfach bleibt. */
+function appList() { return []; }
 
 /* ---------- Berechtigungen: immer nachfragen (Dialog in FreeStation, mit Controller bedienbar) ---------- */
 let askSeq = 0; const askWaiting = new Map();
@@ -1040,30 +1013,6 @@ function setupIpc() {
   });
 
   ipcMain.handle('fs:apps', () => appList());
-  ipcMain.handle('fs:locate-app', async () => {
-    const filters = process.platform === 'win32' ? [{ name: 'chiaki-ng', extensions: ['exe'] }] : [];
-    const pick = await dialog.showOpenDialog(win, { properties: ['openFile'], title: 'chiaki-ng', filters });
-    if (pick.canceled || !pick.filePaths[0]) return appList();
-    const s = readSettings(); s.chiakiPath = pick.filePaths[0]; writeSettings(s);
-    return appList();
-  });
-  ipcMain.handle('fs:launch-app', (_e, id) => {
-    if (id !== 'chiaki-ng') return { ok: false };
-    const c = findChiaki();
-    if (!c) return { ok: false, error: 'notFound' };
-    return new Promise((resolve) => {
-      let child;
-      try { child = spawn(c.cmd, c.args, { detached: true, stdio: 'ignore', windowsHide: false }); }
-      catch (e) { resolve({ ok: false, error: e.message }); return; }
-      child.once('error', (e) => resolve({ ok: false, error: e.message }));
-      child.once('spawn', () => {
-        if (win) { if (win.isFullScreen()) win.setFullScreen(false); win.minimize(); }
-        resolve({ ok: true });
-      });
-      child.once('exit', () => { if (win && !win.isDestroyed()) { win.restore(); win.focus(); if (readSettings().fullscreen) win.setFullScreen(true); } });
-    });
-  });
-  ipcMain.handle('fs:open-website', (_e, id) => { if (id === 'chiaki-ng') shell.openExternal(CHIAKI_URL); });
 }
 
 /* ---------- Start ---------- */

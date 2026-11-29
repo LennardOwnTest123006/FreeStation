@@ -1,7 +1,7 @@
 'use strict';
 /**
  * PC-Streaming: Spiele laufen auf deinem Spiele-PC (Sunshine oder NVIDIA GameStream) und werden mit Moonlight nach FreeStation übertragen.
- * Moonlight wird (wie chiaki-ng) unverändert als eigenes Programm mitgeliefert und von FreeStation gestartet. Rein (ohne Electron) zum Testen: Parser und Prüfungen.
+ * Moonlight wird unverändert als eigenes Programm mitgeliefert und von FreeStation gestartet. Rein (ohne Electron) zum Testen: Parser und Prüfungen.
  */
 const HOST_RE = /^[A-Za-z0-9][A-Za-z0-9.\-:]{0,98}$/;
 const validHost = (h) => typeof h === 'string' && HOST_RE.test(h.trim());

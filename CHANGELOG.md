@@ -1,5 +1,8 @@
 # FreeStation: Änderungen
 
+## 1.7.1
+- chiaki-ng (PlayStation Remote Play) komplett entfernt (Programm, Oberfläche, Setup, Texte). Einstellungen → Handy-Fernbedienung zeigt jetzt Adresse und Code der Handy-Fernbedienung.
+
 ## 1.7.0
 - PC-Streaming: Spiele laufen auf deinem Spiele-PC (Sunshine oder NVIDIA GameStream) und werden mit Moonlight nach FreeStation übertragen (PC-Spiele → „PC-Spiele streamen“: Adresse eingeben, einmal koppeln). Moonlight wird im Windows-Setup mitgeliefert.
 - Bei jedem Versuch mit Maus oder Tastatur erscheint sofort der Hinweis „Controller anschließen oder Handy verbinden“.

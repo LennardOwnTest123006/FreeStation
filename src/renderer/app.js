@@ -139,7 +139,7 @@
 
   /* ---------- Startbildschirm ---------- */
   function items() {
-    if (S.tab === 'media') return MEDIA.map((m) => ({ kind: 'media', m })).concat(S.games.filter((g) => g.category === 'media').map((g) => ({ kind: 'game', g })), S.apps.map((a) => ({ kind: 'app', a })));
+    if (S.tab === 'media') return MEDIA.map((m) => ({ kind: 'media', m })).concat(S.games.filter((g) => g.category === 'media').map((g) => ({ kind: 'game', g })));
     if (S.tab === 'pc') { const q = (S.pcQ || '').trim().toLowerCase(); return [{ kind: 'pcsearch' }].concat((S.streamApps || []).filter((n) => !q || n.toLowerCase().includes(q)).map((n) => ({ kind: 'stream', n })), [{ kind: 'streamsetup' }], (S.pcGames || []).filter((p) => !q || p.name.toLowerCase().includes(q)).map((p) => ({ kind: 'pc', p })), [{ kind: 'pcadd' }]); }
     const st = S.settings.stats || {};
     const sorted = S.games.filter((g) => g.category !== 'media').sort((a, b) => ((st[b.id] || {}).last || 0) - ((st[a.id] || {}).last || 0) || a.title.localeCompare(b.title));
@@ -223,7 +223,6 @@
     else if (item.kind === 'store') showPage('store');
     else if (item.kind === 'media') openMedia(item.m);
     else if (item.kind === 'library') showPage('library');
-    else if (item.kind === 'app') appAction(item.a);
     else if (item.kind === 'pc') launchPc(item.p);
     else if (item.kind === 'pcadd') addPcGame();
     else if (item.kind === 'pcsearch') pcSearch();
@@ -296,14 +295,6 @@
       box.appendChild(meta);
       box.appendChild(el('p', 'desc', m.id === 'browser' ? 'Y ' + t('address') + ' · X ' + t('typeText') + ' · L-Stick 🖱 · A ' + t('select') + ' · R-Stick ↕ · ' + glyph('b') + ' ' + t('back') : glyph('a') + ' ' + t('select') + ' · ' + glyph('b') + ' ' + t('back') + ' · ' + padText(t('hintExitPad'))));
       const pb = btn('btn', null, () => openMedia(m), 'actions'); pb.appendChild(svgEl(I.play)); pb.appendChild(el('span', '', t('play'))); actions.appendChild(pb);
-    } else {
-      const a = item.a;
-      box.appendChild(el('div', 'name', a.name));
-      meta.appendChild(el('span', 'pill', t('remotePlay'))); meta.appendChild(el('span', 'pill', a.license));
-      meta.appendChild(el('span', a.installed ? 'badge-ok' : 'badge-off', a.installed ? a.path : t('notFound'))); box.appendChild(meta);
-      if (a.installed) { const p = btn('btn', null, () => appAction(a), 'actions'); p.appendChild(svgEl(I.play)); p.appendChild(el('span', '', t('play'))); actions.appendChild(p); }
-      actions.appendChild(btn('btn', t('locate'), () => locateApp(), 'actions'));
-      actions.appendChild(btn('btn', 'github.com/chiaki-ng ↗', () => window.fsapi.openWebsite(a.id), 'actions'));
     }
     box.appendChild(actions);
   }
@@ -330,9 +321,6 @@
       c.appendChild(card(t('achievements'), achCard(g)));
       c.appendChild(card(t('leaderboard'), leaderboardCard(g)));
       c.appendChild(card(t('tutorial'), controlsCard(g)));
-    } else if (item.kind === 'app') {
-      c.appendChild(card(t('remotePlay'), 'chiaki-ng · PS4 / PS5 Remote Play · ' + item.a.license));
-      c.appendChild(card(t('tutorial'), controlsCard(null)));
     }
   }
 
@@ -448,7 +436,7 @@
 
   /* ---------- Einstellungen ---------- */
   const CATS = ['language', 'controller', 'display', 'mods', 'tv', 'sound', 'network', 'remote', 'tutorial', 'requests', 'system', 'about'];
-  function catName(c) { return { controller: t('controller'), language: t('language'), display: t('display'), mods: t('mods'), tv: t('tvMode'), sound: t('sound'), network: t('network'), remote: t('remotePlay'), tutorial: t('tutorial'), requests: t('requests'), about: t('about') }[c] || 'FreeStation'; }
+  function catName(c) { return { controller: t('controller'), language: t('language'), display: t('display'), mods: t('mods'), tv: t('tvMode'), sound: t('sound'), network: t('network'), remote: t('phoneRemote'), tutorial: t('tutorial'), requests: t('requests'), about: t('about') }[c] || 'FreeStation'; }
   function renderSettings() {
     $('setTitle').textContent = t('settings');
     const nav = $('setNav'); nav.textContent = '';
@@ -558,11 +546,12 @@
     } else if (c === 'about') {
       renderAbout(body);
     } else if (c === 'remote') {
-      const a = S.apps[0];
-      body.appendChild(el('p', 'note', 'chiaki-ng · PS4 / PS5 Remote Play · ' + a.license));
-      body.appendChild(optRow('chiaki-ng', a.installed ? a.path : t('notFound'), () => appAction(a)));
-      body.appendChild(optRow(t('locate'), '…', () => locateApp()));
-      body.appendChild(optRow('github.com/chiaki-ng/chiaki-ng', '↗', () => window.fsapi.openWebsite(a.id)));
+      window.fsapi.remoteInfo().then((ri) => {
+        body.appendChild(el('p', 'note', t('remoteInfo')));
+        body.appendChild(toggleRow('📱 ' + t('phoneRemote'), !!ri.on, async () => { await window.fsapi.remoteToggle(!ri.on); renderSetBody(); refocus(); }));
+        if (ri.on) { const box = el('div', 'remote-box'); (ri.urls.length ? ri.urls : ['http://<PC>:' + ri.port]).forEach((u) => box.appendChild(el('div', 'remote-url', u))); box.appendChild(el('div', 'code-big', String(ri.code).replace(/(\d{3})(\d{3})/, '$1 $2'))); body.appendChild(box); }
+        ensureFocus();
+      });
     } else if (c === 'tutorial') {
       body.appendChild(optRow('📺 ' + gtext('setup').title, '▶', () => openSetup()));
       body.appendChild(optRow(t('tutorial'), '▶', () => openTutorial()));
@@ -620,18 +609,6 @@
     S.focus = null; S.groupMem = {};
     showPage(page);
     if (page === 'settings') { const n = $('setNav').querySelector('.set-item.active'); if (n) setFocus(n, true); }
-  }
-
-  /* ---------- Apps ---------- */
-  async function appAction(a) {
-    if (!a.installed) { locateApp(); return; }
-    const r = await window.fsapi.launchApp(a.id);
-    if (!r.ok) toast(r.error === 'notFound' ? t('notFound') : String(r.error));
-  }
-  async function locateApp() {
-    S.apps = await window.fsapi.locateApp();
-    if (S.page === 'home') renderHome(); else renderSetBody();
-    S.focus = null; ensureFocus();
   }
 
   /* ---------- Spiel starten, im Fenster spielen, verlassen ---------- */
