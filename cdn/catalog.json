@@ -7,7 +7,7 @@
    "en": "Drop discs and connect four in a row. Play online against another player, against the computer, or with a friend on one PC."
   },
   "author": "Lennard Pahl (FreeStation)",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "CC-BY-NC-4.0",
   "age_rating": 0,
   "graphics": {
@@ -23,16 +23,16 @@
    "all"
   ],
   "achievements": 3,
-  "package_path": "games/drop-four/1.0.0/drop-four-1.0.0.fsgame",
-  "package_sha256": "34a10eda81534e64086c26ffbb86302c1966534b1fae561d4e055639901e9640",
-  "package_size": 15709,
-  "icon_path": "games/drop-four/1.0.0/icon.svg",
-  "banner_path": "games/drop-four/1.0.0/banner.svg",
-  "logo_path": "games/drop-four/1.0.0/logo.svg",
+  "package_path": "games/drop-four/1.0.1/drop-four-1.0.1.fsgame",
+  "package_sha256": "734808d567aacc5dbc8ee4aa86d20067e04058899329d5c1371b352f552c0203",
+  "package_size": 15977,
+  "icon_path": "games/drop-four/1.0.1/icon.svg",
+  "banner_path": "games/drop-four/1.0.1/banner.svg",
+  "logo_path": "games/drop-four/1.0.1/logo.svg",
   "downloads": 0,
   "status": "approved",
   "created_at": "2026-11-29T10:06:57.621889+00:00",
-  "updated_at": "2026-11-29T10:06:57.532+00:00",
+  "updated_at": "2026-11-29T10:36:18.677+00:00",
   "leaderboard_order": "desc",
   "platforms": [
    "desktop",

@@ -66,3 +66,9 @@ Alles, was lokal läuft oder vom CDN kommt: Spielen, installierte Spiele, Store-
 - Lokal zuerst: alles läuft weiter offline; die Cloud ist nur Abgleich (neuerer Spielstand je Spiel gewinnt, Erfolge werden vereinigt).
 - Gegen Schummeln: veränderte lokale Daten (`integrity = modified`) werden nie hochgeladen; Punkte der Weltrangliste kommen nie aus der Cloud (nur Spielstände, Erfolge, Statistik); Sperren des Auto-Ban-Bots gelten für alle Geräte desselben Cloud-Kontos (Gerätekennungen werden verknüpft). Ehrlich: Wer den Code kennt, kann seine **eigenen** Spielstände ändern; das zählt aber nie für die Weltrangliste.
 - Speicher: ca. 1 bis 5 kB je Spieler; ohne Nutzung seit 2 Jahren wird die Zeile gelöscht. Bei 400 MB nutzbar: weit über 100.000 Cloud-Konten (Schätzung).
+
+## Drop Four online und Warteschlange (Update 1.5.1)
+- Partien laufen direkt zwischen den PCs (P2P); der Server vermittelt nur die ersten 10 bis 20 Sekunden (ca. 8 bis 12 kleine Aufrufe, 5 bis 8 kB je Partie).
+- **Warteschlange:** Mehr als 120 neue Suchen in 10 Sekunden (ca. 12 Partien/s) nimmt der Server nicht an und antwortet `busy`. Auch bei Netzausfall wartet die App automatisch (8 bis 60 s Pause mit Zufallsanteil, bis 5 Minuten) und zeigt „Du bist in der Warteschlange“. Getestet mit zwei Apps bei künstlich vollem Server: warten, dann verbinden, dann Partie.
+- **Reichweite (Schätzung, nicht gemessen):** ca. 5.000 bis 6.000 gleichzeitige Spieler (ca. 2.500 bis 3.000 Partien), ca. 20.000 bis 30.000 Partien/Tag im kostenlosen Tarif.
+- **Wecker:** Datenbank-Jobs (Statistik jede Minute, Wach-Job alle 6 h) und täglicher GitHub-Wecker (Spiele, Rangliste, Cloud-Sync, Server-Funktion).
