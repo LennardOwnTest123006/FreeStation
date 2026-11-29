@@ -662,8 +662,17 @@
     const id = await window.fsapi.netIdentity();
     const s = NET.s = { gid, id, log: [], room: null, role: null, pc: null, dc: null, peerPub: null, dead: false, open: false, closedRoom: false, timer: null };
     netEmit({ ev: 'state', state: 'searching' });
-    const f = await window.fsapi.mm('find', {}); if (s.dead) return;
-    if (!f || !f.ok) return netErr(s, f && f.error === 'too_many_attempts' ? 'Too many tries, wait a few minutes.' : 'net');
+    // Warteschlange: Ist der Server voll (busy) oder gerade nicht erreichbar, wartet die App automatisch (8 bis 60 Sekunden Pause, mit Zufallsanteil) und fragt wieder, bis zu 5 Minuten.
+    let f = null; const q0 = Date.now();
+    for (let tries = 0; ; tries++) {
+      f = await window.fsapi.mm('find', {}); if (s.dead) return;
+      if (f && f.ok) break;
+      if (f && f.error === 'too_many_attempts') return netErr(s, 'Too many tries, wait a few minutes.');
+      if (Date.now() - q0 > 300000) return netErr(s, 'busy');
+      const wait = Math.round(Math.min(60, Math.max(f && f.retry || 0, 8 + tries * 6)) * (1 + Math.random() * 0.4));
+      netEmit({ ev: 'state', state: 'queued', wait, waited: Math.round((Date.now() - q0) / 1000), busy: !!(f && f.error === 'busy') });
+      await sleep(wait * 1000); if (s.dead) return;
+    }
     s.room = f.room; s.role = f.role;
     const pc = s.pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
     pc.addEventListener('connectionstatechange', () => { if (s.dead) return; if (pc.connectionState === 'failed') netErr(s, 'nat'); else if (pc.connectionState === 'disconnected' && s.peerPub) { netEmit({ ev: 'state', state: 'closed' }); netLeave(); } });
