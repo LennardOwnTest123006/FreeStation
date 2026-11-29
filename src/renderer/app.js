@@ -690,9 +690,9 @@
       await window.fsapi.mm('offer', { room: s.room, offer: JSON.stringify(pc.localDescription) });
       // Auf einen Gegner warten: Abfragen mit wachsender Pause (2 bis 5 Sekunden), höchstens 90 Sekunden.
       // Suchen zwei gleichzeitig, sind beide zuerst Gastgeber: nach 6 bis 10 Sekunden einmal nachsehen, ob inzwischen ein Raum da ist.
-      const t0 = Date.now(); let wait = 2000, refind = Date.now() + 6000 + Math.random() * 4000;
+      const t0 = Date.now(); let wait = 3000, refind = Date.now() + 6000 + Math.random() * 4000;
       while (!s.dead && Date.now() - t0 < 90000) {
-        await sleep(wait); wait = Math.min(5000, wait + 500); if (s.dead) return;
+        await sleep(wait); wait = Math.min(8000, wait + 1000); if (s.dead) return;
         const r = await window.fsapi.mm('poll', { room: s.room }); if (s.dead) return;
         if (!r || !r.ok) return netErr(s, 'net');
         if (r.answer) { netEmit({ ev: 'state', state: 'connecting' }); await pc.setRemoteDescription(JSON.parse(r.answer)); arm(); return; }
@@ -743,6 +743,7 @@
   function quitGame() {
     if (!S.inGame) return;
     netLeave(); const g = S.inGame; S.inGame = null; $('frame').src = 'about:blank'; $('game').hidden = true; $('launch').hidden = true; window.fsapi.gameOpen(false);
+    if (g.source === 'review') { window.fsapi.reviewEnd().then((d) => { S.games = d.games; S.setCat = 'requests'; showPage('settings'); }); return; }
     window.fsapi.played(g.id, Date.now() - (S.gameStart || Date.now())).then((st) => { if (st) S.settings.stats = st; if (S.page === 'home' && !S.inGame) { S.sel.games = 1; renderHome(); S.focus = null; ensureFocus(); } });
     closeQuick(true); window.focus(); sfx.back(); S.focus = null; ensureFocus();
   }
@@ -1479,7 +1480,14 @@
         const act = el('div', 'req-actions'); const why = el('input'); why.placeholder = t('reason'); why.className = 'f'; why.dataset.group = 'setbody';
         const ok = btn('btn', '✓ ' + t('approve'), async () => { ok.textContent = t('approving'); const d = await window.fsapi.requestDecide(x.id, 'approve'); if (d && d.ok) notify(I.cup, t('published'), d.title + ' · v' + d.version); else notify(I.upload, t('requestFailed'), (d && (d.errors ? d.errors.join('; ') : d.error)) || ''); renderSetBody(); }, 'setbody');
         const no = btn('btn', '✕ ' + t('reject'), async () => { await window.fsapi.requestDecide(x.id, 'reject', why.value); renderSetBody(); }, 'setbody');
-        act.appendChild(ok); act.appendChild(no); act.appendChild(why); card.appendChild(act);
+        const te = btn('btn', '🔍 ' + t('reviewTest'), async () => {
+          te.textContent = '… ' + t('reviewScan'); const d = await window.fsapi.reviewTest(x.id);
+          if (!d || !d.ok) { te.textContent = '🔍 ' + t('reviewTest'); return notify(I.upload, t('reviewTest'), d && d.error === 'threat' ? '🛡 ' + t('reviewThreat') + ': ' + (d.threats || []).join(', ') : d && d.errors ? d.errors.join('; ') : String(d && d.error || 'error')); }
+          te.textContent = '🔍 ' + t('reviewTest'); S.games = d.games;
+          const g = S.games.find((q) => q.id === d.id); notify(I.bag, '🛡 ' + (d.scan === 'clean' ? t('reviewClean') : t('reviewNoScan')), d.title + ' · v' + d.version);
+          if (g) { S.reviewing = x.id; launch(g); }
+        }, 'setbody');
+        act.appendChild(te); act.appendChild(ok); act.appendChild(no); act.appendChild(why); card.appendChild(act);
       }
       list.appendChild(card);
     });

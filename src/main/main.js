@@ -451,6 +451,9 @@ function gameVerified(id) {
 }
 let escTimer = null;
 let games = new Map(); // id -> { dir, manifest, source }
+let reviewGame = null; // Admin prüft gerade eine Anfrage: { id, dir, manifest, source: 'review' }. Keine Spielstände, keine Punkte, nicht in der Bibliothek gespeichert.
+const reviewDir = () => path.join(app.getPath('userData'), 'review');
+const isReview = (id) => !!(reviewGame && reviewGame.id === id && games.get(id) && games.get(id).source === 'review');
 
 /* ---------- Spiele finden und prüfen ---------- */
 function scanGames() {
@@ -467,8 +470,10 @@ function scanGames() {
       found.set(r.manifest.id, { dir, manifest: r.manifest, source });
     }
   }
+  if (reviewGame && fs.existsSync(reviewGame.dir)) found.set(reviewGame.id, reviewGame);
   games = found;
 }
+function reviewEnd() { if (!reviewGame) return; const d = reviewGame.dir; reviewGame = null; try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* wird beim nächsten Start überschrieben */ } scanGames(); }
 function publicGame(id, g) {
   const m = g.manifest;
   const url = (f) => (f && fs.existsSync(path.join(g.dir, f)) ? `fsgame://${id}/${f.split('/').map(encodeURIComponent).join('/')}` : null);
@@ -633,6 +638,7 @@ function setupIpc() {
     if (!gameOpen) scheduleSync(500);
   });
   ipcMain.handle('fs:save-game', (_e, id, data) => {
+    if (isReview(id)) return false;
     if (!games.has(id) || !data || typeof data !== 'object') return false;
     const s = readSettings();
     if (gameOpt(s, id, 'autosave') === false) return false; // Speichern für dieses Spiel ausgeschaltet
@@ -646,6 +652,7 @@ function setupIpc() {
   });
   // Erfolge: nur IDs, die das Spiel im Manifest angemeldet hat.
   ipcMain.handle('fs:award', (_e, id, ach) => {
+    if (isReview(id)) return { ok: true, isNew: false, achievements: readSettings().achievements };
     if (!gameCtx || gameCtx.id !== id) return { ok: false }; // Erfolge nur, solange das Spiel wirklich läuft
     const g = games.get(id);
     if (!g || !Array.isArray(g.manifest.achievements) || !g.manifest.achievements.some((a) => a.id === ach)) return { ok: false };
@@ -655,6 +662,7 @@ function setupIpc() {
   });
   // Spielzeit und "zuletzt gespielt"
   ipcMain.handle('fs:played', (_e, id, ms) => {
+    if (isReview(id)) return (readSettings().stats || {});
     if (!games.has(id) || typeof ms !== 'number' || ms < 0) return null;
     const s = readSettings(); const st = s.stats[id] || (s.stats[id] = { plays: 0, ms: 0, last: 0 });
     st.plays += 1; st.ms += Math.min(ms, 24 * 3600 * 1000); st.last = Date.now(); touch(s, id); writeSettings(s); scheduleSync(300); return s.stats;
@@ -752,9 +760,23 @@ function setupIpc() {
       return await requests.submit(s.account.token, dir);
     } catch (e) { return { ok: false, errors: [e.code || e.message] }; } finally { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }); }
   });
+  // Admin: eine Anfrage vor der Entscheidung testen. Ablauf: holen, Prüfsumme, Virenscan (immer, wenn Defender da ist), dann in der Sandbox spielen.
+  ipcMain.handle('fs:review-test', async (_e, id) => {
+    const s = readSettings(); if (!s.account || !s.account.isAdmin) return { ok: false, error: 'not_admin' };
+    try {
+      reviewEnd();
+      const dir = path.join(reviewDir(), String(id).replace(/[^a-z0-9-]/gi, '').slice(0, 40) || 'x');
+      const r = await requests.fetchForReview(s.account.token, String(id), dir); if (!r.ok) return r;
+      const sc = await system.scan(dir);
+      if (sc.result === 'threat') { fs.rmSync(dir, { recursive: true, force: true }); return { ok: false, error: 'threat', threats: sc.threats || [] }; }
+      reviewGame = { id: r.manifest.id, dir, manifest: r.manifest, source: 'review' }; scanGames();
+      return { ok: true, id: r.manifest.id, title: r.manifest.title, version: r.manifest.version, scan: sc.result, games: gameList() };
+    } catch (e) { return { ok: false, error: e.code || e.message }; }
+  });
+  ipcMain.handle('fs:review-end', () => { reviewEnd(); return { ok: true, games: gameList() }; });
   ipcMain.handle('fs:request-decide', async (_e, id, decision, note) => {
     const s = readSettings(); if (!s.account || !s.account.isAdmin) return { ok: false, error: 'not_admin' };
-    try { const r = await requests.decide(s.account.token, String(id), decision === 'approve' ? 'approve' : 'reject', note); if (r.ok) setTimeout(() => store.catalog().catch(() => {}), 500); return r; } catch (e) { return { ok: false, error: e.code || e.message }; }
+    try { reviewEnd(); const r = await requests.decide(s.account.token, String(id), decision === 'approve' ? 'approve' : 'reject', note); if (r.ok) setTimeout(() => store.catalog().catch(() => {}), 500); return r; } catch (e) { return { ok: false, error: e.code || e.message }; }
   });
   // Lokale Sicherung und Konto löschen
   ipcMain.handle('fs:backup-export', async () => {

@@ -86,4 +86,19 @@ async function decide(token, id, decision, note) {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
-module.exports = { list, submit, decide, MAX_SUBMIT };
+/** Admin: eingereichtes Paket zum Ausprobieren holen (noch nichts veröffentlicht): Prüfsumme, entpacken, prüfen. Gibt { dir, manifest } zurück. */
+async function fetchForReview(token, id, outDir) {
+  const all = await account.api('submissions_list', { token, all: true });
+  const sub = (all.submissions || []).find((x) => x.id === id);
+  if (!sub) return { ok: false, error: 'notFound' };
+  const dl = await account.api('admin_download_url', { token, path: sub.package_path });
+  const resp = await net.fetch(dl.signedUrl); if (!resp.ok) return { ok: false, error: 'download' };
+  const buf = Buffer.from(await resp.arrayBuffer());
+  if (sha(buf) !== sub.package_sha256) return { ok: false, error: 'checksum' };
+  fs.rmSync(outDir, { recursive: true, force: true }); fs.mkdirSync(outDir, { recursive: true });
+  try { zipLib.readZip(buf, outDir); } catch (e) { fs.rmSync(outDir, { recursive: true, force: true }); return { ok: false, error: 'zip' }; }
+  const v = validateGame(outDir);
+  if (!v.ok) { fs.rmSync(outDir, { recursive: true, force: true }); return { ok: false, error: 'invalid', errors: v.errors }; }
+  return { ok: true, dir: outDir, manifest: v.manifest };
+}
+module.exports = { list, submit, decide, fetchForReview, MAX_SUBMIT };

@@ -19,13 +19,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/keepalive.yml/enable" || true
-      - name: Store abfragen
+      - name: Alles abfragen (Datenbank, Rangliste, Cloud-Sync, Server-Funktion)
         run: |
           url=$(node -e "console.log(require('./src/shared/store-config.js').url)" 2>/dev/null || true)
           [ -n "$url" ] || url=https://fpuwmdlqhrsqmjzewywe.supabase.co
           key='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZwdXdtZGxxaHJzcW1qemV3eXdlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMyOTE1MzAsImV4cCI6MjEwODg2NzUzMH0.enfskiGG245LLOpR0qfOZRsfobrWYEHYgco6-X-eDh8'
-          for i in 1 2 3; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' -H "apikey: $key" -H "Authorization: Bearer $key" "$url/rest/v1/fs_games?select=id&limit=1") && [ "$code" = 200 ] && echo "OK $code" && exit 0
-            echo "Versuch $i: HTTP $code"; sleep 20
-          done
-          exit 1
+          H=(-H "apikey: $key" -H "Authorization: Bearer $key" -H "Content-Type: application/json")
+          fail=0
+          check() { # Name, erwarteter Statuscode, curl-Argumente
+            n="$1"; want="$2"; shift 2
+            for i in 1 2 3; do code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$@") ; [ "$code" = "$want" ] && echo "OK $n $code" && return 0; echo "Versuch $i $n: HTTP $code"; sleep 20; done
+            fail=1
+          }
+          check Spieleliste 200 "${H[@]}" "$url/rest/v1/fs_games?select=id&limit=1"
+          check Rangliste 200 "${H[@]}" -X POST -d '{"p_game":"tile-2048"}' "$url/rest/v1/rpc/fs_lb_top"
+          check Cloud-Sync 200 "${H[@]}" -X POST -d '{"p_id":"00000000000000000000000000000000","p_ver":null,"p_device":null}' "$url/rest/v1/rpc/fs_sync_get"
+          check Server-Funktion 404 "${H[@]}" -X POST -d '{"action":"ping"}' "$url/functions/v1/fs-api"
+          exit $fail

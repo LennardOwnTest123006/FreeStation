@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld('fsapi', {
   pcImport: () => ipcRenderer.invoke('fs:pc-import'),
   pcRemove: (id) => ipcRenderer.invoke('fs:pc-remove', id),
   netVerify: (pub, msg, sig) => ipcRenderer.invoke('fs:net-verify', pub, msg, sig),
+  reviewTest: (id) => ipcRenderer.invoke('fs:review-test', id), reviewEnd: () => ipcRenderer.invoke('fs:review-end'),
   csStatus: () => ipcRenderer.invoke('fs:cs-status'), csCreate: () => ipcRenderer.invoke('fs:cs-create'), csLogin: (c) => ipcRenderer.invoke('fs:cs-login', c), csCode: () => ipcRenderer.invoke('fs:cs-code'),
   csNow: () => ipcRenderer.invoke('fs:cs-now'), csLogout: () => ipcRenderer.invoke('fs:cs-logout'), csDelete: () => ipcRenderer.invoke('fs:cs-delete'),
   backupExport: () => ipcRenderer.invoke('fs:backup-export'),
