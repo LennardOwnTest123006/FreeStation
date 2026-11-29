@@ -1,5 +1,18 @@
 [
  {
+  "version": "1.0.3",
+  "asar_path": "releases/1.0.3/app.asar",
+  "sha256": "ebdb50d0c8e17298aa76b989f502140701afbd96efe8bf15b90e4adc4607c3ea",
+  "size": 1082818,
+  "signature": "sYcMUud2frxsrDwuccZXWipPF1Du5eJdzYnnvT76ZVE+Hg13bg69bV99HE0Gl68zt0dRHtY7Fn2ZHnGL4uBsAQ==",
+  "notes": {
+   "de": "Built for huge crowds: the app slows itself down and pauses online features if the server is busy. Games, store and updates keep working.",
+   "en": "Built for huge crowds: the app slows itself down and pauses online features if the server is busy. Games, store and updates keep working."
+  },
+  "published": true,
+  "created_at": "2026-11-29T07:59:46.839161+00:00"
+ },
+ {
   "version": "1.0.2",
   "asar_path": "releases/1.0.2/app.asar",
   "sha256": "cd5cb6959f6ba7d6de1f5b589a97b0e6ff10127bf38335fcb40d609f49756e85",
@@ -11,18 +24,5 @@
   },
   "published": true,
   "created_at": "2026-11-29T07:54:19.886098+00:00"
- },
- {
-  "version": "1.0.1",
-  "asar_path": "releases/1.0.1/app.asar",
-  "sha256": "2e18ef8f2d5311454a13cb957af28a1f8674c42c835ed690e16ac4868197b252",
-  "size": 1077369,
-  "signature": "DdlEj9vixa827pxfa6r2sJxinJrDXHJq59WI3J2hLNcB4cSAq4OjASxcYMie6scP11UXABTpI5zwCX0KRFzXAw==",
-  "notes": {
-   "de": "Store reconnects automatically if the server is waking up. New 2048 and Hextris.",
-   "en": "Store reconnects automatically if the server is waking up. New 2048 and Hextris."
-  },
-  "published": true,
-  "created_at": "2026-11-29T07:41:34.597037+00:00"
  }
 ]

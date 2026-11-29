@@ -118,13 +118,14 @@ function submitScore(id, score) {
   account.api('score_submit', { token: s.account.token, game_id: id, score }).catch(() => {});
 }
 /** Online-Status: alle 5 Minuten "ich bin da" (und welches Spiel), nur wenn Online an ist. */
-let hbTimer = null;
+let hbTimer = null, hbDelay = 300000;
+const jitter = (ms, f) => Math.round(ms * (1 - f + Math.random() * 2 * f));
 async function heartbeat() {
-  clearTimeout(hbTimer); hbTimer = setTimeout(heartbeat, 300000);
+  clearTimeout(hbTimer); hbTimer = setTimeout(heartbeat, hbDelay);
   const s = readSettings();
   if (!s.account || s.online === false) { lastPresence = null; return; }
   const game = currentGame && gameOpt(s, currentGame, 'online') !== false ? currentGame : null;
-  try { lastPresence = await account.api('presence', { token: s.account.token, game_id: game }); if (win && !win.isDestroyed()) win.webContents.send('fs:presence', lastPresence); } catch (e) { /* offline */ }
+  try { lastPresence = await account.api('presence', { token: s.account.token, game_id: game }); if (lastPresence && lastPresence.next) hbDelay = jitter(Math.max(300, Math.min(3600, lastPresence.next)) * 1000, 0.1); if (win && !win.isDestroyed()) win.webContents.send('fs:presence', lastPresence); } catch (e) { /* offline */ }
 }
 async function downloadUpdate() {
   try {
@@ -303,7 +304,7 @@ function createWindow() {
     },
   });
   Menu.setApplicationMenu(null);
-  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); startupUpdate(); setTimeout(autoUpdate, 30000); setTimeout(() => { sync(true); heartbeat(); }, 2500); setTimeout(() => manageGames(true), 5000); setInterval(() => manageGames(false), 6 * 3600000); setInterval(() => sync(false), 20 * 60000); });
+  win.once('ready-to-show', () => { win.show(); updater.confirm(updatesDir(), VERSION); startupUpdate(); setTimeout(autoUpdate, 30000 + Math.random() * 60000); setTimeout(() => { sync(true); heartbeat(); }, 2500 + Math.random() * 20000); setTimeout(() => manageGames(true), 5000 + Math.random() * 30000); setInterval(() => manageGames(false), 6 * 3600000); setInterval(() => sync(false), 20 * 60000); });
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));

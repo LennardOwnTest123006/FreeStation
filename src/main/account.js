@@ -20,23 +20,36 @@ const RPC = {
   score_submit: ['fs_score_submit', (p) => ({ p_token: p.token, p_game: p.game_id, p_score: p.score })],
   scores_top: ['fs_scores_top', (p) => ({ p_game: p.game_id, p_token: p.token || null })],
 };
+/* Schutz für den Server und für den Spieler: Antwortet der Server nicht oder ist er überlastet (Zeitüberschreitung, 429, 5xx),
+ * pausiert die App ihre Online-Aufrufe für 2 Minuten, bei weiteren Fehlern bis zu 6 Stunden (mit Zufallsanteil, damit nicht alle gleichzeitig zurückkommen).
+ * Spielen, Store-Katalog und Updates (kommen vom CDN) sind davon nicht betroffen; Spielstände bleiben lokal und werden später hochgeladen. */
+const HOT = new Set(['presence', 'offline', 'saves_get', 'saves_put', 'library_get', 'library_put', 'score_submit', 'scores_top']);
+const circuit = { until: 0, fails: 0 };
+const noteFail = () => { circuit.fails++; const min = Math.min(360, 2 * 2 ** Math.min(circuit.fails - 1, 8)); circuit.until = Date.now() + min * 60000 * (0.8 + Math.random() * 0.4); };
+const noteOk = () => { circuit.fails = 0; circuit.until = 0; };
 async function call(url, body) {
-  const r = await net.fetch(url, { method: 'POST', headers: HDR, body: JSON.stringify(body) });
+  const r = await net.fetch(url, { method: 'POST', headers: HDR, body: JSON.stringify(body), signal: AbortSignal.timeout(12000) });
   let j = {}; try { j = await r.json(); } catch (e) { /* keine Antwort */ }
   return { r, j };
 }
 async function api(action, payload) {
   payload = payload || {};
+  const hot = HOT.has(action);
+  if (hot && Date.now() < circuit.until) { const e = new Error('paused'); e.code = 'network'; throw e; }
   let res = null;
-  if (RPC[action]) {
-    const [fn, map] = RPC[action];
-    res = await call(cfg.url + '/rest/v1/rpc/' + fn, map(payload));
-    // Funktion fehlt oder Server-Fehler (z. B. alter Stand): Ersatzweg über die Server-Funktion
-    if (res.r.status === 404 || res.r.status >= 500 || (res.j && res.j.code === 'PGRST202')) res = null;
-  }
-  if (!res) res = await call(FN, Object.assign({ action }, payload));
+  try {
+    if (RPC[action]) {
+      const [fn, map] = RPC[action];
+      res = await call(cfg.url + '/rest/v1/rpc/' + fn, map(payload));
+      // Funktion fehlt (alter Stand): Ersatzweg über die Server-Funktion. Bei Überlastung (5xx/429) nicht nachladen.
+      if (res.r.status === 404 || (res.j && res.j.code === 'PGRST202')) res = null;
+    }
+    if (!res) res = await call(FN, Object.assign({ action }, payload));
+  } catch (e) { if (hot) noteFail(); const err = new Error(e.message); err.code = 'network'; throw err; }
   const { r, j } = res;
+  if (hot) { if (r.status === 429 || r.status >= 500) noteFail(); else noteOk(); }
   if (!j.ok) { const err = new Error(j.error || ('HTTP ' + r.status)); err.code = j.error || 'network'; throw err; }
+  if (!hot) noteOk();
   return j;
 }
 
