@@ -14,7 +14,7 @@ The free game console for **Windows**. A black, grey and white console-style hom
 ## Features
 
 - **Free games only.** Every store game is checked: price 0, free license, no ads, no purchases, no tracking, no internet.
-  One game is preinstalled (Hop Isle); 9 games are in the store, including open-source classics (2048, Hextris).
+  One game is preinstalled (Hop Isle); 9 games are in the store, all written from scratch.
 - **Offline:** without internet the store is hidden and installed games keep working.
 - **PC games:** Steam, Epic and Minecraft Launcher are found automatically. Add your own `.exe` or copy a whole game folder from a laptop or USB stick.
 - **Virus scan:** every downloaded or added game is checked with Microsoft Defender first. Scanners can be wrong (false alarm),

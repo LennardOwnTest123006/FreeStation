@@ -65,13 +65,6 @@ FreeStation is built with free and open-source software. Thank you!
 | [resedit](https://github.com/jet2jet/resedit-js) | Setup icon and version info | MIT |
 | [Supabase](https://supabase.com/) | Store, accounts, cloud saves | Apache-2.0 (client) |
 
-**Games in the store based on open-source projects**
-
-| Game | Original | Author | License |
-|---|---|---|---|
-| 2048 | [2048](https://github.com/gabrielecirulli/2048) | Gabriele Cirulli | MIT |
-| Hextris | [Hextris](https://github.com/Hextris/hextris) | Logan Engstrom, Garrett Finucane, Noah Moroze, Michael Yang | GPL-3.0 |
-
-The FreeStation games Hop Isle, Neon Snake, Orbit Breaker, Pair Pop, Vektor Run and Prism Stack are original works by Lennard Pahl (CC BY-NC 4.0).
+All FreeStation games (Hop Isle, 2048, Hextris, Neon Snake, Orbit Breaker, Pair Pop, Vektor Run and Prism Stack) are original works by Lennard Pahl, written from scratch (CC BY-NC 4.0). They contain no third-party game code.
 
 "PlayStation", "DualSense", "PS4" and "PS5" are trademarks of Sony Interactive Entertainment. "Xbox" is a trademark of Microsoft. "Steam" is a trademark of Valve. "Minecraft" is a trademark of Mojang/Microsoft. "YouTube" is a trademark of Google. FreeStation is not affiliated with any of them.

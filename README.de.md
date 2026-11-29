@@ -8,7 +8,7 @@ Die Gratis-Spielekonsole als Windows-App. Oberfläche in Schwarz, Grau und Weiß
 mit kleinen Akzenten in Orange, Lila und Grün.
 
 - **Nur Gratis-Spiele.** Jedes Spiel wird geprüft: Preis 0, freie Lizenz, keine Werbung, keine Käufe, kein Tracking, kein Internet.
-  Ein Spiel ist vorinstalliert (Hop Isle), 9 Spiele gibt es im Store, auch Open-Source-Klassiker (2048, Hextris).
+  Ein Spiel ist vorinstalliert (Hop Isle), 9 Spiele gibt es im Store, alle komplett selbst geschrieben.
 - **Windows.** Am PC als App im Vollbild (kein Betriebssystem-Wechsel), am Handy als App mit Touch-Steuerung.
 - **Offline:** ohne Internet ist der Store ausgeblendet, installierte Spiele laufen weiter.
 - **PC-Spiele:** Steam, Epic und Minecraft Launcher werden automatisch gefunden. Eigene `.exe` hinzufügen oder einen ganzen Spiele-Ordner vom Laptop / USB-Stick übernehmen.
