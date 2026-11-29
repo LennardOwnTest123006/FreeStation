@@ -69,7 +69,7 @@ async function sync(pull) {
   const s = readSettings();
   if (!s.account || s.cloud === false) return;
   try {
-    if (pull) { const r = await account.api('saves_get', { token: s.account.token }); account.mergeIntoLocal(s, r.saves); }
+    if (pull) { const r = await account.api('saves_get', { token: s.account.token, since: s.srvSyncAt || null }); account.mergeIntoLocal(s, r.saves); if (r.now) s.srvSyncAt = new Date(new Date(r.now).getTime() - 5000).toISOString(); }
     // Nur Geändertes hochladen (spart Datenverkehr); beim Anmelden/Start (pull) alles abgleichen.
     const all = account.collectLocal(s), since = s.lastSync ? new Date(s.lastSync).getTime() - 60000 : 0;
     const list = pull || !since ? all : all.filter((x) => new Date(x.updated_at).getTime() >= since);
@@ -165,14 +165,14 @@ function submitScore(id, score) {
   account.api('score_submit', { token: s.account.token, game_id: id, score }).catch(() => {});
 }
 /** Online-Status: alle 5 Minuten "ich bin da" (und welches Spiel), nur wenn Online an ist. */
-let hbTimer = null, hbDelay = 300000;
+let hbTimer = null, hbScale = 1;
 const jitter = (ms, f) => Math.round(ms * (1 - f + Math.random() * 2 * f));
 async function heartbeat() {
-  clearTimeout(hbTimer); hbTimer = setTimeout(heartbeat, hbDelay);
+  clearTimeout(hbTimer); hbTimer = setTimeout(heartbeat, jitter((currentGame ? 300000 : 900000) * hbScale, 0.1));
   const s = readSettings();
   if (!s.account || s.online === false) { lastPresence = null; return; }
   const game = currentGame && gameOpt(s, currentGame, 'online') !== false ? currentGame : null;
-  try { lastPresence = await account.api('presence', { token: s.account.token, game_id: game }); if (lastPresence && typeof lastPresence.unread === 'number' && lastPresence.unread !== srvUnreadSeen) inboxSyncServer(); if (lastPresence && lastPresence.next) hbDelay = jitter(Math.max(300, Math.min(3600, lastPresence.next)) * 1000, 0.1); if (win && !win.isDestroyed()) win.webContents.send('fs:presence', lastPresence); } catch (e) { /* offline */ }
+  try { lastPresence = await account.api('presence', { token: s.account.token, game_id: game }); if (lastPresence && typeof lastPresence.unread === 'number' && lastPresence.unread !== srvUnreadSeen) inboxSyncServer(); if (lastPresence && lastPresence.next) hbScale = Math.max(1, Math.min(12, lastPresence.next / 300)); if (win && !win.isDestroyed()) win.webContents.send('fs:presence', lastPresence); } catch (e) { /* offline */ }
 }
 async function downloadUpdate() {
   try {
@@ -567,6 +567,13 @@ function setupIpc() {
 
   /* ---------- Konto, Cloud-Speicher, Online ---------- */
   const pubAccount = (s) => (s.account ? { username: s.account.username, displayName: s.account.displayName, isAdmin: !!s.account.isAdmin } : null);
+  // Wer ist online: nur beim Öffnen des Schnellmenüs holen (1 Minute zwischengespeichert), nicht bei jeder Online-Meldung
+  let peopleCache = { at: 0, r: null };
+  ipcMain.handle('fs:people', async () => {
+    if (peopleCache.r && Date.now() - peopleCache.at < 60000) return peopleCache.r;
+    try { peopleCache = { at: Date.now(), r: await account.api('online_people', {}) }; } catch (e) { return peopleCache.r || { ok: false, people: [], online: 0 }; }
+    return peopleCache.r;
+  });
   ipcMain.handle('fs:account', () => { const s = readSettings(); return { account: pubAccount(s), cloud: s.cloud !== false, online: s.online !== false, lastSync: s.lastSync, syncError, presence: lastPresence }; });
   async function signedIn(r) {
     const s = readSettings(); s.account = { token: r.token, username: r.account.username, displayName: r.account.displayName, isAdmin: r.account.isAdmin }; writeSettings(s);

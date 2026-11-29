@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('fsapi', {
   pcAdd: (force, file) => ipcRenderer.invoke('fs:pc-add', force, file),
   pcImport: () => ipcRenderer.invoke('fs:pc-import'),
   pcRemove: (id) => ipcRenderer.invoke('fs:pc-remove', id),
+  people: () => ipcRenderer.invoke('fs:people'),
   inbox: () => ipcRenderer.invoke('fs:inbox'),
   inboxRefresh: () => ipcRenderer.invoke('fs:inbox-refresh'),
   inboxRead: (ids) => ipcRenderer.invoke('fs:inbox-read', ids),

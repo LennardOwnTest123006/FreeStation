@@ -674,8 +674,10 @@
     if (S.account && S.presence) {
       const ot = el('div', 'q-title', t('online')); ot.appendChild(el('small', '', S.presence.online + ' ' + t('playersOnline'))); q.appendChild(ot);
       const ol = el('div', 'q-online');
-      (S.presence.people || []).slice(0, 8).forEach((pp) => { const g = S.games.find((x) => x.id === pp.game); ol.appendChild(el('span', 'q-person', pp.name + (g ? ' · ' + g.title : ''))); });
+      const fillPeople = (list) => { ol.textContent = ''; (list || []).slice(0, 8).forEach((pp) => { const g = S.games.find((x) => x.id === pp.game); ol.appendChild(el('span', 'q-person', pp.name + (g ? ' · ' + g.title : ''))); }); };
+      fillPeople(S.presence.people);
       q.appendChild(ol);
+      window.fsapi.people().then((r) => { if (r && r.ok) { S.presence.online = r.online; S.presence.people = r.people; ot.firstChild.nextSibling && (ot.lastChild.textContent = r.online + ' ' + t('playersOnline')); fillPeople(r.people); } }).catch(() => {});
     }
     const tt = el('div', 'q-title', t('games')); tt.appendChild(el('small', '', String(S.games.length))); q.appendChild(tt);
     const games = el('div', 'q-games');
