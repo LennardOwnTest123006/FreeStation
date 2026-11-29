@@ -185,8 +185,9 @@
     const list = items();
     let sel = Math.min(S.sel[S.tab] || 0, list.length - 1);
     list.forEach((item, i) => {
+      // Eine kaputte Kachel (z. B. ein PC-Spiel mit unerwarteten Daten) darf nie den ganzen Startbildschirm verhindern
       const tile = btn('tile' + (item.kind !== 'game' ? ' special' : ''), null, () => primary(item, i), 'shelf');
-      tile.appendChild(tileArt(item)); tile.appendChild(el('span', 'label', itemName(item)));
+      try { tile.appendChild(tileArt(item)); tile.appendChild(el('span', 'label', itemName(item))); } catch (e) { console.error('FreeStation: Kachel', e); tile.appendChild(el('span', 'label', String((item.p && item.p.name) || '?'))); }
       tile._onFocus = () => select(i);
       shelf.appendChild(tile);
     });
@@ -379,7 +380,7 @@
     // Medien-Apps (YouTube, Browser) stehen auch in der Bibliothek.
     MEDIA.filter((m) => matchFilter(m, S.filter.lib || 'all') && searchHit({ title: mediaName(m) }, 'lib')).forEach((m) => {
       const c = btn('lib-card', null, () => openMedia(m), 'lib');
-      const cover = el('div', 'cover'); cover.style.background = m.bg; const im = el('img', 'lib-logo'); im.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(m.svg); im.alt = ''; cover.appendChild(im); c.appendChild(cover);
+      const cover = el('div', 'cover'); cover.style.background = m.bg; const im = el('img', 'lib-logo'); im.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(m.svg.replace(/^<svg /, '<svg xmlns="http://www.w3.org/2000/svg" ')); im.alt = ''; cover.appendChild(im); c.appendChild(cover);
       const bar = el('div', 'bar', mediaName(m)); bar.appendChild(el('small', '', t('free') + ' · ' + t('media'))); c.appendChild(bar);
       c._onFocus = () => setBg(null); grid.appendChild(c);
     });
@@ -1762,7 +1763,7 @@
     if (S.inApp) return;
     closeQuick(true); if (S.inGame) quitGame();
     // Startbild wie bei einem Spiel, dann die App im Vollbild.
-    $('launchImg').src = 'data:image/svg+xml;utf8,' + encodeURIComponent(m.svg); $('launch').hidden = false; sfx.open(); rumble(0.2, 0.4, 120);
+    $('launchImg').src = 'data:image/svg+xml;utf8,' + encodeURIComponent(m.svg.replace(/^<svg /, '<svg xmlns="http://www.w3.org/2000/svg" ')); $('launch').hidden = false; sfx.open(); rumble(0.2, 0.4, 120);
     await new Promise((r) => setTimeout(r, 750));
     const r = await window.fsapi.mediaOpen(m.id);
     $('launch').hidden = true;
@@ -2061,7 +2062,7 @@
   // Handy-Fernbedienung: Tasten wie Controller, Text in Bildschirmtastatur oder Textfeld
   const REMOTE_KEYS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', ok: 'Enter', back: 'Escape', x: 'x', y: 'y' };
   window.fsapi.onRemote((ev) => {
-    S.lastInput = 'gamepad';
+    S.lastInput = 'gamepad'; S.remoteAt = Date.now();
     if (ev.text) {
       if (!$('osk').hidden) { [...ev.text].forEach((ch) => oskType(ch)); return; }
       const a = document.activeElement; if (a && a.tagName === 'INPUT') { a.value += ev.text; a.dispatchEvent(new Event('input', { bubbles: true })); }
@@ -2077,7 +2078,8 @@
   /* ---------- Start ---------- */
   // Update beim Start: Startbildschirm bleibt stehen, bis die neue Version geladen ist und FreeStation neu startet.
   window.fsapi.onUpdateInstalling((v) => {
-    S.bootHold = !!v;
+    S.bootHold = !!v; clearTimeout(S.bootHoldT);
+    if (v) S.bootHoldT = setTimeout(() => { S.bootHold = false; $('bootUpd').hidden = true; if (!S.started) finishBoot(); }, 150000); // nie ewig auf dem Startbild hängen bleiben
     if (v) { $('bootUpd').hidden = false; $('bootUpdText').textContent = t('updating') + ' ' + v; if (S.started) { $('boot').hidden = false; $('boot').classList.remove('out'); } }
     else { $('bootUpd').hidden = true; if (!S.started) finishBoot(); }
   });
@@ -2090,6 +2092,25 @@
     if (!S.settings.tutorialDone) openTutorial();
     else { const p0 = firstPad(); if (p0) setTimeout(() => onPadConnected(p0), 1500); } // Controller schon beim Start da: Controller-Einführung einmal anbieten
   }
+
+  /* ---------- Nur Controller und Handy-Fernbedienung ----------
+   * Maus und Tastatur werden in der installierten App nicht angenommen (Entwicklung/Tests ausgenommen). Ist weder ein Controller noch das Handy verbunden,
+   * zeigt FreeStation einen Sperrbildschirm mit Adresse und Code der Handy-Fernbedienung (sie startet dafür automatisch). */
+  S.devInput = false; S.remoteAt = 0; S.ptr = 'mouse';
+  const blockInput = (e) => { if (e.isTrusted && !S.devInput) { e.preventDefault(); e.stopImmediatePropagation(); } };
+  ['keydown', 'keyup', 'keypress'].forEach((t0) => window.addEventListener(t0, blockInput, true));
+  window.addEventListener('pointerdown', (e) => { S.ptr = e.pointerType || 'mouse'; if (e.pointerType === 'mouse') blockInput(e); }, true);
+  ['pointerup', 'click', 'dblclick', 'auxclick', 'contextmenu', 'mousedown', 'mouseup', 'wheel', 'dragstart'].forEach((t0) => window.addEventListener(t0, (e) => { if (S.ptr === 'mouse' && (e.pointerType === undefined || e.pointerType === 'mouse')) blockInput(e); }, true));
+  function inputPresent() { return !!firstPad() || Date.now() - S.remoteAt < 120000 || S.settings.inputMode === 'touch' || S.ptr === 'touch' || S.ptr === 'pen' || S.platform === 'android'; }
+  let lockInfoOn = false;
+  async function updateLock() {
+    if (S.devInput || S.inGame || S.inApp || !S.started) { $('lock').hidden = true; return; }
+    const need = !inputPresent();
+    if (need && !lockInfoOn) { lockInfoOn = true; try { await window.fsapi.remoteToggle(true); const ri = await window.fsapi.remoteInfo(); $('lockUrls').textContent = (ri.urls || []).slice(0, 2).join('   '); $('lockCode').textContent = ri.code ? t('remoteCode') + ' ' + ri.code : ''; } catch (e) { /* ohne Netzwerk bleibt nur der Hinweis */ } }
+    $('lockTitle').textContent = t('lockTitle'); $('lockText').textContent = t('lockText'); $('lock').hidden = !need;
+    if (!need) lockInfoOn = false;
+  }
+  setInterval(() => { try { updateLock(); } catch (e) { /* egal */ } }, 1500);
   window.fsapi.onExitGame(quitGame);
   window.fsapi.onHome(toggleQuick);
   window.fsapi.onFullscreen((on) => { S.fullscreen = on; });
@@ -2105,19 +2126,23 @@
     } catch (e) { return ''; }
   }
 
+  // Der Start darf nie hängen bleiben: Das Ende der Start-Animation wird zuerst eingeplant, jeder Schritt danach ist einzeln abgesichert,
+  // und ein Wächter beendet das Startbild spätestens nach 10 Sekunden, auch wenn irgendwo ein Fehler passiert.
+  const safe = (fn) => { try { const r = fn(); if (r && r.catch) r.catch((e) => console.error('FreeStation:', e)); return r; } catch (e) { console.error('FreeStation:', e); return null; } };
+  setTimeout(() => { if (!S.started && !S.bootHold) safe(finishBoot); }, 10000);
   window.fsapi.boot().then(async (d) => {
+    setTimeout(() => safe(finishBoot), matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 2400);
     S.settings = d.settings; S.lang = d.lang; S.systemLang = d.systemLang; S.systemLocale = d.systemLocale; S.locales = d.locales; S.gameKeys = d.gameKeys;
-    S.games = d.games; S.apps = d.apps; S.fullscreen = d.fullscreen; S.version = d.version; S.platform = d.platform; S.guides = d.guides || {};
-    applyTv(); window.fsapi.mods().then(applyMod).catch(() => {}); if (!navigator.onLine) S.offline = true;
-    loadPc().then(() => { if (S.page === 'home' && S.tab === 'pc') renderHome(); });
-    applyLang(); tickClock(); setInterval(syncSystem, 30000); hints();
+    S.devInput = !!d.devInput; if (!S.devInput) document.documentElement.classList.add('noptr'); S.games = d.games; S.apps = d.apps; S.fullscreen = d.fullscreen; S.version = d.version; S.platform = d.platform; S.guides = d.guides || {};
+    safe(applyTv); safe(() => window.fsapi.mods().then(applyMod)); if (!navigator.onLine) S.offline = true;
+    safe(() => loadPc().then(() => { if (S.page === 'home' && S.tab === 'pc') renderHome(); }));
+    safe(applyLang); safe(tickClock); setInterval(() => safe(syncSystem), 30000); safe(hints);
     requestAnimationFrame(padLoop);
-    sfx.boot();
-    setTimeout(finishBoot, matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 2400);
-    loadStore().then(() => { if (S.page === 'home') renderInfoIfStore(); });
-    refreshAccount();
-    start3D();
-    S.webgpu = await detectWebGPU();
-    S.gpu = await window.fsapi.gpu();
+    safe(() => sfx.boot());
+    safe(() => loadStore().then(() => { if (S.page === 'home') renderInfoIfStore(); }));
+    safe(refreshAccount);
+    safe(start3D);
+    S.webgpu = await detectWebGPU().catch(() => '');
+    S.gpu = await window.fsapi.gpu().catch(() => null);
   });
 })();

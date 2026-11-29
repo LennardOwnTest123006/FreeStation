@@ -63,8 +63,8 @@ function dedupe(list) {
 // Ein einziger dieser Hinweise reicht (Engines und Spiele-Dienste, die kein normales Programm mitbringt)
 const STRONG_FILES = new Set(['unityplayer.dll', 'gameassembly.dll', 'unitycrashhandler64.exe', 'unitycrashhandler32.exe', 'steam_api.dll', 'steam_api64.dll', 'steamclient64.dll', 'eossdk-win64-shipping.dll',
   'galaxy.dll', 'galaxy64.dll', 'easyanticheat.exe', 'easyanticheat_eos_setup.exe', 'beclient.dll', 'beclient_x64.dll', 'ue4prereqsetup_x64.exe', 'ue5prereqsetup_x64.exe', 'data.win', 'game.pck',
-  'dxsetup.exe', 'physx3_x64.dll', 'physx3common_x64.dll', 'fmodstudio.dll', 'fmod64.dll', 'fmodex64.dll', 'nvngx_dlss.dll', 'amd_fidelityfx_dx12.dll', 'discord_game_sdk.dll', 'bink2w64.dll', 'binkw64.dll', 'oo2core_9_win64.dll', 'oo2core_8_win64.dll']);
-const STRONG_DIRS = new Set(['engine', 'il2cpp_data', 'easyanticheat', 'battleye', 'redist']);
+  'physx3_x64.dll', 'physx3common_x64.dll', 'fmodstudio.dll', 'fmod64.dll', 'fmodex64.dll', 'nvngx_dlss.dll', 'amd_fidelityfx_dx12.dll', 'discord_game_sdk.dll', 'bink2w64.dll', 'binkw64.dll', 'oo2core_9_win64.dll', 'oo2core_8_win64.dll']);
+const STRONG_DIRS = new Set(['il2cpp_data', 'easyanticheat', 'battleye']); // 'engine' und 'redist' gibt es auch in normalen Programmen
 const WEAK_FILES = new Set(['openal32.dll', 'xinput1_3.dll', 'xinput1_4.dll', 'xinput9_1_0.dll', 'd3dx9_43.dll', 'sdl2.dll', 'sdl3.dll', 'fmod.dll', 'libogg.dll', 'libvorbis.dll', 'libvorbisfile.dll', 'dinput8.dll', 'steam_appid.txt']);
 // Programme, die nur eine Web-Oberfläche oder ein Programmier-Gerüst mitbringen (Electron, Chromium, Qt-Werkzeuge, Java): nie ein Spiel, wenn kein starker Hinweis da ist
 const APP_MARKERS = ['chrome_100_percent.pak', 'resources.pak', 'libegl.dll', 'libglesv2.dll', 'ffmpeg.dll', 'v8_context_snapshot.bin', 'icudtl.dat', 'qt5core.dll', 'qt6core.dll', 'jre', 'java.exe', 'javaw.exe'];

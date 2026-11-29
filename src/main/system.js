@@ -256,7 +256,7 @@ function scanGameFolders() {
   const roots = [];
   for (const L of 'CDEFGHIJKLMNOPQRSTUVWXYZ') {
     const d = L + ':\\'; if (!fs.existsSync(d)) continue;
-    for (const n of ['Games', 'Spiele', 'Juegos', 'Jeux', 'Program Files', 'Program Files (x86)', 'XboxGames', 'Epic Games', 'GOG Games', 'Riot Games', 'EA Games', 'Origin Games', 'Rockstar Games', 'Ubisoft', path.join('Ubisoft', 'Ubisoft Game Launcher', 'games'), 'Battle.net', 'Blizzard']) { const r = path.join(d, n); if (fs.existsSync(r)) roots.push(r); }
+    for (const n of ['Games', 'Spiele', 'Juegos', 'Jeux', 'XboxGames', 'Epic Games', 'GOG Games', 'Riot Games', 'EA Games', 'Origin Games', 'Rockstar Games', 'Ubisoft', path.join('Ubisoft', 'Ubisoft Game Launcher', 'games'), 'Battle.net', 'Blizzard']) { const r = path.join(d, n); if (fs.existsSync(r)) roots.push(r); }
   }
   const out = [], seen = new Set();
   for (const root of roots) {

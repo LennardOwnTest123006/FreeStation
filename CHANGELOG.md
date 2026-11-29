@@ -1,5 +1,11 @@
 # FreeStation: Änderungen
 
+## 1.6.1
+- Startbild von YouTube/Browser lädt wieder (SVG ohne Namensraum war ein kaputtes Bild), Verknüpfungs-Symbol (Desktop/Startmenü) mit eigener Symbol-Datei.
+- Start kann nicht mehr hängen bleiben: Zeitlimit für das Update beim Start, keine Neustart-Schleife, jeder Startschritt einzeln abgesichert.
+- Nur Controller und Handy-Fernbedienung: Maus und Tastatur werden in der installierten App nicht mehr angenommen, ohne Controller/Handy erscheint ein Bildschirm mit Adresse und Code für die Handy-Fernbedienung.
+- PC-Spiele: strengere Erkennung (keine normalen Programme mehr aus Program Files).
+
 ## 1.6.0
 - Controller und Handy-Fernbedienung only: Maus und Tastatur werden nicht mehr beworben oder unterstützt (Tutorial, Filter, Einstellungen, Spiele-Regeln).
 - Regeln: Spiele gratis ohne Werbung und Echtgeld; Medien-Ausnahme für Dienste wie YouTube.

@@ -129,13 +129,15 @@ Section "FreeStation" SecMain
   Call WaitForClose
   SetOutPath "$INSTDIR"
   File /r "${SRC}\*.*"
+  File "/oname=$INSTDIR\FreeStation.ico" "icon.ico"
   WriteUninstaller "$INSTDIR\Uninstall FreeStation.exe"
-  CreateShortcut "$DESKTOP\FreeStation.lnk" "$INSTDIR\FreeStation.exe" "" "$INSTDIR\FreeStation.exe" 0
-  CreateShortcut "$SMPROGRAMS\FreeStation.lnk" "$INSTDIR\FreeStation.exe" "" "$INSTDIR\FreeStation.exe" 0
+  CreateShortcut "$DESKTOP\FreeStation.lnk" "$INSTDIR\FreeStation.exe" "" "$INSTDIR\FreeStation.ico" 0
+  CreateShortcut "$SMPROGRAMS\FreeStation.lnk" "$INSTDIR\FreeStation.exe" "" "$INSTDIR\FreeStation.ico" 0
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   WriteRegStr HKCU "Software\FreeStation" "InstallDir" "$INSTDIR"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayName" "FreeStation"
   WriteRegStr HKCU "${UNINST_KEY}" "Publisher" "Lennard Pahl (FreeStation)"
-  WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\FreeStation.exe,0"
+  WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\FreeStation.ico"
   WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINST_KEY}" "UninstallString" '"$INSTDIR\Uninstall FreeStation.exe"'
   WriteRegStr HKCU "${UNINST_KEY}" "QuietUninstallString" '"$INSTDIR\Uninstall FreeStation.exe" /S'

@@ -388,14 +388,19 @@ async function downloadUpdate() {
 /** Beim Start: gibt es eine neuere Version, wird sie während der Start-Animation installiert und FreeStation startet neu. */
 async function startupUpdate() {
   if (!readSettings().autoUpdate || process.env.FS_NO_STARTUP_UPDATE) return;
+  const done = () => { if (win && !win.isDestroyed()) win.webContents.send('fs:update-installing', null); };
   try {
     const c = await Promise.race([updater.check(VERSION), new Promise((r) => setTimeout(() => r(null), 4000))]);
     if (!c || !c.available) return;
+    // Schutz vor Endlosschleife: Dieselbe Version wird beim Start höchstens einmal pro Stunde versucht. Klappt die Installation nicht,
+    // startet FreeStation danach trotzdem normal (das Update läuft dann im Hintergrund weiter).
+    const s = readSettings(), last = s.startupUpd || {};
+    if (last.v === c.version && Date.now() - (last.at || 0) < 3600000) return;
+    s.startupUpd = { v: c.version, at: Date.now() }; writeSettings(s);
     if (win && !win.isDestroyed()) win.webContents.send('fs:update-installing', c.version);
-    const r = await downloadUpdate();
-    if (r && r.ok) { app.relaunch(); app.exit(0); }
-    else if (win && !win.isDestroyed()) win.webContents.send('fs:update-installing', null);
-  } catch (e) { if (win && !win.isDestroyed()) win.webContents.send('fs:update-installing', null); }
+    const r = await Promise.race([downloadUpdate(), new Promise((res) => setTimeout(() => res({ ok: false, error: 'timeout' }), 120000))]);
+    if (r && r.ok) { app.relaunch(); app.exit(0); } else done();
+  } catch (e) { done(); }
 }
 async function autoUpdate() {
   if (!readSettings().autoUpdate || updateReady) return;
@@ -600,7 +605,7 @@ function setupIpc() {
   ipcMain.handle('fs:boot', () => {
     const s = readSettings();
     return { settings: forRenderer(s), lang: effectiveLang(s), systemLang: systemLang(), systemLocale: systemLocale(), locales, gameKeys: GAME_KEYS,
-      games: gameList(), apps: appList(), fullscreen: win ? win.isFullScreen() : false, version: VERSION, platform: process.env.FS_PLATFORM || process.platform, storeUrl: require('../shared/store-config').url, guides };
+      games: gameList(), apps: appList(), fullscreen: win ? win.isFullScreen() : false, devInput: (!app.isPackaged || !!process.env.FS_DEV) && !process.env.FS_FORCE_LOCK, version: VERSION, platform: process.env.FS_PLATFORM || process.platform, storeUrl: require('../shared/store-config').url, guides };
   });
   ipcMain.handle('fs:set-settings', (_e, patch) => {
     const s = readSettings();

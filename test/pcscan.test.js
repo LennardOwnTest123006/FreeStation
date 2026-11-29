@@ -17,7 +17,8 @@ test('Name aus Dateieigenschaften, sonst Ordnername bei allgemeinen Dateinamen',
 });
 test('Spiele werden an Engines und Spiele-Dateien erkannt, normale Programme nicht', () => {
   assert.ok(p.looksLikeGame(['unityplayer.dll', 'game.exe'], 'C:\\G\\x\\game.exe'));
-  assert.ok(p.looksLikeGame(['engine', 'game.exe'], 'C:\\G\\x\\game.exe'));
+  assert.equal(p.looksLikeGame(['engine', 'game.exe'], 'C:\\G\\x\\game.exe'), false); // "engine" allein gibt es auch in normalen Programmen
+  assert.ok(p.looksLikeGame(['engine', 'game'], 'C:\\G\\Binaries\\Win64\\game.exe'));
   assert.ok(p.looksLikeGame([], 'D:\\Games\\Foo\\Foo\\Binaries\\Win64\\Foo-Win64-Shipping.exe'));
   assert.ok(p.looksLikeGame(['foo_data', 'managed'], 'x.exe'));
   assert.ok(p.looksLikeGame(['steam_api64.dll'], 'x.exe'));

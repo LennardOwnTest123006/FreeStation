@@ -26,6 +26,7 @@ module.exports = {
     phoneRemote: 'Phone remote', controllerOnlyNote: 'FreeStation works with a controller or the phone remote, not with mouse and keyboard.', rulesGames: 'Games: free, no ads, no real-money purchases, controller support required.', rulesMedia: 'Media: exception for services like YouTube, which may show ads or offer a premium plan.',
     mods: 'Mods', modsInfo: 'Change how FreeStation looks: your own background image or accent color. Mods only contain data, never program code.', modDefault: 'Default look', modAddBg: 'Add background image', modRemove: 'Remove this mod', modFolder: 'Open mods folder', modBad: 'This image cannot be used (png, jpg, webp, gif or svg up to 8 MB).', modSafe: 'Make your own: put a folder with a mod.json (name, background, accent) into the mods folder.',
     hintExitPad: 'Hold {select} + {start} to leave a game', hintNavPad: 'D-pad / stick: move · {a}: select · {b}: back', stick: 'Stick',
+    lockTitle: 'Connect a controller or your phone', lockText: 'FreeStation works with a controller or the phone remote, not with mouse and keyboard. On your phone, open this address and enter the code:', remoteCode: 'Code:',
     deleteAccount: 'Delete account', deleteAccountInfo: 'Removes everything on the server. Local saves stay.', deleteAccountDone: 'Account and cloud data deleted',
   },
   de: {
@@ -53,6 +54,7 @@ module.exports = {
     phoneRemote: 'Handy-Fernbedienung', controllerOnlyNote: 'FreeStation funktioniert mit Controller oder Handy-Fernbedienung, nicht mit Maus und Tastatur.', rulesGames: 'Spiele: gratis, keine Werbung, keine Käufe mit echtem Geld, Controller-Unterstützung Pflicht.', rulesMedia: 'Medien: Ausnahme für Dienste wie YouTube, die Werbung zeigen oder ein Premium-Abo anbieten dürfen.',
     mods: 'Mods', modsInfo: 'Ändere das Aussehen von FreeStation: eigenes Hintergrundbild oder Akzentfarbe. Mods enthalten nur Daten, nie Programmcode.', modDefault: 'Standard-Look', modAddBg: 'Hintergrundbild hinzufügen', modRemove: 'Diesen Mod entfernen', modFolder: 'Mods-Ordner öffnen', modBad: 'Dieses Bild geht nicht (png, jpg, webp, gif oder svg bis 8 MB).', modSafe: 'Eigene Mods: Lege einen Ordner mit einer mod.json (name, background, accent) in den Mods-Ordner.',
     hintExitPad: '{select} + {start} halten, um ein Spiel zu verlassen', hintNavPad: 'Steuerkreuz / Stick: bewegen · {a}: wählen · {b}: zurück', stick: 'Stick',
+    lockTitle: 'Controller anschließen oder Handy verbinden', lockText: 'FreeStation funktioniert mit Controller oder Handy-Fernbedienung, nicht mit Maus und Tastatur. Öffne am Handy diese Adresse und gib den Code ein:', remoteCode: 'Code:',
     deleteAccount: 'Konto löschen', deleteAccountInfo: 'Löscht alles auf dem Server. Lokale Spielstände bleiben.', deleteAccountDone: 'Konto und Cloud-Daten gelöscht',
   },
 };

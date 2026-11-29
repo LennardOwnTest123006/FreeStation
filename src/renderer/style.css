@@ -480,3 +480,14 @@ img { -webkit-user-drag: none; }
 #modBg::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, var(--mod-dim, .45)); }
 body.has-modbg #modBg { display: block; }
 body.has-modbg #gl3d, body.has-modbg .hero-img, body.has-modbg #waves { display: none; }
+
+/* Nur Controller und Handy-Fernbedienung: kein Mauszeiger, Sperrbildschirm wenn nichts angeschlossen ist */
+html.noptr, html.noptr * { cursor: none !important; }
+#lock { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(5, 5, 8, .94); text-align: center; color: #fff; }
+#lock[hidden] { display: none; }
+.lock-box { max-width: 760px; padding: 40px; }
+.lock-ico { font-size: 84px; margin-bottom: 8px; }
+.lock-box h1 { font-size: 40px; margin: 0 0 14px; }
+.lock-box p { font-size: 22px; opacity: .85; margin: 8px 0; }
+#lockUrls { margin: 18px 0; font-size: 30px; font-weight: 800; color: var(--accent, #ff8a1f); word-break: break-all; }
+.lock-code { font-size: 36px !important; letter-spacing: 8px; font-weight: 800; opacity: 1 !important; }
