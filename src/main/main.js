@@ -165,14 +165,14 @@ function submitScore(id, score) {
   account.api('score_submit', { token: s.account.token, game_id: id, score }).catch(() => {});
 }
 /** Online-Status: alle 5 Minuten "ich bin da" (und welches Spiel), nur wenn Online an ist. */
-let hbTimer = null, hbScale = 1;
+let hbTimer = null, hbNext = 900; // Sekunden bis zur nächsten Online-Meldung im Leerlauf (der Server bestimmt es je nach Andrang, 15 Min. bis 24 Std.)
 const jitter = (ms, f) => Math.round(ms * (1 - f + Math.random() * 2 * f));
 async function heartbeat() {
-  clearTimeout(hbTimer); hbTimer = setTimeout(heartbeat, jitter((currentGame ? 300000 : 900000) * hbScale, 0.1));
+  clearTimeout(hbTimer); hbTimer = setTimeout(heartbeat, jitter((currentGame ? Math.max(300, hbNext / 3) : hbNext) * 1000, 0.1)); // im Spiel dreimal so oft wie im Leerlauf
   const s = readSettings();
   if (!s.account || s.online === false) { lastPresence = null; return; }
   const game = currentGame && gameOpt(s, currentGame, 'online') !== false ? currentGame : null;
-  try { lastPresence = await account.api('presence', { token: s.account.token, game_id: game }); if (lastPresence && typeof lastPresence.unread === 'number' && lastPresence.unread !== srvUnreadSeen) inboxSyncServer(); if (lastPresence && lastPresence.next) hbScale = Math.max(1, Math.min(12, lastPresence.next / 300)); if (win && !win.isDestroyed()) win.webContents.send('fs:presence', lastPresence); } catch (e) { /* offline */ }
+  try { lastPresence = await account.api('presence', { token: s.account.token, game_id: game }); if (lastPresence && typeof lastPresence.unread === 'number' && lastPresence.unread !== srvUnreadSeen) inboxSyncServer(); if (lastPresence && lastPresence.next) hbNext = Math.max(900, Math.min(86400, lastPresence.next)); if (win && !win.isDestroyed()) win.webContents.send('fs:presence', lastPresence); } catch (e) { /* offline */ }
 }
 async function downloadUpdate() {
   try {
